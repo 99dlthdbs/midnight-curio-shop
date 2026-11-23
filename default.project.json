@@ -2,6 +2,25 @@
   "name": "Midnight Curio Shop",
   "tree": {
     "$className": "DataModel",
+    "Workspace": {
+      "Floor": {
+        "$className": "Part",
+        "$properties": {
+          "Anchored": true,
+          "Size": [100, 1, 100],
+          "CFrame": [0, -0.5, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1]
+        }
+      },
+      "SpawnLocation": {
+        "$className": "SpawnLocation",
+        "$properties": {
+          "Anchored": true,
+          "Size": [6, 1, 6],
+          "CFrame": [0, 0.5, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+          "Neutral": true
+        }
+      }
+    },
     "ReplicatedStorage": { "CurioRules": { "$path": "src/shared/CurioRules.luau" } },
     "ServerScriptService": { "CurioServer": { "$path": "src/server/CurioServer.server.luau" } },
     "StarterPlayer": {

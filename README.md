@@ -39,6 +39,14 @@ Luau 규칙 테스트는 [Lune](https://lune-org.github.io/docs/getting-started/
 lune run tests/CurioRules.test.luau
 ```
 
+macOS에서 Roblox Studio가 설치되어 있고 `rojo` 명령을 사용할 수 있다면, Studio 엔진에서 바닥·스폰과 첫 거래 규칙을 자동 확인할 수 있습니다.
+
+```sh
+sh scripts/test-studio.sh
+```
+
+이 검사는 화면 조작과 모바일 플레이 테스트를 대신하지 않습니다.
+
 현재 구현은 오르골 회전 미리보기, 버튼으로 단서 확인과 공개·숨김, 매입 흥정, 야간 확인, 판매·전시를 포함합니다. 3일 운영, 손님 재방문, 신뢰 변화, 감정 의뢰, 실제 오르골 부위 선택과 야간 조명 연출은 후속 범위입니다.
 
 ## 참고 작품
