@@ -27,12 +27,12 @@ openLimit.Parent = openButton
 local panel = Instance.new("Frame")
 panel.Name = "AppraisalPanel"
 panel.Visible = false
-panel.Size = UDim2.fromScale(0.92, 0.88)
-panel.Position = UDim2.fromScale(0.04, 0.06)
+panel.Size = UDim2.fromScale(0.96, 0.94)
+panel.Position = UDim2.fromScale(0.02, 0.03)
 panel.BackgroundColor3 = Color3.fromRGB(39, 34, 29)
 panel.Parent = gui
 local limit = Instance.new("UISizeConstraint")
-limit.MaxSize = Vector2.new(800, 760)
+limit.MaxSize = Vector2.new(1100, 1000)
 limit.Parent = panel
 local corner = Instance.new("UICorner")
 corner.CornerRadius = UDim.new(0, 12)
@@ -99,9 +99,10 @@ closeButton.Text = "가게로 돌아가기"
 closeButton.Parent = content
 closeButton.Activated:Connect(function() setAppraisalOpen(false) end)
 local preview = Instance.new("ViewportFrame")
+preview.Name = "ItemPreview"
 order += 1
 preview.LayoutOrder = order
-preview.Size = UDim2.new(1, 0, 0, 210)
+preview.Size = UDim2.new(1, 0, 0, 360)
 preview.BackgroundColor3 = Color3.fromRGB(67, 52, 42)
 preview.Ambient = Color3.fromRGB(185, 166, 140)
 preview.LightColor = Color3.fromRGB(255, 215, 160)
@@ -122,11 +123,57 @@ end
 part("MusicBox", Vector3.new(4, 1.5, 2.6), Vector3.new(0, 0, 0), Color3.fromRGB(103, 61, 37))
 part("Lid", Vector3.new(4.2, 0.3, 2.8), Vector3.new(0, 0.9, 0), Color3.fromRGB(130, 80, 47))
 part("Latch", Vector3.new(0.5, 0.55, 0.15), Vector3.new(0, 0.45, 1.34), Color3.fromRGB(210, 165, 87))
+local gold = Color3.fromRGB(230, 190, 110)
+local leftMark = part("MarkLeft", Vector3.new(0.2, 0.08, 0.2), Vector3.new(-0.48, 1.08, 0), gold)
+leftMark.Shape = Enum.PartType.Ball
+leftMark.Material = Enum.Material.Metal
+local centerMark = part("MarkCenter", Vector3.new(0.25, 0.08, 0.25), Vector3.new(0, 1.08, 0), gold)
+centerMark.Orientation = Vector3.new(0, 45, 0)
+centerMark.Material = Enum.Material.Metal
+local rightMark = part("MarkRight", Vector3.new(0.2, 0.08, 0.2), Vector3.new(0.48, 1.08, 0), gold)
+rightMark.Shape = Enum.PartType.Ball
+rightMark.Material = Enum.Material.Metal
+local repairMarks = {}
+for index = 1, 3 do
+	local mark = part("RepairMark" .. index, Vector3.new(0.09, 0.48, 0.04), Vector3.new(0.7 + index * 0.18, -0.1, 1.32), Color3.fromRGB(126, 218, 214))
+	mark.Material = Enum.Material.Neon
+	mark.Transparency = 1
+	table.insert(repairMarks, mark)
+end
 local camera = Instance.new("Camera")
+camera.Name = "AppraisalCamera"
+camera.FieldOfView = 50
 camera.CFrame = CFrame.lookAt(Vector3.new(6, 4.5, 7), Vector3.new(0, 0, 0))
 camera.Parent = preview
 preview.CurrentCamera = camera
 preview.Active = true
+local zoomControls = Instance.new("Frame")
+order += 1
+zoomControls.LayoutOrder = order
+zoomControls.Size = UDim2.new(1, 0, 0, 48)
+zoomControls.BackgroundTransparency = 1
+zoomControls.Parent = content
+local zoomLayout = Instance.new("UIListLayout")
+zoomLayout.FillDirection = Enum.FillDirection.Horizontal
+zoomLayout.Padding = UDim.new(0, 10)
+zoomLayout.Parent = zoomControls
+local function changeZoom(delta)
+	camera.FieldOfView = math.clamp(camera.FieldOfView + delta, 28, 70)
+end
+local function zoomButton(name, text, delta)
+	local node = Instance.new("TextButton")
+	node.Name = name
+	node.Size = UDim2.new(0.5, -5, 1, 0)
+	node.BackgroundColor3 = Color3.fromRGB(115, 90, 65)
+	node.TextColor3 = Color3.fromRGB(250, 239, 218)
+	node.Font = Enum.Font.GothamBold
+	node.TextSize = 18
+	node.Text = text
+	node.Parent = zoomControls
+	node.Activated:Connect(function() changeZoom(delta) end)
+end
+zoomButton("ZoomIn", "＋ 확대", -8)
+zoomButton("ZoomOut", "－ 축소", 8)
 local dragging = false
 local previousX
 preview.InputBegan:Connect(function(input)
@@ -136,7 +183,9 @@ preview.InputBegan:Connect(function(input)
 	end
 end)
 preview.InputChanged:Connect(function(input)
-	if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
+	if input.UserInputType == Enum.UserInputType.MouseWheel then
+		changeZoom(-input.Position.Z * 4)
+	elseif dragging and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
 		local delta = input.Position.X - previousX
 		previousX = input.Position.X
 		model:PivotTo(model:GetPivot() * CFrame.Angles(0, math.rad(delta * 0.5), 0))
@@ -147,9 +196,12 @@ preview.InputEnded:Connect(function(input)
 		dragging = false
 	end
 end)
-label("오르골을 드래그해 회전하세요. 단서는 아래 도구로 확인합니다.", 40)
+label("드래그로 회전하고 버튼이나 마우스 휠로 확대·축소합니다.", 40)
 local summary = label("", 55)
-local evidence = label("", 96)
+local reference = label("도감 비교 자료  ·  제작자 표식\n점  /  마름모  /  점\n뚜껑의 무늬와 순서를 비교하세요.", 100)
+reference.Name = "MarkReference"
+local evidence = label("", 150)
+evidence.Name = "EvidenceRecord"
 local message = label("연결 중...", 52)
 local actions = Instance.new("Frame")
 order += 1
@@ -207,9 +259,16 @@ render = function()
 	end
 	local estimate = state.estimate and (state.estimate .. "코인") or "미입력"
 	summary.Text = string.format("%d일차  ·  소지금 %d코인  ·  제안 %d/3\n손님 희망가 350코인  ·  나의 추정액 %s", state.day, state.money, state.offers, estimate)
-	local mark = state.discovered.mark and "각인: 도감의 제작자 기록과 일치" or "각인: 미확인"
-	local repair = state.discovered.repair and "수선: 자외선에서 흔적 확인, 추가 비용 가능" or "수선: 미확인"
-	evidence.Text = mark .. "\n" .. repair .. "\n추정액은 나의 기록이며 손님에게 공개되지 않습니다."
+	local mark = state.discovered.mark
+		and "제작 각인 확인: 뚜껑의 점·마름모·점 무늬가 도감의 제작자 표식과 일치합니다."
+		or "제작 각인 미확인: 뚜껑의 무늬를 확대경으로 살펴보세요."
+	local repair = state.discovered.repair
+		and "수선 흔적 확인: 자외선에 세 줄의 자국이 드러납니다. 수선 이력이 있어 추가 비용이 들 수 있습니다."
+		or "수선 흔적 미확인: 자외선등으로 표면을 확인해 보세요."
+	evidence.Text = mark .. "\n" .. repair .. "\n추정액은 나만의 기록이며 손님에게 공개되지 않습니다."
+	for _, repairMark in repairMarks do
+		repairMark.Transparency = state.discovered.repair and 0 or 1
+	end
 	if state.phase == "inspect" then
 		button(state.discovered.mark and "각인 확인됨" or "확대경으로 각인 확인", function() invoke("discover", "mark") end)
 		button(state.discovered.repair and "수선 흔적 확인됨" or "자외선등으로 수선 흔적 확인", function() invoke("discover", "repair") end)

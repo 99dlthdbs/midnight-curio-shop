@@ -44,6 +44,31 @@ local ok,err=pcall(function()
  local open=gui:WaitForChild('OpenAppraisal',10)
  local panel=gui:WaitForChild('AppraisalPanel',10)
  assert(open and open.Visible and panel and not panel.Visible,'world view or appraisal entry missing')
+ local input=game:GetService('UserInputService'):CreateVirtualInput()
+ assert(input,'virtual input unavailable')
+ local function click(node)
+  local inset=game:GetService('GuiService'):GetGuiInset()
+  local position=node.AbsolutePosition+node.AbsoluteSize/2+inset
+  input:SendMousePosition(position)
+  input:SendMouseButton(position,Enum.UserInputType.MouseButton1,true,1)
+  task.wait(.1)
+  input:SendMouseButton(position,Enum.UserInputType.MouseButton1,false,1)
+  task.wait(.2)
+ end
+ task.wait(1)
+ click(open)
+ assert(panel.Visible,'appraisal did not open')
+ local preview=panel:FindFirstChild('ItemPreview',true)
+ local zoomIn=panel:FindFirstChild('ZoomIn',true)
+ local zoomOut=panel:FindFirstChild('ZoomOut',true)
+ assert(preview and zoomIn and zoomOut and preview.AbsoluteSize.Y>=300,'inspection view or zoom missing')
+ local camera=preview:FindFirstChild('AppraisalCamera')
+ assert(camera and camera.FieldOfView==50,'inspection camera missing')
+ click(zoomIn)
+ assert(camera.FieldOfView==42,'zoom in did not work')
+ click(zoomOut)
+ assert(camera.FieldOfView==50,'zoom out did not work')
+ assert(panel:FindFirstChild('MarkReference',true),'reference material missing')
  local hasEstimateInput=false
  local deadline=os.clock()+10
  repeat
@@ -59,6 +84,30 @@ local ok,err=pcall(function()
   end
  end
  assert(hasEstimateInput,'missing estimate input')
+ local record=panel:FindFirstChild('EvidenceRecord',true)
+ local repairMark=preview:FindFirstChild('RepairMark1',true)
+ assert(record and string.find(record.Text,'제작 각인 미확인',1,true),'initial evidence status')
+ assert(repairMark and repairMark.Transparency==1,'repair mark should start hidden')
+ local scroll=preview.Parent
+ local function findButton(text)
+  for _,node in panel:GetDescendants() do
+   if node:IsA('TextButton') and node.Text==text then return node end
+  end
+ end
+ local function clickInScroll(node)
+  assert(node,'tool button missing')
+  scroll.CanvasPosition=Vector2.new(0,math.max(0,node.AbsolutePosition.Y-scroll.AbsolutePosition.Y+scroll.CanvasPosition.Y-30))
+  task.wait(.2)
+  click(node)
+ end
+ clickInScroll(findButton('확대경으로 각인 확인'))
+ local evidenceDeadline=os.clock()+5
+ while not string.find(record.Text,'제작 각인 확인:',1,true) and os.clock()<evidenceDeadline do task.wait(.1) end
+ assert(string.find(record.Text,'점·마름모·점',1,true),'maker evidence missing')
+ clickInScroll(findButton('자외선등으로 수선 흔적 확인'))
+ evidenceDeadline=os.clock()+5
+ while repairMark.Transparency~=0 and os.clock()<evidenceDeadline do task.wait(.1) end
+ assert(repairMark.Transparency==0 and string.find(record.Text,'수선 흔적 확인:',1,true),'repair evidence missing')
  local res=remote:InvokeServer('get')
  assert(res and res.state,'missing state')
  local version=res.state.version
@@ -68,7 +117,7 @@ local ok,err=pcall(function()
   version=r.state.version
   return r.state
  end
- go('discover','mark');go('discover','repair');go('estimate',700)
+ go('estimate',700)
  go('disclose','mark');go('disclose','repair');go('negotiate')
  local invalid=remote:InvokeServer('offer',-10,version)
  assert(invalid and not invalid.ok and invalid.state.version==version,'invalid offer accepted')

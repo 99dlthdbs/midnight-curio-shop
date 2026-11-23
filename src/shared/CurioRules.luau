@@ -32,8 +32,8 @@ function Rules.apply(state, action, value)
 		if value ~= "mark" and value ~= "repair" then return fail("알 수 없는 단서입니다.") end
 		state.discovered[value] = true
 		return true, value == "mark"
-			and "제작 각인이 도감의 기록과 일치합니다. 출처의 신뢰도를 높이는 근거입니다."
-			or "자외선 아래에서 수선 흔적이 보입니다. 추가 수선 비용이 생길 수 있습니다."
+			and "뚜껑의 점·마름모·점 각인이 도감의 제작자 표식과 일치합니다."
+			or "자외선 아래에서 세 줄의 수선 자국이 보입니다. 추가 수선 비용이 생길 수 있습니다."
 	elseif action == "disclose" and state.phase == "inspect" then
 		if value ~= "mark" and value ~= "repair" then return fail("알 수 없는 단서입니다.") end
 		if not state.discovered[value] then return fail("먼저 단서를 확인하세요.") end
