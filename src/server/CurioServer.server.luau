@@ -4,7 +4,10 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Rules = require(ReplicatedStorage:WaitForChild("CurioRules"))
-local store = DataStoreService:GetDataStore("CurioPrototypeV1")
+local store
+if not RunService:IsStudio() then
+	store = DataStoreService:GetDataStore("CurioPrototypeV1")
+end
 local remote = Instance.new("RemoteFunction")
 remote.Name = "CurioAction"
 remote.Parent = ReplicatedStorage
