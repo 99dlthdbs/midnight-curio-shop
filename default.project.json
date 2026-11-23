@@ -1,0 +1,11 @@
+{
+  "name": "Midnight Curio Shop",
+  "tree": {
+    "$className": "DataModel",
+    "ReplicatedStorage": { "CurioRules": { "$path": "src/shared/CurioRules.luau" } },
+    "ServerScriptService": { "CurioServer": { "$path": "src/server/CurioServer.server.luau" } },
+    "StarterPlayer": {
+      "StarterPlayerScripts": { "CurioClient": { "$path": "src/client/CurioClient.client.luau" } }
+    }
+  }
+}

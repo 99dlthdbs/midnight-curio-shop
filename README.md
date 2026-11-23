@@ -2,7 +2,7 @@
 
 이상한 물건의 진짜 가치와 취급법을 밝혀내고, 흥정으로 나만의 골동품점을 키우는 Roblox 게임 프로젝트입니다.
 
-**현재 단계: 기획. 실행 가능한 게임 코드는 아직 없습니다.**
+**현재 단계: 오르골 한 건을 대상으로 한 초기 시제품.** Luau 규칙 테스트와 Rojo 빌드를 확인했습니다. Roblox Studio에서 실제 실행과 모바일 조작, DataStore 재접속은 아직 검증하지 않았습니다.
 
 ## 게임 콘셉트
 
@@ -23,13 +23,23 @@
 - 야간 이상 현상 하나 구현하기
 - PC·모바일에서 전체 흐름 확인하기
 
-## 개발 환경 계획
+## 시제품 실행
 
-- Roblox Studio / Luau
-- Git으로 코드와 문서 관리
-- Studio와 외부 파일 연결 방식은 구현 시작 시 확정
+Roblox Studio와 [Rojo CLI](https://rojo.space/docs/v7/getting-started/installation/)를 준비합니다.
 
-설치·실행 방법과 플레이 영상은 실제 구현 후 추가합니다.
+```sh
+rojo build default.project.json -o midnight-curio-prototype.rbxlx
+```
+
+생성한 파일을 Roblox Studio에서 열고 테스트 모드를 실행합니다. Studio에서는 임시 세션으로 동작하며 테스트를 중지하면 진행이 초기화됩니다. 게시된 게임에서는 서버 DataStore를 사용하도록 작성했으나 실제 저장과 재접속 검증은 아직 하지 않았습니다.
+
+Luau 규칙 테스트는 [Lune](https://lune-org.github.io/docs/getting-started/1-installation/)으로 실행합니다.
+
+```sh
+lune run tests/CurioRules.test.luau
+```
+
+현재 구현은 오르골 회전 미리보기, 버튼으로 단서 확인과 공개·숨김, 매입 흥정, 야간 확인, 판매·전시를 포함합니다. 3일 운영, 손님 재방문, 신뢰 변화, 감정 의뢰, 실제 오르골 부위 선택과 야간 조명 연출은 후속 범위입니다.
 
 ## 참고 작품
 

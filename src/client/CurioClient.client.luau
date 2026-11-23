@@ -1,0 +1,203 @@
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local player = Players.LocalPlayer
+local remote = ReplicatedStorage:WaitForChild("CurioAction")
+local gui = Instance.new("ScreenGui")
+gui.Name = "CurioPrototype"
+gui.ResetOnSpawn = false
+gui.Parent = player:WaitForChild("PlayerGui")
+
+local panel = Instance.new("Frame")
+panel.Size = UDim2.fromScale(0.92, 0.88)
+panel.Position = UDim2.fromScale(0.04, 0.06)
+panel.BackgroundColor3 = Color3.fromRGB(39, 34, 29)
+panel.Parent = gui
+local limit = Instance.new("UISizeConstraint")
+limit.MaxSize = Vector2.new(800, 760)
+limit.Parent = panel
+local corner = Instance.new("UICorner")
+corner.CornerRadius = UDim.new(0, 12)
+corner.Parent = panel
+
+local content = Instance.new("ScrollingFrame")
+content.Size = UDim2.fromScale(1, 1)
+content.BackgroundTransparency = 1
+content.AutomaticCanvasSize = Enum.AutomaticSize.Y
+content.CanvasSize = UDim2.new()
+content.ScrollBarThickness = 6
+content.Parent = panel
+local padding = Instance.new("UIPadding")
+padding.PaddingTop = UDim.new(0, 20)
+padding.PaddingBottom = UDim.new(0, 20)
+padding.PaddingLeft = UDim.new(0, 22)
+padding.PaddingRight = UDim.new(0, 22)
+padding.Parent = content
+local list = Instance.new("UIListLayout")
+list.Padding = UDim.new(0, 10)
+list.SortOrder = Enum.SortOrder.LayoutOrder
+list.Parent = content
+
+local order = 0
+local function label(text, size)
+	order += 1
+	local node = Instance.new("TextLabel")
+	node.LayoutOrder = order
+	node.Size = UDim2.new(1, 0, 0, size or 44)
+	node.BackgroundTransparency = 1
+	node.TextColor3 = Color3.fromRGB(240, 230, 210)
+	node.TextSize = 18
+	node.Font = Enum.Font.Gotham
+	node.TextWrapped = true
+	node.TextXAlignment = Enum.TextXAlignment.Left
+	node.Text = text
+	node.Parent = content
+	return node
+end
+
+local title = label("심야 골동품점  |  첫 거래", 44)
+title.TextSize = 24
+title.Font = Enum.Font.GothamBold
+local preview = Instance.new("ViewportFrame")
+order += 1
+preview.LayoutOrder = order
+preview.Size = UDim2.new(1, 0, 0, 210)
+preview.BackgroundColor3 = Color3.fromRGB(67, 52, 42)
+preview.Ambient = Color3.fromRGB(185, 166, 140)
+preview.LightColor = Color3.fromRGB(255, 215, 160)
+preview.Parent = content
+local model = Instance.new("Model")
+model.Parent = preview
+local function part(name, size, position, color)
+	local node = Instance.new("Part")
+	node.Name = name
+	node.Anchored = true
+	node.Size = size
+	node.Position = position
+	node.Color = color
+	node.Material = Enum.Material.Wood
+	node.Parent = model
+	return node
+end
+part("MusicBox", Vector3.new(4, 1.5, 2.6), Vector3.new(0, 0, 0), Color3.fromRGB(103, 61, 37))
+part("Lid", Vector3.new(4.2, 0.3, 2.8), Vector3.new(0, 0.9, 0), Color3.fromRGB(130, 80, 47))
+local camera = Instance.new("Camera")
+camera.CFrame = CFrame.lookAt(Vector3.new(6, 4.5, 7), Vector3.new(0, 0, 0))
+camera.Parent = preview
+preview.CurrentCamera = camera
+preview.Active = true
+local dragging = false
+local previousX
+preview.InputBegan:Connect(function(input)
+	if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+		dragging = true
+		previousX = input.Position.X
+	end
+end)
+preview.InputChanged:Connect(function(input)
+	if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
+		local delta = input.Position.X - previousX
+		previousX = input.Position.X
+		model:PivotTo(model:GetPivot() * CFrame.Angles(0, math.rad(delta * 0.5), 0))
+	end
+end)
+preview.InputEnded:Connect(function(input)
+	if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+		dragging = false
+	end
+end)
+label("오르골을 드래그해 회전하세요. 단서는 아래 도구로 확인합니다.", 40)
+local summary = label("", 55)
+local message = label("연결 중...", 52)
+local actions = Instance.new("Frame")
+order += 1
+actions.LayoutOrder = order
+actions.Size = UDim2.new(1, 0, 0, 0)
+actions.AutomaticSize = Enum.AutomaticSize.Y
+actions.BackgroundTransparency = 1
+actions.Parent = content
+local actionLayout = Instance.new("UIListLayout")
+actionLayout.Padding = UDim.new(0, 8)
+actionLayout.Parent = actions
+
+local state
+local pending = false
+local render
+local function invoke(action, value)
+	if pending then return end
+	pending = true
+	local success, result = pcall(function()
+		return remote:InvokeServer(action, value, state and state.version)
+	end)
+	pending = false
+	if not success or type(result) ~= "table" then
+		message.Text = "서버에 연결하지 못했습니다. 다시 시도하세요."
+		if action == "get" then task.delay(2, function() invoke("get") end) end
+		return
+	end
+	if result.state then state = result.state end
+	message.Text = result.message or ""
+	if action == "get" and not state and result.message == "잠시 후 다시 시도하세요." then
+		task.delay(1, function() invoke("get") end)
+	end
+	if state then render() end
+end
+
+local function button(text, callback)
+	local node = Instance.new("TextButton")
+	node.Size = UDim2.new(1, 0, 0, 44)
+	node.BackgroundColor3 = Color3.fromRGB(175, 126, 71)
+	node.TextColor3 = Color3.fromRGB(35, 28, 23)
+	node.Font = Enum.Font.GothamBold
+	node.TextSize = 17
+	node.TextWrapped = true
+	node.Text = text
+	node.Parent = actions
+	local rounded = Instance.new("UICorner")
+	rounded.CornerRadius = UDim.new(0, 6)
+	rounded.Parent = node
+	node.Activated:Connect(callback)
+end
+
+render = function()
+	for _, child in actions:GetChildren() do
+		if child:IsA("GuiObject") then child:Destroy() end
+	end
+	local estimate = state.discovered.mark and "300~400" or "250~450"
+	summary.Text = string.format("%d일차  ·  소지금 %d코인  ·  제안 %d/3\n손님 희망가 350코인  ·  가치 추정 %s코인", state.day, state.money, state.offers, estimate)
+	if state.phase == "inspect" then
+		button(state.discovered.mark and "각인 확인됨" or "확대경으로 각인 확인", function() invoke("discover", "mark") end)
+		button(state.discovered.repair and "수선 흔적 확인됨" or "자외선등으로 수선 흔적 확인", function() invoke("discover", "repair") end)
+		if state.discovered.mark then button("각인 " .. (state.disclosed.mark and "공개 중" or "숨김 중"), function() invoke("disclose", "mark") end) end
+		if state.discovered.repair then button("수선 흔적 " .. (state.disclosed.repair and "공개 중" or "숨김 중"), function() invoke("disclose", "repair") end) end
+		button("흥정 시작", function() invoke("negotiate") end)
+	elseif state.phase == "negotiate" then
+		local input = Instance.new("TextBox")
+		input.Size = UDim2.new(1, 0, 0, 46)
+		input.BackgroundColor3 = Color3.fromRGB(238, 228, 210)
+		input.TextColor3 = Color3.fromRGB(35, 28, 23)
+		input.PlaceholderText = "제안할 코인"
+		input.Text = ""
+		input.TextSize = 18
+		input.ClearTextOnFocus = false
+		input.Parent = actions
+		button("가격 제안", function() invoke("offer", tonumber(input.Text)) end)
+	elseif state.phase == "counter" then
+		button(state.counter .. "코인 역제안 수락", function() invoke("counterAccept") end)
+		button("역제안 거절", function() invoke("counterReject") end)
+	elseif state.phase == "night" then
+		button("오르골 뚜껑 열기", function() invoke("observe") end)
+		button("닫힌 진열함에 보관", function() invoke("store") end)
+	elseif state.phase == "sell" then
+		button("일반 구매자에게 판매 · 350코인", function() invoke("sell", "general") end)
+		button("특수 수집가에게 판매 · 500코인", function() invoke("sell", "collector") end)
+		button("가게에 전시", function() invoke("display") end)
+	elseif state.phase == "closed" then
+		button("첫 거래 완료", function() end)
+	end
+	if state.phase == "inspect" or state.phase == "negotiate" or state.phase == "counter" then
+		button("거래 종료", function() invoke("decline") end)
+	end
+end
+
+invoke("get")
