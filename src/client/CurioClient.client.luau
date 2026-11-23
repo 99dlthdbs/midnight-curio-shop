@@ -8,7 +8,25 @@ gui.Name = "CurioPrototype"
 gui.ResetOnSpawn = false
 gui.Parent = player:WaitForChild("PlayerGui")
 
+local openButton = Instance.new("TextButton")
+openButton.Name = "OpenAppraisal"
+openButton.AnchorPoint = Vector2.new(0.5, 0)
+openButton.Position = UDim2.fromScale(0.5, 0.03)
+openButton.Size = UDim2.new(0.8, 0, 0, 52)
+openButton.BackgroundColor3 = Color3.fromRGB(175, 126, 71)
+openButton.TextColor3 = Color3.fromRGB(35, 28, 23)
+openButton.Font = Enum.Font.GothamBold
+openButton.TextSize = 18
+openButton.TextWrapped = true
+openButton.Text = "카운터의 오르골 감정하기"
+openButton.Parent = gui
+local openLimit = Instance.new("UISizeConstraint")
+openLimit.MaxSize = Vector2.new(400, 52)
+openLimit.Parent = openButton
+
 local panel = Instance.new("Frame")
+panel.Name = "AppraisalPanel"
+panel.Visible = false
 panel.Size = UDim2.fromScale(0.92, 0.88)
 panel.Position = UDim2.fromScale(0.04, 0.06)
 panel.BackgroundColor3 = Color3.fromRGB(39, 34, 29)
@@ -19,6 +37,17 @@ limit.Parent = panel
 local corner = Instance.new("UICorner")
 corner.CornerRadius = UDim.new(0, 12)
 corner.Parent = panel
+local function setAppraisalOpen(open)
+	panel.Visible = open
+	openButton.Visible = not open
+end
+openButton.Activated:Connect(function() setAppraisalOpen(true) end)
+task.spawn(function()
+	local object = workspace:WaitForChild("MusicBox")
+	local body = object:WaitForChild("Body")
+	local prompt = body:WaitForChild("InspectPrompt")
+	prompt.Triggered:Connect(function() setAppraisalOpen(true) end)
+end)
 
 local content = Instance.new("ScrollingFrame")
 content.Size = UDim2.fromScale(1, 1)
@@ -58,6 +87,17 @@ end
 local title = label("심야 골동품점  |  첫 거래", 44)
 title.TextSize = 24
 title.Font = Enum.Font.GothamBold
+local closeButton = Instance.new("TextButton")
+order += 1
+closeButton.LayoutOrder = order
+closeButton.Size = UDim2.new(1, 0, 0, 38)
+closeButton.BackgroundColor3 = Color3.fromRGB(91, 74, 58)
+closeButton.TextColor3 = Color3.fromRGB(240, 230, 210)
+closeButton.Font = Enum.Font.Gotham
+closeButton.TextSize = 16
+closeButton.Text = "가게로 돌아가기"
+closeButton.Parent = content
+closeButton.Activated:Connect(function() setAppraisalOpen(false) end)
 local preview = Instance.new("ViewportFrame")
 order += 1
 preview.LayoutOrder = order
@@ -81,6 +121,7 @@ local function part(name, size, position, color)
 end
 part("MusicBox", Vector3.new(4, 1.5, 2.6), Vector3.new(0, 0, 0), Color3.fromRGB(103, 61, 37))
 part("Lid", Vector3.new(4.2, 0.3, 2.8), Vector3.new(0, 0.9, 0), Color3.fromRGB(130, 80, 47))
+part("Latch", Vector3.new(0.5, 0.55, 0.15), Vector3.new(0, 0.45, 1.34), Color3.fromRGB(210, 165, 87))
 local camera = Instance.new("Camera")
 camera.CFrame = CFrame.lookAt(Vector3.new(6, 4.5, 7), Vector3.new(0, 0, 0))
 camera.Parent = preview

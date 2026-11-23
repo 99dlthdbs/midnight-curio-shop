@@ -39,6 +39,11 @@ local ok,err=pcall(function()
  assert(remote,'no remote')
  local gui=p:WaitForChild('PlayerGui'):WaitForChild('CurioPrototype',15)
  assert(gui,'missing UI')
+ local object=workspace:WaitForChild('MusicBox',10)
+ assert(object and object:FindFirstChild('Body') and object.Body:FindFirstChild('InspectPrompt'),'missing world item')
+ local open=gui:WaitForChild('OpenAppraisal',10)
+ local panel=gui:WaitForChild('AppraisalPanel',10)
+ assert(open and open.Visible and panel and not panel.Visible,'world view or appraisal entry missing')
  local hasEstimateInput=false
  local deadline=os.clock()+10
  repeat
