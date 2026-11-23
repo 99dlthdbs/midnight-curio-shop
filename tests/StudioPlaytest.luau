@@ -14,9 +14,10 @@ local function finish(value)
  svc:EndTest(value)
 end
 done.OnServerEvent:Connect(function(player, status)
- local ch=player.Character
- local root=ch and ch:FindFirstChild('HumanoidRootPart')
- local humanoid=ch and ch:FindFirstChildOfClass('Humanoid')
+ if status ~= 'PLAYTEST_PASS' then finish(status) return end
+ local ch=player.Character or player.CharacterAdded:Wait()
+ local root=ch:WaitForChild('HumanoidRootPart',10)
+ local humanoid=ch:WaitForChild('Humanoid',10)
  if not root or not humanoid or humanoid.Health<=0 or root.Position.Y < -5 then
   finish('FAIL character not safely spawned')
  else
@@ -38,6 +39,21 @@ local ok,err=pcall(function()
  assert(remote,'no remote')
  local gui=p:WaitForChild('PlayerGui'):WaitForChild('CurioPrototype',15)
  assert(gui,'missing UI')
+ local hasEstimateInput=false
+ local deadline=os.clock()+10
+ repeat
+  for _,node in gui:GetDescendants() do
+   if node:IsA('TextBox') and node.PlaceholderText=='나의 가치 추정액 입력' then hasEstimateInput=true end
+  end
+  if not hasEstimateInput then task.wait(.1) end
+ until hasEstimateInput or os.clock()>=deadline
+ for _,node in gui:GetDescendants() do
+  if node:IsA('TextLabel') then
+   assert(not string.find(node.Text,'250~450',1,true),'automatic estimate visible')
+   assert(not string.find(node.Text,'300~400',1,true),'automatic estimate visible')
+  end
+ end
+ assert(hasEstimateInput,'missing estimate input')
  local res=remote:InvokeServer('get')
  assert(res and res.state,'missing state')
  local version=res.state.version
@@ -47,9 +63,15 @@ local ok,err=pcall(function()
   version=r.state.version
   return r.state
  end
- go('discover','mark');go('discover','repair');go('disclose','mark');go('disclose','repair');go('negotiate')
- local s=go('offer',320);assert(s.counter==333,'counter')
+ go('discover','mark');go('discover','repair');go('estimate',700)
+ go('disclose','mark');go('disclose','repair');go('negotiate')
+ local invalid=remote:InvokeServer('offer',-10,version)
+ assert(invalid and not invalid.ok and invalid.state.version==version,'invalid offer accepted')
+ local s=go('offer',320);assert(s.counter==333 and s.estimate==700,'counter or estimate')
+ local beforeBuy=version
  s=go('counterAccept');assert(s.money==667,'buy')
+ local duplicate=remote:InvokeServer('counterAccept',nil,beforeBuy)
+ assert(duplicate and not duplicate.ok and duplicate.state.money==667,'duplicate buy')
  go('observe');go('store');s=go('sell','collector')
  assert(s.money==1167 and s.result=='collector','sell')
  task.wait(3)

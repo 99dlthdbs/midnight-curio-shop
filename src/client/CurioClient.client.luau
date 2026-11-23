@@ -108,6 +108,7 @@ preview.InputEnded:Connect(function(input)
 end)
 label("오르골을 드래그해 회전하세요. 단서는 아래 도구로 확인합니다.", 40)
 local summary = label("", 55)
+local evidence = label("", 96)
 local message = label("연결 중...", 52)
 local actions = Instance.new("Frame")
 order += 1
@@ -163,13 +164,26 @@ render = function()
 	for _, child in actions:GetChildren() do
 		if child:IsA("GuiObject") then child:Destroy() end
 	end
-	local estimate = state.discovered.mark and "300~400" or "250~450"
-	summary.Text = string.format("%d일차  ·  소지금 %d코인  ·  제안 %d/3\n손님 희망가 350코인  ·  가치 추정 %s코인", state.day, state.money, state.offers, estimate)
+	local estimate = state.estimate and (state.estimate .. "코인") or "미입력"
+	summary.Text = string.format("%d일차  ·  소지금 %d코인  ·  제안 %d/3\n손님 희망가 350코인  ·  나의 추정액 %s", state.day, state.money, state.offers, estimate)
+	local mark = state.discovered.mark and "각인: 도감의 제작자 기록과 일치" or "각인: 미확인"
+	local repair = state.discovered.repair and "수선: 자외선에서 흔적 확인, 추가 비용 가능" or "수선: 미확인"
+	evidence.Text = mark .. "\n" .. repair .. "\n추정액은 나의 기록이며 손님에게 공개되지 않습니다."
 	if state.phase == "inspect" then
 		button(state.discovered.mark and "각인 확인됨" or "확대경으로 각인 확인", function() invoke("discover", "mark") end)
 		button(state.discovered.repair and "수선 흔적 확인됨" or "자외선등으로 수선 흔적 확인", function() invoke("discover", "repair") end)
 		if state.discovered.mark then button("각인 " .. (state.disclosed.mark and "공개 중" or "숨김 중"), function() invoke("disclose", "mark") end) end
 		if state.discovered.repair then button("수선 흔적 " .. (state.disclosed.repair and "공개 중" or "숨김 중"), function() invoke("disclose", "repair") end) end
+		local input = Instance.new("TextBox")
+		input.Size = UDim2.new(1, 0, 0, 46)
+		input.BackgroundColor3 = Color3.fromRGB(238, 228, 210)
+		input.TextColor3 = Color3.fromRGB(35, 28, 23)
+		input.PlaceholderText = "나의 가치 추정액 입력"
+		input.Text = state.estimate and tostring(state.estimate) or ""
+		input.TextSize = 18
+		input.ClearTextOnFocus = false
+		input.Parent = actions
+		button("추정액 기록", function() invoke("estimate", tonumber(input.Text)) end)
 		button("흥정 시작", function() invoke("negotiate") end)
 	elseif state.phase == "negotiate" then
 		local input = Instance.new("TextBox")

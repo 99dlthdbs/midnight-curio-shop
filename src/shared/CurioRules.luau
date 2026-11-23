@@ -31,12 +31,20 @@ function Rules.apply(state, action, value)
 	if action == "discover" and state.phase == "inspect" then
 		if value ~= "mark" and value ~= "repair" then return fail("알 수 없는 단서입니다.") end
 		state.discovered[value] = true
-		return true, value == "mark" and "제작 각인을 확인했습니다." or "수선 흔적을 확인했습니다."
+		return true, value == "mark"
+			and "제작 각인이 도감의 기록과 일치합니다. 출처의 신뢰도를 높이는 근거입니다."
+			or "자외선 아래에서 수선 흔적이 보입니다. 추가 수선 비용이 생길 수 있습니다."
 	elseif action == "disclose" and state.phase == "inspect" then
 		if value ~= "mark" and value ~= "repair" then return fail("알 수 없는 단서입니다.") end
 		if not state.discovered[value] then return fail("먼저 단서를 확인하세요.") end
 		state.disclosed[value] = not state.disclosed[value]
 		return true, state.disclosed[value] and "손님에게 공개합니다." or "손님에게 숨깁니다."
+	elseif action == "estimate" and (state.phase == "inspect" or state.phase == "negotiate") then
+		if type(value) ~= "number" or value ~= value or value % 1 ~= 0 or value < 1 or value > 1000000 then
+			return fail("1~1,000,000 사이의 정수 코인으로 추정하세요.")
+		end
+		state.estimate = value
+		return true, "나의 추정액을 기록했습니다."
 	elseif action == "negotiate" and state.phase == "inspect" then
 		state.phase = "negotiate"
 		return true, "매입 가격을 제안하세요."
