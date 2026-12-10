@@ -28,4 +28,14 @@
 - [ ] 모바일 미리보기 높이와 쉬운 문구 검증 (코드 반영, 재검증 필요)
 - [ ] 손님 대화, 자연스러운 등장과 물건을 직접 눌러 단서 찾기
 - [ ] 모바일 실기기 및 어린이 대상 이해도 테스트
-- [ ] Studio 변경 사항의 Rojo 동기화 흐름 실제 확인
+- [x] 열린 Studio 창과 Rojo 연결 및 변경 동기화 확인
+
+## 다음 작업 우선순위
+
+1. [감정 화면 집중 문제](https://github.com/99dlthdbs/midnight-curio-shop/issues/6)와 [발견 알림](https://github.com/99dlthdbs/midnight-curio-shop/issues/5)을 PC·모바일에서 재검증한다. 점수와 알림의 가독성도 확인한다.
+2. [비교 감정 놀이](https://github.com/99dlthdbs/midnight-curio-shop/issues/4)를 어린이가 설명 없이 이해할 수 있는지 확인하고, 오답 감점과 재시도 난이도를 조정한다.
+3. [첫 손님 경험](https://github.com/99dlthdbs/midnight-curio-shop/issues/3)에 손님 등장 연출과 물건 부위를 직접 살펴보는 상호작용을 추가한다.
+4. [모바일 실기기와 저장·재접속](https://github.com/99dlthdbs/midnight-curio-shop/issues/1)을 검증한다.
+5. 첫 거래의 재미와 이해도가 확인되면 [3일 운영과 평판](https://github.com/99dlthdbs/midnight-curio-shop/issues/2)을 확장한다.
+
+첫 거래 시제품의 자동 검사는 통과했으나 모바일 실기기 성능·터치, 어린이 대상 사용성, 게시 환경의 저장은 아직 검증되지 않았다.
