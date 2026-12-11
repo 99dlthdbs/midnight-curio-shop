@@ -197,9 +197,24 @@ layout.Parent = actions
 
 local controls, cameraState, inspectPrompt
 local avatarTransparency = {}
+local characterDescendantConnection
 local playerListWasEnabled
 local selectedClue
 local feedbackNumber = 0
+local function hideAvatarPart(item)
+	if item:IsA("BasePart") and avatarTransparency[item] == nil then
+		avatarTransparency[item] = item.LocalTransparencyModifier
+		item.LocalTransparencyModifier = 1
+	end
+end
+local function watchCharacter(character)
+	if characterDescendantConnection then characterDescendantConnection:Disconnect() end
+	characterDescendantConnection = character.DescendantAdded:Connect(hideAvatarPart)
+	for _, item in character:GetDescendants() do hideAvatarPart(item) end
+end
+player.CharacterAdded:Connect(function(character)
+	if stage.Visible then watchCharacter(character) end
+end)
 local function setOpen(open)
 	stage.Visible = open
 	if open then stage.CanvasPosition = Vector2.zero end
@@ -209,15 +224,12 @@ local function setOpen(open)
 	if open then
 		local ok, enabled = pcall(function() return StarterGui:GetCoreGuiEnabled(Enum.CoreGuiType.PlayerList) end)
 		if ok then playerListWasEnabled = enabled pcall(function() StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.PlayerList, false) end) end
-		if player.Character then
-			for _, item in player.Character:GetDescendants() do
-				if item:IsA("BasePart") then
-					avatarTransparency[item] = item.LocalTransparencyModifier
-					item.LocalTransparencyModifier = 1
-				end
-			end
-		end
+		if player.Character then watchCharacter(player.Character) end
 	else
+		if characterDescendantConnection then
+			characterDescendantConnection:Disconnect()
+			characterDescendantConnection = nil
+		end
 		for item, transparency in avatarTransparency do
 			if item.Parent then item.LocalTransparencyModifier = transparency end
 		end
@@ -229,12 +241,16 @@ local function setOpen(open)
 	end
 	local camera = workspace.CurrentCamera
 	if open and camera then
-		cameraState = { cameraType = camera.CameraType, subject = camera.CameraSubject, cframe = camera.CFrame }
+		cameraState = { cameraType = camera.CameraType, subject = camera.CameraSubject, cframe = camera.CFrame, character = player.Character }
 		camera.CameraType = Enum.CameraType.Scriptable
 		TweenService:Create(camera, TweenInfo.new(0.45), { CFrame = CFrame.lookAt(Vector3.new(0, 7, 2), Vector3.new(0, 4, -10)) }):Play()
 	elseif camera and cameraState then
 		camera.CameraType = cameraState.cameraType
-		camera.CameraSubject = cameraState.subject
+		local subject = cameraState.subject
+		if player.Character and player.Character ~= cameraState.character then
+			subject = player.Character:FindFirstChildOfClass("Humanoid") or subject
+		end
+		camera.CameraSubject = subject
 		camera.CFrame = cameraState.cframe
 		cameraState = nil
 	end
