@@ -267,11 +267,12 @@ local render
 local function invoke(action, value)
 	if pending then return end
 	pending = true
+	speech.Text = "처리하고 있어요. 잠시 기다려 주세요."
 	local success, result = pcall(function() return remote:InvokeServer(action, value, state and state.version) end)
 	pending = false
 	if not success or type(result) ~= "table" then
-		speech.Text = "연결이 안 됐어요. 다시 눌러주세요."
-		if action == "get" then task.delay(2, function() invoke("get") end) end
+		speech.Text = "연결이 안 됐어요. 저장된 진행을 확인하고 있어요."
+		task.delay(2, function() invoke("get") end)
 		return
 	end
 	local wasFound = action == "answer" and state and state.discovered[value.clue]
@@ -308,7 +309,7 @@ render = function()
 	for _, mark in repairMarks do mark.Transparency = (state.discovered.repair or selectedClue == "repair") and 0 or 1 end
 	found.Visible = state.discovered.mark or state.discovered.repair
 	found.Text = (state.discovered.mark and "★ 표시  " or "") .. (state.discovered.repair and "★ 자국" or "")
-	purse.Text = "내 돈 " .. state.money .. "  ·  감정 점수 " .. math.max(0, 100 - (state.appraisalMistakes or 0) * 10) .. "점"
+	purse.Text = "내 돈 " .. state.money .. "  ·  전시 " .. (state.displayed or (state.result == "display" and 1 or 0)) .. "  ·  감정 " .. math.max(0, 100 - (state.appraisalMistakes or 0) * 10) .. "점"
 	preview.Visible = state.phase == "inspect"
 	tip.Visible = state.phase == "inspect"
 	if state.phase == "inspect" then
@@ -366,6 +367,9 @@ render = function()
 		button("SellGeneral", "손님에게 팔기\n350코인", function() invoke("sell", "general") end)
 		button("SellCollector", "수집가에게 팔기\n500코인", function() invoke("sell", "collector") end, true)
 		button("Display", "가게에 전시", function() invoke("display") end)
+	elseif state.phase == "closed" and state.result ~= "declined" then
+		button("Next", "다음 손님 맞기", function() invoke("next") end, true)
+		button("Done", "가게로 돌아가기", function() setOpen(false) end)
 	else
 		button("Done", "가게로 돌아가기", function() setOpen(false) end, true)
 	end
