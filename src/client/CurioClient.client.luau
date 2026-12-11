@@ -248,7 +248,16 @@ local function setOpen(open)
 		camera.CameraType = cameraState.cameraType
 		local subject = cameraState.subject
 		if player.Character and player.Character ~= cameraState.character then
-			subject = player.Character:FindFirstChildOfClass("Humanoid") or subject
+			local character = player.Character
+			subject = character:FindFirstChildOfClass("Humanoid")
+			if not subject then
+				task.spawn(function()
+					local humanoid = character:WaitForChild("Humanoid", 10)
+					if humanoid and humanoid:IsA("Humanoid") and player.Character == character and not stage.Visible and workspace.CurrentCamera == camera then
+						camera.CameraSubject = humanoid
+					end
+				end)
+			end
 		end
 		camera.CameraSubject = subject
 		camera.CFrame = cameraState.cframe
@@ -256,8 +265,8 @@ local function setOpen(open)
 	end
 	if controls then if open then controls:Disable() else controls:Enable() end end
 end
-start.Activated:Connect(function() if not pending and not recovering and not stage.Visible then setOpen(true) end end)
-close.Activated:Connect(function() if not pending and not recovering and stage.Visible then setOpen(false) end end)
+start.Activated:Connect(function() if not stage.Visible then setOpen(true) end end)
+close.Activated:Connect(function() if stage.Visible then setOpen(false) end end)
 task.spawn(function()
 	local module = player:WaitForChild("PlayerScripts"):WaitForChild("PlayerModule")
 	local ok, result = pcall(require, module)
@@ -325,11 +334,12 @@ local function setInteractive()
 	if not enabled then dragInput = nil end
 	for _, node in gui:GetDescendants() do
 		if node:IsA("TextButton") then
-			node.Active = enabled
-			node.Selectable = enabled
-			node.AutoButtonColor = enabled
-			node.BackgroundTransparency = enabled and 0 or 0.5
-			node.TextTransparency = enabled and 0 or 0.45
+			local canUse = enabled or node == close or node == start
+			node.Active = canUse
+			node.Selectable = canUse
+			node.AutoButtonColor = canUse
+			node.BackgroundTransparency = canUse and 0 or 0.5
+			node.TextTransparency = canUse and 0 or 0.45
 		end
 	end
 	preview.Active = enabled
@@ -338,13 +348,26 @@ end
 local state
 local offer = 320
 local render
+local requestNumber = 0
 local function invoke(action, value)
 	if pending or (recovering and action ~= "get") then return end
 	pending = true
+	requestNumber += 1
+	local thisRequest = requestNumber
 	setInteractive()
 	speech.Text = recovering and "연결을 확인하고 있어요." or "처리하고 있어요. 잠시 기다려 주세요."
 	stage.CanvasPosition = Vector2.zero
+	task.delay(15, function()
+		if pending and requestNumber == thisRequest then
+			requestNumber += 1
+			pending, recovering = false, true
+			speech.Text = "응답이 늦어요. 거래 결과를 확인할 수 없어요. 게임을 나갔다 다시 접속해 확인해 주세요."
+			stage.CanvasPosition = Vector2.zero
+			setInteractive()
+		end
+	end)
 	local success, result = pcall(function() return remote:InvokeServer(action, value, state and state.version) end)
+	if requestNumber ~= thisRequest then return end
 	pending = false
 	if not success or type(result) ~= "table" then
 		recovering = true

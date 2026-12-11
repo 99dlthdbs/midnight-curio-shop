@@ -54,7 +54,7 @@ function Rules.validState(s)
 		if s.phase == "negotiate" and s.offers >= 3 then return false end
 		if s.phase == "counter" then
 			if s.offers < 1 or s.counter ~= counterPrice then return false end
-		elseif s.counter ~= 0 then return false end
+		elseif s.counter ~= 0 and not (s.phase == "closed" and s.result == "declined" and s.offers >= 1 and s.counter == counterPrice) then return false end
 	else
 		if s.offers < 1 or (s.counter ~= 0 and s.counter ~= counterPrice) then return false end
 		if s.hiddenMark ~= (s.discovered.mark and not s.disclosed.mark)
