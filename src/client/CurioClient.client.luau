@@ -349,8 +349,24 @@ local state
 local offer = 320
 local render
 local requestNumber = 0
+local initializationFinished, initializationExpired = false, false
+local function stopWaiting(initial)
+	requestNumber += 1
+	pending, recovering = false, true
+	if initial then
+		initializationExpired = true
+		speech.Text = "진행을 불러오는 데 시간이 오래 걸려요. 게임을 나갔다 다시 접속해 주세요."
+	else
+		speech.Text = "응답이 늦어요. 거래 결과를 확인할 수 없어요. 게임을 나갔다 다시 접속해 확인해 주세요."
+	end
+	stage.CanvasPosition = Vector2.zero
+	setInteractive()
+end
+task.delay(15, function()
+	if not initializationFinished and not initializationExpired then stopWaiting(true) end
+end)
 local function invoke(action, value)
-	if pending or (recovering and action ~= "get") then return end
+	if initializationExpired or pending or (recovering and action ~= "get") then return end
 	pending = true
 	requestNumber += 1
 	local thisRequest = requestNumber
@@ -359,11 +375,7 @@ local function invoke(action, value)
 	stage.CanvasPosition = Vector2.zero
 	task.delay(15, function()
 		if pending and requestNumber == thisRequest then
-			requestNumber += 1
-			pending, recovering = false, true
-			speech.Text = "응답이 늦어요. 거래 결과를 확인할 수 없어요. 게임을 나갔다 다시 접속해 확인해 주세요."
-			stage.CanvasPosition = Vector2.zero
-			setInteractive()
+			stopWaiting(not initializationFinished)
 		end
 	end)
 	local success, result = pcall(function() return remote:InvokeServer(action, value, state and state.version) end)
@@ -384,9 +396,12 @@ local function invoke(action, value)
 		setInteractive()
 		if result.message == "잠시 후 다시 시도하세요." or result.message == "요청이 너무 많아요. 잠시 후 다시 시도하세요." then
 			task.delay(3, function() invoke("get") end)
+		else
+			initializationFinished = true
 		end
 		return
 	end
+	if action == "get" then initializationFinished = true end
 	recovering = not result.ok and type(result.message) == "string" and string.find(result.message, "다시 접속", 1, true) ~= nil
 	local wasFound = action == "answer" and state and state.discovered[value.clue]
 	if result.state then state = result.state end
