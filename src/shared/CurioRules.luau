@@ -36,6 +36,27 @@ function Rules.validState(s)
 	if s.phase == "closed" and s.result == "" then return false end
 	if s.phase ~= "closed" and s.result ~= "" then return false end
 	if s.phase == "closed" and ((s.result == "display") ~= s.owned) then return false end
+	local expected = 350 + (s.disclosed.mark and 20 or 0) - (s.disclosed.repair and 20 or 0)
+	local counterPrice = math.floor(expected * 0.95 + 0.5)
+	local beforePurchase = s.phase == "inspect" or s.phase == "negotiate" or s.phase == "counter" or (s.phase == "closed" and s.result == "declined")
+	if beforePurchase then
+		if s.owned or s.observed or s.stable or s.hiddenMark or s.hiddenRepair or s.purchasePrice ~= nil then return false end
+		if s.phase == "inspect" and s.offers ~= 0 then return false end
+		if s.phase == "negotiate" and s.offers >= 3 then return false end
+		if s.phase == "counter" then
+			if s.offers < 1 or s.counter ~= counterPrice then return false end
+		elseif s.counter ~= 0 then return false end
+	else
+		if s.offers < 1 or (s.counter ~= 0 and s.counter ~= counterPrice) then return false end
+		if s.hiddenMark ~= (s.discovered.mark and not s.disclosed.mark)
+			or s.hiddenRepair ~= (s.discovered.repair and not s.disclosed.repair) then return false end
+		if s.purchasePrice ~= nil and (s.purchasePrice < expected * 0.95
+			or (s.counter ~= 0 and s.purchasePrice ~= s.counter)) then return false end
+		if s.phase == "night" then
+			if s.stable then return false end
+		elseif not s.observed or not s.stable then return false end
+		if s.phase == "closed" and s.result == "display" and s.displayed ~= nil and s.displayed < 1 then return false end
+	end
 	return true
 end
 
@@ -57,7 +78,7 @@ local function bought(state, price)
 end
 
 function Rules.apply(state, action, value)
-	if action == "next" and state.phase == "closed" and state.result ~= "declined" then
+	if action == "next" and state.phase == "closed" then
 		local displayed = state.displayed or (state.result == "display" and 1 or 0)
 		local fresh = Rules.newState()
 		fresh.money, fresh.day, fresh.version, fresh.displayed = state.money, state.day, state.version, displayed

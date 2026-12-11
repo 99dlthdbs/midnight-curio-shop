@@ -92,4 +92,42 @@ removing(player)
 mode = "retry-conflict"
 added(player)
 assert(not call("negotiate", nil, 0).ok and stored.version == 1 and stored.phase == "inspect")
+removing(player)
+mode = "normal"
+stored = rules.newState()
+stored.phase, stored.counter = "counter", 1
+added(player)
+assert(not call("get").ok and stored.phase == "counter" and stored.counter == 1 and stored.money == 1000)
+removing(player)
+stored = rules.newState()
+added(player)
+stored.phase, stored.counter = "counter", 1
+assert(not call("negotiate", nil, 0).ok and stored.phase == "counter" and stored.counter == 1 and stored.money == 1000)
+removing(player)
+stored = rules.newState()
+stored.displayed = 2
+added(player)
+mode = "uncertain"
+assert(not call("decline", nil, 0).ok and stored.result == "declined" and stored.money == 1000 and stored.displayed == 2)
+removing(player)
+mode = "normal"
+added(player)
+assert(call("get").state.result == "declined")
+mode = "uncertain"
+assert(not call("next", nil, 1).ok and stored.phase == "inspect" and stored.version == 2)
+removing(player)
+mode = "normal"
+added(player)
+assert(call("get").state.displayed == 2)
+assert(not call("next", nil, 1).ok and stored.version == 2)
+assert(call("negotiate", nil, 2).ok)
+assert(call("offer", 1, 3).ok)
+assert(call("offer", 1, 4).ok)
+assert(call("offer", 1, 5).state.result == "declined")
+assert(not call("offer", 1, 5).ok)
+removing(player)
+added(player)
+assert(call("get").state.result == "declined")
+assert(call("next", nil, 6).state.displayed == 2)
+assert(stored.money == 1000 and stored.phase == "inspect" and stored.version == 7)
 print("CurioServer: mocked persistence, replay, concurrency and rate limit passed")

@@ -4,6 +4,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 local StarterGui = game:GetService("StarterGui")
+local TextService = game:GetService("TextService")
 
 local player = Players.LocalPlayer
 local remote = ReplicatedStorage:WaitForChild("CurioAction")
@@ -17,6 +18,7 @@ local palette = {
 	wood = Color3.fromRGB(103, 66, 45), gold = Color3.fromRGB(224, 171, 98),
 	muted = Color3.fromRGB(221, 201, 163), teal = Color3.fromRGB(104, 163, 151),
 }
+local pending, recovering = false, false
 local function rounded(node, radius)
 	local corner = Instance.new("UICorner")
 	corner.CornerRadius = UDim.new(0, radius or 12)
@@ -46,7 +48,9 @@ local function makeButton(parent, name, text, callback)
 	node.AutoButtonColor = true
 	node.Parent = parent
 	rounded(node)
-	node.Activated:Connect(callback)
+	node.Activated:Connect(function()
+		if not pending and not recovering then callback() end
+	end)
 	return node
 end
 
@@ -82,6 +86,7 @@ local purse = textLabel(stage, "Money", "")
 purse.AnchorPoint = Vector2.new(1, 0)
 purse.Position = UDim2.new(1, -14, 0, 12)
 purse.Size = UDim2.fromOffset(150, 42)
+purse.TextSize = 14
 purse.BackgroundTransparency = 0
 purse.BackgroundColor3 = palette.cream
 rounded(purse)
@@ -95,9 +100,7 @@ speech.Size = UDim2.new(0.42, 0, 0, 46)
 speech.BackgroundTransparency = 0
 speech.BackgroundColor3 = palette.cream
 rounded(speech)
-local speechLimit = Instance.new("UISizeConstraint")
-speechLimit.MaxSize = Vector2.new(400, 46)
-speechLimit.Parent = speech
+speech.TextSize = 16
 
 local preview = Instance.new("ViewportFrame")
 preview.Name = "ItemPreview"
@@ -145,13 +148,14 @@ previewCamera.Parent = preview
 preview.CurrentCamera = previewCamera
 local dragInput, previousX
 preview.InputBegan:Connect(function(input)
+	if pending or recovering then return end
 	if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
 		dragInput = input
 		previousX = input.Position.X
 	end
 end)
 UserInputService.InputChanged:Connect(function(input)
-	if dragInput and (input == dragInput or (dragInput.UserInputType == Enum.UserInputType.MouseButton1 and input.UserInputType == Enum.UserInputType.MouseMovement)) then
+	if not pending and not recovering and dragInput and (input == dragInput or (dragInput.UserInputType == Enum.UserInputType.MouseButton1 and input.UserInputType == Enum.UserInputType.MouseMovement)) then
 		local delta = input.Position.X - previousX
 		previousX = input.Position.X
 		model:PivotTo(model:GetPivot() * CFrame.Angles(0, math.rad(delta * 0.5), 0))
@@ -228,8 +232,8 @@ local function setOpen(open)
 	end
 	if controls then if open then controls:Disable() else controls:Enable() end end
 end
-start.Activated:Connect(function() if not stage.Visible then setOpen(true) end end)
-close.Activated:Connect(function() if stage.Visible then setOpen(false) end end)
+start.Activated:Connect(function() if not pending and not recovering and not stage.Visible then setOpen(true) end end)
+close.Activated:Connect(function() if not pending and not recovering and stage.Visible then setOpen(false) end end)
 task.spawn(function()
 	local module = player:WaitForChild("PlayerScripts"):WaitForChild("PlayerModule")
 	local ok, result = pcall(require, module)
@@ -237,8 +241,8 @@ task.spawn(function()
 end)
 task.spawn(function()
 	inspectPrompt = workspace:WaitForChild("MusicBox"):WaitForChild("Body"):WaitForChild("InspectPrompt")
-	inspectPrompt.Enabled = not stage.Visible
-	inspectPrompt.Triggered:Connect(function() if not stage.Visible then setOpen(true) end end)
+	inspectPrompt.Enabled = not stage.Visible and not pending and not recovering
+	inspectPrompt.Triggered:Connect(function() if not pending and not recovering and not stage.Visible then setOpen(true) end end)
 end)
 
 local feedback = textLabel(stage, "DiscoveryFeedback", "")
@@ -261,20 +265,76 @@ found.BackgroundTransparency = 0
 found.BackgroundColor3 = palette.cream
 found.Visible = false
 rounded(found)
-local state, pending
+-- Stack the status row, message and clue controls so 320px-wide screens do not overlap.
+local function reflow()
+	local width, height = stage.AbsoluteSize.X, stage.AbsoluteSize.Y
+	if width < 1 or height < 1 then return end
+	local purseWidth = math.max(1, math.min(400, width - 130))
+	local purseHeight = math.max(42, TextService:GetTextSize(purse.Text, purse.TextSize, purse.Font, Vector2.new(purseWidth - 12, 10000)).Y + 12)
+	purse.Size = UDim2.fromOffset(purseWidth, purseHeight)
+	local speechWidth = math.max(1, math.min(500, width - 28))
+	local speechHeight = math.max(46, TextService:GetTextSize(speech.Text, speech.TextSize, speech.Font, Vector2.new(speechWidth - 12, 10000)).Y + 16)
+	local speechTop = 12 + purseHeight + 8
+	speech.Position = UDim2.new(0.5, 0, 0, speechTop)
+	speech.Size = UDim2.fromOffset(speechWidth, speechHeight)
+	local controlsTop = speechTop + speechHeight + 8
+	decline.Position = UDim2.fromOffset(14, controlsTop)
+	found.Position = UDim2.new(1, -14, 0, controlsTop)
+	local previewTop = controlsTop + 54
+	local previewBottom = height - 126
+	preview.AnchorPoint = Vector2.new(0.5, 0)
+	preview.Position = UDim2.new(0.5, 0, 0, previewTop)
+	preview.Size = UDim2.new(0.7, 0, 0, math.max(1, previewBottom - previewTop))
+	feedback.Position = UDim2.new(0.5, 0, 0, previewTop + math.max(0, previewBottom - previewTop) / 2)
+	tip.Position = UDim2.new(0.5, 0, 1, -92)
+	tip.Size = UDim2.new(0.9, 0, 0, 40)
+end
+stage:GetPropertyChangedSignal("AbsoluteSize"):Connect(reflow)
+speech:GetPropertyChangedSignal("Text"):Connect(reflow)
+purse:GetPropertyChangedSignal("Text"):Connect(reflow)
+local function setInteractive()
+	local enabled = not pending and not recovering
+	intro.Text = pending and "처리하고 있어요. 잠시 기다려 주세요." or (recovering and speech.Text or "손님: 이 오르골, 얼마에 사줄래요?")
+	if not enabled then dragInput = nil end
+	for _, node in gui:GetDescendants() do
+		if node:IsA("TextButton") then
+			node.Active = enabled
+			node.Selectable = enabled
+			node.AutoButtonColor = enabled
+			node.BackgroundTransparency = enabled and 0 or 0.5
+			node.TextTransparency = enabled and 0 or 0.45
+		end
+	end
+	preview.Active = enabled
+	if inspectPrompt then inspectPrompt.Enabled = enabled and not stage.Visible end
+end
+local state
 local offer = 320
 local render
 local function invoke(action, value)
-	if pending then return end
+	if pending or (recovering and action ~= "get") then return end
 	pending = true
-	speech.Text = "처리하고 있어요. 잠시 기다려 주세요."
+	setInteractive()
+	speech.Text = recovering and "연결을 확인하고 있어요." or "처리하고 있어요. 잠시 기다려 주세요."
 	local success, result = pcall(function() return remote:InvokeServer(action, value, state and state.version) end)
 	pending = false
 	if not success or type(result) ~= "table" then
-		speech.Text = "연결이 안 됐어요. 저장된 진행을 확인하고 있어요."
+		recovering = true
+		speech.Text = "연결이 끊겼어요. 저장된 진행을 확인하고 있어요."
+		setInteractive()
 		task.delay(2, function() invoke("get") end)
 		return
 	end
+	if action == "get" and not result.ok then
+		recovering = true
+		speech.Text = result.message or "진행을 확인하지 못했어요. 다시 접속해 주세요."
+		setInteractive()
+		if result.message == "잠시 후 다시 시도하세요." or result.message == "요청이 너무 많아요. 잠시 후 다시 시도하세요." then
+			task.delay(3, function() invoke("get") end)
+		end
+		return
+	end
+	recovering = not result.ok and type(result.message) == "string" and string.find(result.message, "다시 접속", 1, true) ~= nil
 	local wasFound = action == "answer" and state and state.discovered[value.clue]
 	if result.state then state = result.state end
 	if action == "answer" and result.ok and state then
@@ -288,12 +348,16 @@ local function invoke(action, value)
 		task.delay(2.5, function() if feedbackNumber == thisFeedback then feedback.Visible = false end end)
 	end
 	speech.Text = result.message or ""
-	if action == "get" and not state and result.message == "잠시 후 다시 시도하세요." then
-		task.delay(1, function() invoke("get") end)
+	if state and (state.phase == "negotiate" or state.phase == "counter") then
+		local shared = (state.disclosed.mark and "표시 +20" or "") .. (state.disclosed.mark and state.disclosed.repair and ", " or "") .. (state.disclosed.repair and "수선 -20" or "")
+		local expected = 350 + (state.disclosed.mark and 20 or 0) - (state.disclosed.repair and 20 or 0)
+		speech.Text ..= "\n공개 근거: " .. (shared ~= "" and shared or "없음") .. " · 손님 희망 " .. expected .. "코인. 감정 점수는 가격에 영향이 없어요."
 	end
 	if state then render() end
+	setInteractive()
 end
 decline.Activated:Connect(function()
+	if pending or recovering then return end
 	if selectedClue then selectedClue = nil render() else invoke("decline") end
 end)
 local function button(name, text, callback, accent)
@@ -338,7 +402,7 @@ render = function()
 				end
 			end
 		else
-			tip.Text = "옆으로 밀어서 돌려봐요"
+			tip.Text = "밀어서 돌려봐요 · 감정 점수는 가격에 영향이 없어요"
 			local function clue(key, name, initial, share)
 				local discovered, shared = state.discovered[key], state.disclosed[key]
 				local caption = not discovered and initial or (shared and (share .. " ✓") or (share .. " 알리기"))
@@ -351,9 +415,10 @@ render = function()
 			button("Negotiate", "가격 정하기 →", function() invoke("negotiate") end, true)
 		end
 	elseif state.phase == "negotiate" then
+		offer = math.min(offer, state.money, 1000000)
 		button("OfferDown", "− 10", function() offer = math.max(10, offer - 10) render() end)
 		button("Offer", offer .. "코인에 살래요", function() invoke("offer", offer) end, true)
-		button("OfferUp", "+ 10", function() offer = math.min(state.money, offer + 10) render() end)
+		button("OfferUp", "+ 10", function() offer = math.min(state.money, 1000000, offer + 10) render() end)
 	elseif state.phase == "counter" then
 		button("CounterAccept", state.counter .. "코인에 살래요", function() invoke("counterAccept") end, true)
 		button("CounterReject", "다른 가격 말하기", function() invoke("counterReject") end)
@@ -367,11 +432,12 @@ render = function()
 		button("SellGeneral", "손님에게 팔기\n350코인", function() invoke("sell", "general") end)
 		button("SellCollector", "수집가에게 팔기\n500코인", function() invoke("sell", "collector") end, true)
 		button("Display", "가게에 전시", function() invoke("display") end)
-	elseif state.phase == "closed" and state.result ~= "declined" then
+	elseif state.phase == "closed" then
 		button("Next", "다음 손님 맞기", function() invoke("next") end, true)
 		button("Done", "가게로 돌아가기", function() setOpen(false) end)
 	else
 		button("Done", "가게로 돌아가기", function() setOpen(false) end, true)
 	end
 end
+reflow()
 invoke("get")
