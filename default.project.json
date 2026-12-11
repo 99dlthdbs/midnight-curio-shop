@@ -741,6 +741,9 @@
     "ReplicatedStorage": {
       "CurioRules": {
         "$path": "src/shared/CurioRules.luau"
+      },
+      "CurioLayout": {
+        "$path": "src/shared/CurioLayout.luau"
       }
     },
     "ServerScriptService": {

@@ -1,5 +1,14 @@
 local Rules = {}
 
+-- These values describe the publicly explained asking price, not acceptance thresholds.
+function Rules.priceInfo(state)
+	local base, mark, repair = 350, 20, -20
+	return {
+		base = base, mark = mark, repair = repair,
+		expected = base + (state.disclosed.mark and mark or 0) + (state.disclosed.repair and repair or 0),
+	}
+end
+
 function Rules.newState()
 	return {
 		version = 0, phase = "inspect", money = 1000, day = 1,
@@ -36,7 +45,7 @@ function Rules.validState(s)
 	if s.phase == "closed" and s.result == "" then return false end
 	if s.phase ~= "closed" and s.result ~= "" then return false end
 	if s.phase == "closed" and ((s.result == "display") ~= s.owned) then return false end
-	local expected = 350 + (s.disclosed.mark and 20 or 0) - (s.disclosed.repair and 20 or 0)
+	local expected = Rules.priceInfo(s).expected
 	local counterPrice = math.floor(expected * 0.95 + 0.5)
 	local beforePurchase = s.phase == "inspect" or s.phase == "negotiate" or s.phase == "counter" or (s.phase == "closed" and s.result == "declined")
 	if beforePurchase then
@@ -110,13 +119,13 @@ function Rules.apply(state, action, value)
 		return true, "생각한 가격을 적었어요."
 	elseif action == "negotiate" and state.phase == "inspect" then
 		state.phase = "negotiate"
-		local expected = 350 + (state.disclosed.mark and 20 or 0) - (state.disclosed.repair and 20 or 0)
+		local expected = Rules.priceInfo(state).expected
 		return true, "알린 단서를 반영해 손님은 " .. expected .. "코인을 원해요. 얼마에 살까요?"
 	elseif action == "offer" and state.phase == "negotiate" then
 		if type(value) ~= "number" or value ~= value or value % 1 ~= 0 or value < 1 or value > state.money or value > 1000000 then
 			return fail("가진 돈 이내의 1~1,000,000 코인을 입력해 주세요.")
 		end
-		local expected = 350 + (state.disclosed.mark and 20 or 0) - (state.disclosed.repair and 20 or 0)
+		local expected = Rules.priceInfo(state).expected
 		state.offers += 1
 		if value >= expected * 0.95 then
 			return bought(state, value)
@@ -142,6 +151,7 @@ function Rules.apply(state, action, value)
 		state.phase = "negotiate"
 		return true, "다른 가격을 말하거나 그만둘 수 있어요."
 	elseif action == "decline" and (state.phase == "inspect" or state.phase == "negotiate" or state.phase == "counter") then
+		state.counter = 0
 		state.phase = "closed"
 		state.result = "declined"
 		return true, "이번에는 사지 않았어요."

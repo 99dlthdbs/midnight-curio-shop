@@ -1,5 +1,17 @@
 local Rules = require("../src/shared/CurioRules")
 
+for _, case in { { false, false, 350 }, { true, false, 370 }, { false, true, 330 }, { true, true, 350 } } do
+	local state = Rules.newState()
+	state.discovered.mark, state.discovered.repair = case[1], case[2]
+	state.disclosed.mark, state.disclosed.repair = case[1], case[2]
+	local info = Rules.priceInfo(state)
+	assert(info.expected == case[3] and info.base + (case[1] and info.mark or 0) + (case[2] and info.repair or 0) == info.expected)
+	local ok, message = Rules.apply(state, "negotiate")
+	assert(ok and string.find(message, tostring(info.expected), 1, true))
+	assert(Rules.apply(state, "offer", math.ceil(info.expected * 0.95)))
+	assert(state.phase == "night" and Rules.validState(state))
+end
+
 local function act(state, action, value)
 	local ok, message = Rules.apply(state, action, value)
 	assert(ok, message)
@@ -133,4 +145,14 @@ invalidCounter.phase, invalidCounter.counter = "counter", 1
 assert(not Rules.validState(invalidCounter))
 invalidCounter.offers = 1
 assert(not Rules.validState(invalidCounter))
+local declineCounter = Rules.newState()
+declineCounter.displayed = 2
+act(declineCounter, "negotiate")
+act(declineCounter, "offer", 320)
+assert(declineCounter.phase == "counter" and declineCounter.counter == 333)
+act(declineCounter, "decline")
+assert(declineCounter.counter == 0 and declineCounter.money == 1000 and declineCounter.displayed == 2)
+assert(not Rules.apply(declineCounter, "decline"))
+act(declineCounter, "next")
+assert(declineCounter.phase == "inspect" and declineCounter.money == 1000 and declineCounter.displayed == 2)
 print("CurioRules: all scenarios passed")

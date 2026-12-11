@@ -8,6 +8,8 @@ local TextService = game:GetService("TextService")
 
 local player = Players.LocalPlayer
 local remote = ReplicatedStorage:WaitForChild("CurioAction")
+local Rules = require(ReplicatedStorage:WaitForChild("CurioRules"))
+local Layout = require(ReplicatedStorage:WaitForChild("CurioLayout"))
 local gui = Instance.new("ScreenGui")
 gui.Name = "CurioPrototype"
 gui.ResetOnSpawn = false
@@ -73,10 +75,15 @@ introLimit.MaxSize = Vector2.new(380, 42)
 introLimit.Parent = intro
 
 -- The shop remains visible: these controls occupy only the edges of the screen.
-local stage = Instance.new("Frame")
+local stage = Instance.new("ScrollingFrame")
 stage.Name = "AppraisalPanel"
 stage.Size = UDim2.fromScale(1, 1)
 stage.BackgroundTransparency = 1
+stage.BorderSizePixel = 0
+stage.CanvasSize = UDim2.fromOffset(0, 0)
+stage.ScrollingDirection = Enum.ScrollingDirection.Y
+stage.ScrollBarThickness = 8
+stage.ScrollBarImageColor3 = palette.gold
 stage.Visible = false
 stage.Parent = gui
 local close = makeButton(stage, "CloseAppraisal", "← 가게", function() end)
@@ -195,6 +202,7 @@ local selectedClue
 local feedbackNumber = 0
 local function setOpen(open)
 	stage.Visible = open
+	if open then stage.CanvasPosition = Vector2.zero end
 	if inspectPrompt then inspectPrompt.Enabled = not open end
 	start.Visible = not open
 	intro.Visible = not open
@@ -274,20 +282,23 @@ local function reflow()
 	purse.Size = UDim2.fromOffset(purseWidth, purseHeight)
 	local speechWidth = math.max(1, math.min(500, width - 28))
 	local speechHeight = math.max(46, TextService:GetTextSize(speech.Text, speech.TextSize, speech.Font, Vector2.new(speechWidth - 12, 10000)).Y + 16)
-	local speechTop = 12 + purseHeight + 8
-	speech.Position = UDim2.new(0.5, 0, 0, speechTop)
+	local positions = Layout.vertical(height, purseHeight, speechHeight)
+	speech.Position = UDim2.new(0.5, 0, 0, positions.speechTop)
 	speech.Size = UDim2.fromOffset(speechWidth, speechHeight)
-	local controlsTop = speechTop + speechHeight + 8
-	decline.Position = UDim2.fromOffset(14, controlsTop)
-	found.Position = UDim2.new(1, -14, 0, controlsTop)
-	local previewTop = controlsTop + 54
-	local previewBottom = height - 126
+	decline.Position = UDim2.fromOffset(14, positions.controlsTop)
+	found.Position = UDim2.new(1, -14, 0, positions.controlsTop)
+	-- Keep a usable preview even when the viewport is short; the rest scrolls.
+	local previewTop, previewBottom = positions.previewTop, positions.previewBottom
 	preview.AnchorPoint = Vector2.new(0.5, 0)
 	preview.Position = UDim2.new(0.5, 0, 0, previewTop)
-	preview.Size = UDim2.new(0.7, 0, 0, math.max(1, previewBottom - previewTop))
-	feedback.Position = UDim2.new(0.5, 0, 0, previewTop + math.max(0, previewBottom - previewTop) / 2)
-	tip.Position = UDim2.new(0.5, 0, 1, -92)
+	preview.Size = UDim2.new(0.7, 0, 0, previewBottom - previewTop)
+	feedback.Position = UDim2.new(0.5, 0, 0, previewTop + (previewBottom - previewTop) / 2)
+	tip.AnchorPoint = Vector2.new(0.5, 0)
+	tip.Position = UDim2.new(0.5, 0, 0, positions.tipTop)
 	tip.Size = UDim2.new(0.9, 0, 0, 40)
+	actions.AnchorPoint = Vector2.new(0.5, 0)
+	actions.Position = UDim2.new(0.5, 0, 0, positions.actionsTop)
+	stage.CanvasSize = UDim2.fromOffset(0, positions.canvasHeight)
 end
 stage:GetPropertyChangedSignal("AbsoluteSize"):Connect(reflow)
 speech:GetPropertyChangedSignal("Text"):Connect(reflow)
@@ -349,9 +360,9 @@ local function invoke(action, value)
 	end
 	speech.Text = result.message or ""
 	if state and (state.phase == "negotiate" or state.phase == "counter") then
-		local shared = (state.disclosed.mark and "표시 +20" or "") .. (state.disclosed.mark and state.disclosed.repair and ", " or "") .. (state.disclosed.repair and "수선 -20" or "")
-		local expected = 350 + (state.disclosed.mark and 20 or 0) - (state.disclosed.repair and 20 or 0)
-		speech.Text ..= "\n공개 근거: " .. (shared ~= "" and shared or "없음") .. " · 손님 희망 " .. expected .. "코인. 감정 점수는 가격에 영향이 없어요."
+		local prices = Rules.priceInfo(state)
+		local shared = (state.disclosed.mark and ("표시 " .. string.format("%+d", prices.mark)) or "") .. (state.disclosed.mark and state.disclosed.repair and ", " or "") .. (state.disclosed.repair and ("수선 " .. string.format("%+d", prices.repair)) or "")
+		speech.Text ..= "\n공개 근거: " .. (shared ~= "" and shared or "없음") .. " · 손님 희망 " .. prices.expected .. "코인. 감정 점수는 가격에 영향이 없어요."
 	end
 	if state then render() end
 	setInteractive()
