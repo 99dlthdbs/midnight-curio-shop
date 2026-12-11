@@ -21,7 +21,7 @@ local function copy(value)
 end
 
 local function loadPlayer(player)
-	local session = { busy = true, state = nil, error = nil }
+	local session = { busy = true, state = nil, error = nil, tokens = 5, lastRequest = os.clock() }
 	sessions[player] = session
 	if RunService:IsStudio() then
 		session.state = Rules.newState()
@@ -29,7 +29,7 @@ local function loadPlayer(player)
 		local success, value = pcall(function()
 			return store:GetAsync("player_" .. player.UserId)
 		end)
-		if success and (value == nil or (type(value) == "table" and type(value.version) == "number")) then
+		if success and (value == nil or Rules.validState(value)) then
 			session.state = value or Rules.newState()
 		else
 			session.error = "저장 데이터를 불러오지 못했습니다. 다시 접속해 주세요."
@@ -46,26 +46,47 @@ remote.OnServerInvoke = function(player, action, value, expectedVersion)
 	local session = sessions[player]
 	if not session or session.busy then return { ok = false, message = "잠시 후 다시 시도하세요." } end
 	if session.error then return { ok = false, message = session.error } end
+	local now = os.clock()
+	session.tokens = math.min(5, session.tokens + (now - session.lastRequest) * 0.5)
+	session.lastRequest = now
+	if session.tokens < 1 then return { ok = false, message = "요청이 너무 많아요. 잠시 후 다시 시도하세요." } end
+	session.tokens -= 1
+	if type(action) ~= "string" or #action > 32 then return { ok = false, message = "알 수 없는 요청이에요." } end
 	if action == "get" then
-		return { ok = true, state = copy(session.state), message = "손님의 오르골을 살펴보세요." }
+		local messages = { general = "350코인에 팔았어요!", collector = "500코인에 팔았어요!", display = "오르골을 가게에 전시했어요!", declined = "이번에는 사지 않았어요." }
+		local message = messages[session.state.result]
+		if not message and session.state.phase == "night" and session.state.purchasePrice then
+			message = session.state.purchasePrice .. "코인에 산 오르골을 열어보세요."
+		end
+		return { ok = true, state = copy(session.state), message = message or "손님의 오르골을 살펴보세요." }
 	end
 	if expectedVersion ~= session.state.version then
 		return { ok = false, state = copy(session.state), message = "상태가 변경되어 화면을 새로 고쳤습니다." }
 	end
 	session.busy = true
 	local nextState = copy(session.state)
-	local ok, message = Rules.apply(nextState, action, value)
+	local called, ok, message = pcall(Rules.apply, nextState, action, value)
+	if not called then
+		session.busy = false
+		session.error = "처리 중 문제가 생겼어요. 다시 접속해 주세요."
+		return { ok = false, message = session.error }
+	end
 	if not ok then
 		session.busy = false
 		return { ok = false, state = copy(session.state), message = message }
 	end
 	nextState.version += 1
+	if not Rules.validState(nextState) then
+		session.busy = false
+		return { ok = false, state = copy(session.state), message = "이 행동을 처리할 수 없어요." }
+	end
 	if not RunService:IsStudio() then
 		local conflict = false
 		local success = pcall(function()
 			store:UpdateAsync("player_" .. player.UserId, function(old)
-				local storedVersion = old and old.version or 0
-				if storedVersion ~= session.state.version then
+				conflict = false
+				if (old ~= nil and not Rules.validState(old)) or (old == nil and session.state.version ~= 0)
+					or (old ~= nil and old.version ~= session.state.version) then
 					conflict = true
 					return nil
 				end
@@ -74,8 +95,9 @@ remote.OnServerInvoke = function(player, action, value, expectedVersion)
 		end)
 		if not success or conflict then
 			session.busy = false
-			if conflict then session.error = "다른 접속에서 저장 데이터가 변경되었습니다. 다시 접속해 주세요." end
-			return { ok = false, state = copy(session.state), message = session.error or "저장하지 못했습니다. 다시 시도하세요." }
+			session.error = conflict and "저장 데이터가 변경되었거나 올바르지 않습니다. 다시 접속해 주세요."
+				or "저장 결과를 확인할 수 없어요. 다시 접속해 확인해 주세요."
+			return { ok = false, message = session.error }
 		end
 	end
 	session.state = nextState

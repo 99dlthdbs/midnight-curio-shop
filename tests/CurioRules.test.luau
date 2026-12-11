@@ -1,8 +1,21 @@
 local Rules = require("../src/shared/CurioRules")
 
+for _, case in { { false, false, 350 }, { true, false, 370 }, { false, true, 330 }, { true, true, 350 } } do
+	local state = Rules.newState()
+	state.discovered.mark, state.discovered.repair = case[1], case[2]
+	state.disclosed.mark, state.disclosed.repair = case[1], case[2]
+	local info = Rules.priceInfo(state)
+	assert(info.expected == case[3] and info.base + (case[1] and info.mark or 0) + (case[2] and info.repair or 0) == info.expected)
+	local ok, message = Rules.apply(state, "negotiate")
+	assert(ok and string.find(message, tostring(info.expected), 1, true))
+	assert(Rules.apply(state, "offer", math.ceil(info.expected * 0.95)))
+	assert(state.phase == "night" and Rules.validState(state))
+end
+
 local function act(state, action, value)
 	local ok, message = Rules.apply(state, action, value)
 	assert(ok, message)
+	assert(Rules.validState(state), "invalid state after " .. action)
 end
 
 local trial = Rules.newState()
@@ -79,4 +92,67 @@ local olderState = Rules.newState()
 olderState.estimate = nil
 act(olderState, "estimate", 425)
 assert(olderState.estimate == 425)
+
+assert(Rules.validState(Rules.newState()))
+assert(not Rules.validState({ version = 0, phase = "inspect" }))
+local malformed = Rules.newState()
+malformed.money = 0/0
+assert(not Rules.validState(malformed))
+malformed = Rules.newState()
+malformed.disclosed.mark = true
+assert(not Rules.validState(malformed))
+assert(not Rules.apply(Rules.newState(), "next"))
+act(rejected, "next")
+assert(rejected.money == 1000 and rejected.phase == "inspect" and rejected.displayed == 0)
+assert(Rules.validState(state))
+act(state, "next")
+assert(state.phase == "inspect" and state.money == 1167 and state.displayed == 0)
+act(state, "negotiate")
+act(state, "offer", 350)
+act(state, "observe")
+act(state, "store")
+act(state, "display")
+assert(state.money == 817 and state.displayed == 1 and state.owned and Rules.validState(state))
+assert(not Rules.apply(state, "display"))
+act(state, "next")
+assert(state.money == 817 and state.displayed == 1 and not state.owned and state.day == 3)
+act(state, "negotiate")
+act(state, "offer", 350)
+act(state, "observe")
+act(state, "store")
+act(state, "sell", "collector")
+assert(state.money == 967 and state.displayed == 1 and not state.owned)
+local legacy = Rules.newState()
+act(legacy, "negotiate")
+act(legacy, "offer", 350)
+act(legacy, "observe")
+act(legacy, "store")
+act(legacy, "display")
+legacy.displayed, legacy.purchasePrice = nil, nil
+assert(Rules.validState(legacy))
+act(legacy, "next")
+assert(legacy.displayed == 1)
+local declined = Rules.newState()
+declined.displayed = 2
+act(declined, "decline")
+assert(declined.money == 1000 and declined.result == "declined" and declined.displayed == 2)
+assert(not Rules.apply(declined, "decline"))
+act(declined, "next")
+assert(declined.money == 1000 and declined.displayed == 2 and declined.phase == "inspect")
+assert(not Rules.apply(declined, "next"))
+local invalidCounter = Rules.newState()
+invalidCounter.phase, invalidCounter.counter = "counter", 1
+assert(not Rules.validState(invalidCounter))
+invalidCounter.offers = 1
+assert(not Rules.validState(invalidCounter))
+local declineCounter = Rules.newState()
+declineCounter.displayed = 2
+act(declineCounter, "negotiate")
+act(declineCounter, "offer", 320)
+assert(declineCounter.phase == "counter" and declineCounter.counter == 333)
+act(declineCounter, "decline")
+assert(declineCounter.counter == 0 and declineCounter.money == 1000 and declineCounter.displayed == 2)
+assert(not Rules.apply(declineCounter, "decline"))
+act(declineCounter, "next")
+assert(declineCounter.phase == "inspect" and declineCounter.money == 1000 and declineCounter.displayed == 2)
 print("CurioRules: all scenarios passed")
