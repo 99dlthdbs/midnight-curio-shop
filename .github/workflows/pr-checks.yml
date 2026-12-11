@@ -15,14 +15,24 @@ jobs:
       present: ${{ steps.detect.outputs.present }}
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+      - name: Check out PR base for project detection
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: .ci-base
+          persist-credentials: false
       - id: detect
         shell: bash
         run: |
           if [[ -f default.project.json && -f src/shared/CurioRules.luau && -f tests/CurioRules.test.luau ]]; then
             echo 'present=true' >> "$GITHUB_OUTPUT"
           elif [[ ! -e default.project.json && ! -e src && ! -e tests ]]; then
+            if [[ -e .ci-base/default.project.json || -e .ci-base/src || -e .ci-base/tests ]]; then
+              echo '::error::Game project files existed in the PR base but are absent from the merge result.'
+              exit 1
+            fi
             echo 'present=false' >> "$GITHUB_OUTPUT"
-            echo 'No game project exists in this PR merge result; build and tests are skipped.' >> "$GITHUB_STEP_SUMMARY"
+            echo 'No game project exists in the PR base or merge result; build and tests are skipped.' >> "$GITHUB_STEP_SUMMARY"
           else
             echo '::error::Incomplete game project: default.project.json, CurioRules and its test are required.'
             exit 1
