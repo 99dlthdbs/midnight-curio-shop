@@ -71,8 +71,16 @@ intro.BackgroundTransparency = 0
 intro.BackgroundColor3 = palette.cream
 rounded(intro)
 local introLimit = Instance.new("UISizeConstraint")
-introLimit.MaxSize = Vector2.new(380, 42)
+introLimit.MaxSize = Vector2.new(380, 1000)
 introLimit.Parent = intro
+local function resizeIntro()
+	local width = intro.AbsoluteSize.X
+	if width < 1 then return end
+	local height = math.max(42, TextService:GetTextSize(intro.Text, intro.TextSize, intro.Font, Vector2.new(math.max(1, width - 12), 10000)).Y + 12)
+	if intro.Size.Y.Offset ~= height then intro.Size = UDim2.new(0.7, 0, 0, height) end
+end
+intro:GetPropertyChangedSignal("Text"):Connect(resizeIntro)
+intro:GetPropertyChangedSignal("AbsoluteSize"):Connect(resizeIntro)
 
 -- The shop remains visible: these controls occupy only the edges of the screen.
 local stage = Instance.new("ScrollingFrame")
@@ -195,7 +203,7 @@ layout.Padding = UDim.new(0, 8)
 layout.SortOrder = Enum.SortOrder.LayoutOrder
 layout.Parent = actions
 
-local controls, cameraState, inspectPrompt
+local controls, cameraState, cameraTween, inspectPrompt
 local avatarTransparency = {}
 local characterDescendantConnection
 local playerListWasEnabled
@@ -218,7 +226,7 @@ end)
 local function setOpen(open)
 	stage.Visible = open
 	if open then stage.CanvasPosition = Vector2.zero end
-	if inspectPrompt then inspectPrompt.Enabled = not open end
+	if inspectPrompt then inspectPrompt.Enabled = not open and not pending and not recovering end
 	start.Visible = not open
 	intro.Visible = not open
 	if open then
@@ -240,10 +248,12 @@ local function setOpen(open)
 		end
 	end
 	local camera = workspace.CurrentCamera
+	if cameraTween then cameraTween:Cancel() cameraTween = nil end
 	if open and camera then
 		cameraState = { cameraType = camera.CameraType, subject = camera.CameraSubject, cframe = camera.CFrame, character = player.Character }
 		camera.CameraType = Enum.CameraType.Scriptable
-		TweenService:Create(camera, TweenInfo.new(0.45), { CFrame = CFrame.lookAt(Vector3.new(0, 7, 2), Vector3.new(0, 4, -10)) }):Play()
+		cameraTween = TweenService:Create(camera, TweenInfo.new(0.45), { CFrame = CFrame.lookAt(Vector3.new(0, 7, 2), Vector3.new(0, 4, -10)) })
+		cameraTween:Play()
 	elseif camera and cameraState then
 		camera.CameraType = cameraState.cameraType
 		local subject = cameraState.subject
@@ -349,12 +359,13 @@ local state
 local offer = 320
 local render
 local requestNumber = 0
-local initializationFinished, initializationExpired = false, false
+local initializationFinished, waitingExpired = false, false
+local recoveryNumber = 0
 local function stopWaiting(initial)
 	requestNumber += 1
+	waitingExpired = true
 	pending, recovering = false, true
 	if initial then
-		initializationExpired = true
 		speech.Text = "진행을 불러오는 데 시간이 오래 걸려요. 게임을 나갔다 다시 접속해 주세요."
 	else
 		speech.Text = "응답이 늦어요. 거래 결과를 확인할 수 없어요. 게임을 나갔다 다시 접속해 확인해 주세요."
@@ -363,10 +374,20 @@ local function stopWaiting(initial)
 	setInteractive()
 end
 task.delay(15, function()
-	if not initializationFinished and not initializationExpired then stopWaiting(true) end
+	if not initializationFinished and not waitingExpired then stopWaiting(true) end
 end)
+local function startRecovery()
+	if not recovering and initializationFinished then
+		recoveryNumber += 1
+		local thisRecovery = recoveryNumber
+		task.delay(15, function()
+			if recovering and not waitingExpired and recoveryNumber == thisRecovery then stopWaiting(false) end
+		end)
+	end
+	recovering = true
+end
 local function invoke(action, value)
-	if initializationExpired or pending or (recovering and action ~= "get") then return end
+	if waitingExpired or pending or (recovering and action ~= "get") then return end
 	pending = true
 	requestNumber += 1
 	local thisRequest = requestNumber
@@ -382,7 +403,7 @@ local function invoke(action, value)
 	if requestNumber ~= thisRequest then return end
 	pending = false
 	if not success or type(result) ~= "table" then
-		recovering = true
+		startRecovery()
 		speech.Text = "연결이 끊겼어요. 저장된 진행을 확인하고 있어요."
 		stage.CanvasPosition = Vector2.zero
 		setInteractive()
@@ -390,7 +411,7 @@ local function invoke(action, value)
 		return
 	end
 	if action == "get" and not result.ok then
-		recovering = true
+		startRecovery()
 		speech.Text = result.message or "진행을 확인하지 못했어요. 다시 접속해 주세요."
 		stage.CanvasPosition = Vector2.zero
 		setInteractive()
@@ -402,6 +423,7 @@ local function invoke(action, value)
 		return
 	end
 	if action == "get" then initializationFinished = true end
+	if action == "get" and result.ok then recoveryNumber += 1 end
 	recovering = not result.ok and type(result.message) == "string" and string.find(result.message, "다시 접속", 1, true) ~= nil
 	local wasFound = action == "answer" and state and state.discovered[value.clue]
 	if result.state then state = result.state end
