@@ -282,7 +282,7 @@ local function reflow()
 	purse.Size = UDim2.fromOffset(purseWidth, purseHeight)
 	local speechWidth = math.max(1, math.min(500, width - 28))
 	local speechHeight = math.max(46, TextService:GetTextSize(speech.Text, speech.TextSize, speech.Font, Vector2.new(speechWidth - 12, 10000)).Y + 16)
-	local positions = Layout.vertical(height, purseHeight, speechHeight)
+	local positions = Layout.vertical(height, purseHeight, speechHeight, preview.Visible, decline.Visible or found.Visible)
 	speech.Position = UDim2.new(0.5, 0, 0, positions.speechTop)
 	speech.Size = UDim2.fromOffset(speechWidth, speechHeight)
 	decline.Position = UDim2.fromOffset(14, positions.controlsTop)
@@ -327,11 +327,13 @@ local function invoke(action, value)
 	pending = true
 	setInteractive()
 	speech.Text = recovering and "연결을 확인하고 있어요." or "처리하고 있어요. 잠시 기다려 주세요."
+	stage.CanvasPosition = Vector2.zero
 	local success, result = pcall(function() return remote:InvokeServer(action, value, state and state.version) end)
 	pending = false
 	if not success or type(result) ~= "table" then
 		recovering = true
 		speech.Text = "연결이 끊겼어요. 저장된 진행을 확인하고 있어요."
+		stage.CanvasPosition = Vector2.zero
 		setInteractive()
 		task.delay(2, function() invoke("get") end)
 		return
@@ -339,6 +341,7 @@ local function invoke(action, value)
 	if action == "get" and not result.ok then
 		recovering = true
 		speech.Text = result.message or "진행을 확인하지 못했어요. 다시 접속해 주세요."
+		stage.CanvasPosition = Vector2.zero
 		setInteractive()
 		if result.message == "잠시 후 다시 시도하세요." or result.message == "요청이 너무 많아요. 잠시 후 다시 시도하세요." then
 			task.delay(3, function() invoke("get") end)
@@ -365,6 +368,7 @@ local function invoke(action, value)
 		speech.Text ..= "\n공개 근거: " .. (shared ~= "" and shared or "없음") .. " · 손님 희망 " .. prices.expected .. "코인. 감정 점수는 가격에 영향이 없어요."
 	end
 	if state then render() end
+	stage.CanvasPosition = Vector2.zero
 	setInteractive()
 end
 decline.Activated:Connect(function()
@@ -387,6 +391,7 @@ render = function()
 	purse.Text = "내 돈 " .. state.money .. "  ·  전시 " .. (state.displayed or (state.result == "display" and 1 or 0)) .. "  ·  감정 " .. math.max(0, 100 - (state.appraisalMistakes or 0) * 10) .. "점"
 	preview.Visible = state.phase == "inspect"
 	tip.Visible = state.phase == "inspect"
+	if state.phase ~= "inspect" then feedback.Visible = false end
 	if state.phase == "inspect" then
 		if selectedClue then
 			tip.Text = selectedClue == "mark" and "뚜껑의 표시와 같은 모양을 골라요" or "빛나는 자국은 몇 줄일까요?"
@@ -449,6 +454,7 @@ render = function()
 	else
 		button("Done", "가게로 돌아가기", function() setOpen(false) end, true)
 	end
+	reflow()
 end
 reflow()
 invoke("get")
