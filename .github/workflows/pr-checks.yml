@@ -1,0 +1,68 @@
+name: PR checks
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, edited]
+
+permissions:
+  contents: read
+
+jobs:
+  detect-project:
+    name: Detect game project
+    runs-on: ubuntu-24.04
+    outputs:
+      present: ${{ steps.detect.outputs.present }}
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - name: Check out PR base for project detection
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: .ci-base
+          persist-credentials: false
+      - id: detect
+        shell: bash
+        run: |
+          if [[ -f default.project.json && -f src/shared/CurioRules.luau && -f tests/CurioRules.test.luau ]]; then
+            echo 'present=true' >> "$GITHUB_OUTPUT"
+          elif [[ ! -e default.project.json && ! -e src && ! -e tests ]]; then
+            if [[ -e .ci-base/default.project.json || -e .ci-base/src || -e .ci-base/tests ]]; then
+              echo '::error::Game project files existed in the PR base but are absent from the merge result.'
+              exit 1
+            fi
+            echo 'present=false' >> "$GITHUB_OUTPUT"
+            echo 'No game project exists in the PR base or merge result; build and tests are skipped.' >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo '::error::Incomplete game project: default.project.json, CurioRules and its test are required.'
+            exit 1
+          fi
+
+  build-and-test:
+    name: Rojo build and Lune trade rules
+    needs: detect-project
+    if: needs.detect-project.outputs.present == 'true'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - name: Install pinned tools
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 3 -o /tmp/rojo.zip https://github.com/rojo-rbx/rojo/releases/download/v7.4.4/rojo-7.4.4-linux-x86_64.zip
+          curl -fsSL --retry 3 -o /tmp/lune.zip https://github.com/lune-org/lune/releases/download/v0.8.9/lune-0.8.9-linux-x86_64.zip
+          echo '784e2cd42af3d565826c4910df94f45080fc7ed6206eb6808dbc79b516323652  /tmp/rojo.zip' | sha256sum --check
+          echo 'eb30bdde967ba97951a4e0cafa0a197396ddd68dfc58e1b60349129c178eee8b  /tmp/lune.zip' | sha256sum --check
+          mkdir -p "$RUNNER_TEMP/curio-tools"
+          unzip -q /tmp/rojo.zip -d "$RUNNER_TEMP/curio-tools"
+          unzip -q /tmp/lune.zip -d "$RUNNER_TEMP/curio-tools"
+          chmod +x "$RUNNER_TEMP/curio-tools/rojo" "$RUNNER_TEMP/curio-tools/lune"
+          echo "$RUNNER_TEMP/curio-tools" >> "$GITHUB_PATH"
+      - name: Build Roblox place
+        run: rojo build default.project.json -o "$RUNNER_TEMP/midnight-curio.rbxlx"
+      - name: Test trade rules
+        run: lune run tests/CurioRules.test.luau
