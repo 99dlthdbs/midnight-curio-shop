@@ -5,7 +5,7 @@ function Rules.newState()
 		version = 0, phase = "inspect", money = 1000, day = 1,
 		discovered = { mark = false, repair = false },
 		disclosed = { mark = false, repair = false },
-		offers = 0, counter = 0, owned = false,
+		offers = 0, counter = 0, owned = false, appraisalMistakes = 0,
 		hiddenMark = false, hiddenRepair = false,
 		observed = false, stable = false, result = "",
 	}
@@ -28,12 +28,18 @@ local function bought(state, price)
 end
 
 function Rules.apply(state, action, value)
-	if action == "discover" and state.phase == "inspect" then
-		if value ~= "mark" and value ~= "repair" then return fail("이 단서는 알 수 없어요.") end
-		state.discovered[value] = true
-		return true, value == "mark"
-			and "뚜껑의 표시가 도감과 같아요!"
-			or "고친 자국이 보여요. 다시 고치려면 돈이 들 수 있어요."
+	if action == "answer" and state.phase == "inspect" then
+		if type(value) ~= "table" or (value.clue ~= "mark" and value.clue ~= "repair") then return fail("이 단서는 알 수 없어요.") end
+		local options = value.clue == "mark" and { "dot-diamond-dot", "diamond-dot-diamond", "dot-dot-diamond" } or { "1", "2", "3" }
+		if value.answer ~= options[1] and value.answer ~= options[2] and value.answer ~= options[3] then return fail("보기에서 골라주세요.") end
+		if state.discovered[value.clue] then return fail("이미 찾은 단서예요.") end
+		local correct = value.clue == "mark" and "dot-diamond-dot" or "3"
+		if value.answer ~= correct then
+			state.appraisalMistakes = (state.appraisalMistakes or 0) + 1
+			return true, "아쉬워요! 물건을 다시 살펴봐요."
+		end
+		state.discovered[value.clue] = true
+		return true, value.clue == "mark" and "발견! 도감과 같은 표시예요." or "발견! 고친 자국이 세 줄이에요."
 	elseif action == "disclose" and state.phase == "inspect" then
 		if value ~= "mark" and value ~= "repair" then return fail("이 단서는 알 수 없어요.") end
 		if not state.discovered[value] then return fail("먼저 단서를 찾아봐요.") end
