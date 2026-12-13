@@ -87,4 +87,17 @@ end, [[
     advance(20)
     assert(not recovering and not waitingExpired)
 ]])
+scenario(function(action, count)
+    if count == 2 then coroutine.yield() end
+    return ready
+end, [[
+    invoke("get")
+    stage.CanvasPosition = 150
+    local request = coroutine.create(function() invoke("disclose", "mark") end)
+    assert(coroutine.resume(request))
+    assert(stage.CanvasPosition == 150)
+    stage.CanvasPosition = 220 -- the player scrolls while the request is pending
+    assert(coroutine.resume(request))
+    assert(stage.CanvasPosition == 220)
+]])
 print("CurioClient: initial and recovery deadlines passed")

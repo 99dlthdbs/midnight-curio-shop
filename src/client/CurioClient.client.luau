@@ -94,9 +94,11 @@ stage.ScrollBarThickness = 8
 stage.ScrollBarImageColor3 = palette.gold
 stage.Visible = false
 stage.Parent = gui
-local close = makeButton(stage, "CloseAppraisal", "← 가게", function() end)
+local close = makeButton(gui, "CloseAppraisal", "← 가게", function() end)
 close.Position = UDim2.new(0, 14, 0, 12)
 close.Size = UDim2.fromOffset(88, 42)
+close.ZIndex = 10
+close.Visible = false
 local purse = textLabel(stage, "Money", "")
 purse.AnchorPoint = Vector2.new(1, 0)
 purse.Position = UDim2.new(1, -14, 0, 12)
@@ -227,7 +229,7 @@ end)
 local function setOpen(open)
 	stage.Visible = open
 	if open then stage.CanvasPosition = Vector2.zero end
-	if open then task.defer(function() if stage.Visible and focusContent then focusContent() end end) end
+	close.Visible = open
 	if inspectPrompt then inspectPrompt.Enabled = not open and not pending and not recovering end
 	start.Visible = not open
 	intro.Visible = not open
@@ -311,7 +313,7 @@ found.BackgroundColor3 = palette.cream
 found.Visible = false
 rounded(found)
 -- Stack the status row, message and clue controls so 320px-wide screens do not overlap.
-local positions
+local positions, lastViewportHeight
 local function positionFeedback()
 	feedback.Position = UDim2.new(0.5, 0, 0, stage.CanvasPosition.Y + math.min(60, stage.AbsoluteSize.Y / 2))
 end
@@ -340,12 +342,23 @@ local function reflow()
 	actions.AnchorPoint = Vector2.new(0.5, 0)
 	actions.Position = UDim2.new(0.5, 0, 0, positions.actionsTop)
 	stage.CanvasSize = UDim2.fromOffset(0, positions.canvasHeight)
+	lastViewportHeight = height
 end
 focusContent = function()
 	if not positions then return end
-	stage.CanvasPosition = Vector2.new(0, Layout.scrollOffset(positions, stage.AbsoluteSize.Y, selectedClue ~= nil))
+	local offset = Layout.ensureActionsVisible(positions, stage.AbsoluteSize.Y, stage.CanvasPosition.Y, selectedClue ~= nil)
+	stage.CanvasPosition = Vector2.new(0, offset)
 end
-stage:GetPropertyChangedSignal("AbsoluteSize"):Connect(reflow)
+stage:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
+	local oldScroll = stage.CanvasPosition.Y
+	local rowWasVisible = positions and lastViewportHeight and positions.actionsTop >= oldScroll
+		and positions.actionsTop + 72 <= oldScroll + lastViewportHeight
+	reflow()
+	if stage.Visible and rowWasVisible and positions then
+		local offset = Layout.ensureActionsVisible(positions, stage.AbsoluteSize.Y, stage.CanvasPosition.Y, selectedClue ~= nil)
+		stage.CanvasPosition = Vector2.new(0, offset)
+	end
+end)
 stage:GetPropertyChangedSignal("CanvasPosition"):Connect(positionFeedback)
 speech:GetPropertyChangedSignal("Text"):Connect(reflow)
 purse:GetPropertyChangedSignal("Text"):Connect(reflow)
@@ -381,7 +394,6 @@ local function stopWaiting(initial)
 	else
 		speech.Text = "응답이 늦어요. 거래 결과를 확인할 수 없어요. 게임을 나갔다 다시 접속해 확인해 주세요."
 	end
-	stage.CanvasPosition = Vector2.zero
 	setInteractive()
 end
 task.delay(15, function()
@@ -404,7 +416,6 @@ local function invoke(action, value)
 	local thisRequest = requestNumber
 	setInteractive()
 	speech.Text = recovering and "연결을 확인하고 있어요." or "처리하고 있어요. 잠시 기다려 주세요."
-	stage.CanvasPosition = Vector2.zero
 	task.delay(15, function()
 		if pending and requestNumber == thisRequest then
 			stopWaiting(not initializationFinished)
@@ -416,7 +427,6 @@ local function invoke(action, value)
 	if not success or type(result) ~= "table" then
 		startRecovery()
 		speech.Text = "연결이 끊겼어요. 저장된 진행을 확인하고 있어요."
-		stage.CanvasPosition = Vector2.zero
 		setInteractive()
 		task.delay(2, function() invoke("get") end)
 		return
@@ -424,7 +434,6 @@ local function invoke(action, value)
 	if action == "get" and not result.ok then
 		startRecovery()
 		speech.Text = result.message or "진행을 확인하지 못했어요. 다시 접속해 주세요."
-		stage.CanvasPosition = Vector2.zero
 		setInteractive()
 		if result.message == "잠시 후 다시 시도하세요." or result.message == "요청이 너무 많아요. 잠시 후 다시 시도하세요." then
 			task.delay(3, function() invoke("get") end)
@@ -455,8 +464,6 @@ local function invoke(action, value)
 		speech.Text ..= "\n공개 근거: " .. (shared ~= "" and shared or "없음") .. " · 손님 희망 " .. prices.expected .. "코인. 감정 점수는 가격에 영향이 없어요."
 	end
 	if state then render() end
-	stage.CanvasPosition = Vector2.zero
-	focusContent()
 	setInteractive()
 end
 decline.Activated:Connect(function()

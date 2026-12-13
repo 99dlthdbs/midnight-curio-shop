@@ -39,4 +39,16 @@ function Layout.scrollOffset(positions, viewportHeight, showingClue)
 	return math.clamp(positions.actionsTop + 84 - viewportHeight, 0, maxScroll)
 end
 
+-- Preserve the reading position unless the action row became clipped on resize.
+function Layout.ensureActionsVisible(positions, viewportHeight, currentScroll, showingClue)
+	local maxScroll = math.max(0, positions.canvasHeight - viewportHeight)
+	local current = math.clamp(currentScroll, 0, maxScroll)
+	if positions.actionsTop >= current and positions.actionsTop + 72 <= current + viewportHeight then return current end
+	if showingClue and positions.actionsTop + 72 - positions.previewTop <= viewportHeight then
+		return math.clamp(positions.previewTop, 0, maxScroll)
+	end
+	if positions.actionsTop < current then return math.clamp(positions.actionsTop, 0, maxScroll) end
+	return math.clamp(positions.actionsTop + 72 - viewportHeight, 0, maxScroll)
+end
+
 return Layout
