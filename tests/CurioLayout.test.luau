@@ -17,6 +17,17 @@ for _, size in { { 320, 42, 80 }, { 320, 70, 180 }, { 402, 42, 46 }, { 402, 42, 
 	end
 	assert(p.canvasHeight >= p.actionsTop + 72)
 	assert(p.canvasHeight >= height)
+	local actionScroll = layout.scrollOffset(p, height, false)
+	assert(actionScroll >= 0 and actionScroll <= p.canvasHeight - height)
+	assert(p.actionsTop >= actionScroll and p.actionsTop + 72 <= actionScroll + height)
+	local clue = layout.vertical(height, purse, speech, true, true, true)
+	local clueScroll = layout.scrollOffset(clue, height, true)
+	assert(clue.previewTop >= clueScroll and clue.previewBottom <= clueScroll + height)
+	assert(clue.actionsTop >= clue.previewBottom + 48)
+	if height >= 292 then assert(clue.actionsTop + 72 <= clueScroll + height) end
+	-- The bottom scroll position reaches the answer row even on a shorter viewport.
+	local bottomScroll = clue.canvasHeight - height
+	assert(clue.actionsTop >= bottomScroll and clue.actionsTop + 72 <= bottomScroll + height)
 	if height == 402 then
 		-- iPhone landscape: the action row must be visible before scrolling.
 		assert(p.actionsTop >= 0 and p.actionsTop + 72 <= height)
@@ -29,4 +40,8 @@ for _, size in { { 320, 42, 80 }, { 320, 70, 180 }, { 402, 42, 46 }, { 402, 42, 
 		assert(compact.actionsTop >= compact.canvasHeight - height)
 	end
 end
+local tiny = layout.vertical(260, 42, 80, true, true, true)
+local tinyScroll = layout.scrollOffset(tiny, 260, true)
+assert(tiny.previewTop >= tinyScroll and tiny.previewBottom <= tinyScroll + 260)
+assert(tiny.actionsTop + 72 <= tiny.canvasHeight)
 print("CurioLayout: vertical layout scenarios passed")

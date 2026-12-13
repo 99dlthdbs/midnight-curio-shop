@@ -11,7 +11,7 @@ local function scenario(mode, checks)
     local env = {
         task = { delay = function(delay, fn) table.insert(queue, { at = now + delay, fn = fn }) end },
         speech = { Text = "" }, stage = {}, Vector2 = { zero = 0 },
-        setInteractive = function() end, pending = false, recovering = false,
+        setInteractive = function() end, focusContent = function() end, pending = false, recovering = false,
         calls = function() return count end,
     }
     env.remote = { InvokeServer = function(_, action)

@@ -209,6 +209,7 @@ local characterDescendantConnection
 local playerListWasEnabled
 local selectedClue
 local feedbackNumber = 0
+local focusContent
 local function hideAvatarPart(item)
 	if item:IsA("BasePart") and avatarTransparency[item] == nil then
 		avatarTransparency[item] = item.LocalTransparencyModifier
@@ -226,6 +227,7 @@ end)
 local function setOpen(open)
 	stage.Visible = open
 	if open then stage.CanvasPosition = Vector2.zero end
+	if open then task.defer(function() if stage.Visible and focusContent then focusContent() end end) end
 	if inspectPrompt then inspectPrompt.Enabled = not open and not pending and not recovering end
 	start.Visible = not open
 	intro.Visible = not open
@@ -309,6 +311,10 @@ found.BackgroundColor3 = palette.cream
 found.Visible = false
 rounded(found)
 -- Stack the status row, message and clue controls so 320px-wide screens do not overlap.
+local positions
+local function positionFeedback()
+	feedback.Position = UDim2.new(0.5, 0, 0, stage.CanvasPosition.Y + math.min(60, stage.AbsoluteSize.Y / 2))
+end
 local function reflow()
 	local width, height = stage.AbsoluteSize.X, stage.AbsoluteSize.Y
 	if width < 1 or height < 1 then return end
@@ -317,7 +323,7 @@ local function reflow()
 	purse.Size = UDim2.fromOffset(purseWidth, purseHeight)
 	local speechWidth = math.max(1, math.min(500, width - 28))
 	local speechHeight = math.max(46, TextService:GetTextSize(speech.Text, speech.TextSize, speech.Font, Vector2.new(speechWidth - 12, 10000)).Y + 16)
-	local positions = Layout.vertical(height, purseHeight, speechHeight, preview.Visible, decline.Visible or found.Visible)
+	positions = Layout.vertical(height, purseHeight, speechHeight, preview.Visible, decline.Visible or found.Visible, selectedClue ~= nil)
 	speech.Position = UDim2.new(0.5, 0, 0, positions.speechTop)
 	speech.Size = UDim2.fromOffset(speechWidth, speechHeight)
 	decline.Position = UDim2.fromOffset(14, positions.controlsTop)
@@ -327,7 +333,7 @@ local function reflow()
 	preview.AnchorPoint = Vector2.new(0.5, 0)
 	preview.Position = UDim2.new(0.5, 0, 0, previewTop)
 	preview.Size = UDim2.new(0.7, 0, 0, previewBottom - previewTop)
-	feedback.Position = UDim2.new(0.5, 0, 0, previewTop + (previewBottom - previewTop) / 2)
+	positionFeedback()
 	tip.AnchorPoint = Vector2.new(0.5, 0)
 	tip.Position = UDim2.new(0.5, 0, 0, positions.tipTop)
 	tip.Size = UDim2.new(0.9, 0, 0, 40)
@@ -335,7 +341,12 @@ local function reflow()
 	actions.Position = UDim2.new(0.5, 0, 0, positions.actionsTop)
 	stage.CanvasSize = UDim2.fromOffset(0, positions.canvasHeight)
 end
+focusContent = function()
+	if not positions then return end
+	stage.CanvasPosition = Vector2.new(0, Layout.scrollOffset(positions, stage.AbsoluteSize.Y, selectedClue ~= nil))
+end
 stage:GetPropertyChangedSignal("AbsoluteSize"):Connect(reflow)
+stage:GetPropertyChangedSignal("CanvasPosition"):Connect(positionFeedback)
 speech:GetPropertyChangedSignal("Text"):Connect(reflow)
 purse:GetPropertyChangedSignal("Text"):Connect(reflow)
 local function setInteractive()
@@ -445,11 +456,12 @@ local function invoke(action, value)
 	end
 	if state then render() end
 	stage.CanvasPosition = Vector2.zero
+	focusContent()
 	setInteractive()
 end
 decline.Activated:Connect(function()
 	if pending or recovering then return end
-	if selectedClue then selectedClue = nil render() else invoke("decline") end
+	if selectedClue then selectedClue = nil render() focusContent() else invoke("decline") end
 end)
 local function button(name, text, callback, accent)
 	local node = makeButton(actions, name, text, callback)
@@ -499,7 +511,7 @@ render = function()
 				local discovered, shared = state.discovered[key], state.disclosed[key]
 				local caption = not discovered and initial or (shared and (share .. " ✓") or (share .. " 알리기"))
 				button(name, caption, function()
-					if discovered then invoke("disclose", key) else selectedClue = key render() end
+					if discovered then invoke("disclose", key) else selectedClue = key render() focusContent() end
 				end, shared)
 			end
 			clue("mark", "MarkTool", "표시 찾기", "표시")
