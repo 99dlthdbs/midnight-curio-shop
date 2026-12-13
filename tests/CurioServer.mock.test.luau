@@ -195,10 +195,21 @@ assert(not call("next", nil, 3).ok and stored.version == 4 and stored.money == 1
 removing(player)
 stored = rules.newState()
 stored.phase, stored.result, stored.offers, stored.counter, stored.version = "closed", "declined", 1, 333, 3
+stored.legacy = { important = "persist", nested = { amount = 5 } }
+stored.discovered.extra = { retained = true }
+stored.disclosed.extra = "retained"
+stored.estimate = 600
 added(player)
 assert(call("get").state.counter == 333)
 assert(call("next", nil, 3).state.phase == "inspect")
 assert(stored.counter == 0 and stored.money == 1000 and stored.version == 4)
+assert(stored.estimate == nil and stored.purchasePrice == nil)
+assert(stored.legacy.important == "persist" and stored.legacy.nested.amount == 5)
+assert(stored.discovered.extra.retained and stored.disclosed.extra == "retained")
+removing(player)
+added(player)
+assert(call("get").state.legacy.nested.amount == 5)
+assert(call("negotiate", nil, 4).ok and stored.legacy.important == "persist")
 removing(player)
 stored.counter, stored.phase, stored.result, stored.offers = 334, "closed", "declined", 1
 added(player)

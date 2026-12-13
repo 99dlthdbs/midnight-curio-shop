@@ -88,11 +88,14 @@ end
 
 function Rules.apply(state, action, value)
 	if action == "next" and state.phase == "closed" then
-		local displayed = state.displayed or (state.result == "display" and 1 or 0)
-		local fresh = Rules.newState()
-		fresh.money, fresh.day, fresh.version, fresh.displayed = state.money, state.day, state.version, displayed
-		for key in pairs(state) do state[key] = nil end
-		for key, item in pairs(fresh) do state[key] = item end
+		state.displayed = state.displayed or (state.result == "display" and 1 or 0)
+		state.phase, state.result = "inspect", ""
+		state.discovered.mark, state.discovered.repair = false, false
+		state.disclosed.mark, state.disclosed.repair = false, false
+		state.offers, state.counter, state.appraisalMistakes = 0, 0, 0
+		state.owned, state.hiddenMark, state.hiddenRepair = false, false, false
+		state.observed, state.stable = false, false
+		state.estimate, state.purchasePrice = nil, nil
 		return true, "새 손님의 오르골을 살펴보세요."
 	elseif action == "answer" and state.phase == "inspect" then
 		if type(value) ~= "table" or (value.clue ~= "mark" and value.clue ~= "repair") then return fail("이 단서는 알 수 없어요.") end

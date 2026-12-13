@@ -105,8 +105,21 @@ assert(not Rules.apply(Rules.newState(), "next"))
 act(rejected, "next")
 assert(rejected.money == 1000 and rejected.phase == "inspect" and rejected.displayed == 0)
 assert(Rules.validState(state))
+state.legacy = { important = "persist", nested = { count = 2 } }
+state.discovered.extra = { saved = true }
+state.disclosed.extra = "persist"
+local oldDay, oldVersion = state.day, state.version
 act(state, "next")
 assert(state.phase == "inspect" and state.money == 1167 and state.displayed == 0)
+assert(state.day == oldDay and state.version == oldVersion)
+assert(state.legacy.important == "persist" and state.legacy.nested.count == 2)
+assert(state.discovered.extra.saved and state.disclosed.extra == "persist")
+local fresh = Rules.newState()
+for _, key in { "phase", "result", "offers", "counter", "owned", "appraisalMistakes", "hiddenMark", "hiddenRepair", "observed", "stable" } do
+	assert(state[key] == fresh[key], "next did not reset " .. key)
+end
+assert(not state.discovered.mark and not state.discovered.repair and not state.disclosed.mark and not state.disclosed.repair)
+assert(state.estimate == nil and state.purchasePrice == nil)
 act(state, "negotiate")
 act(state, "offer", 350)
 act(state, "observe")
