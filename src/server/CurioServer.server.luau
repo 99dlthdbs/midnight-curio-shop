@@ -20,6 +20,19 @@ local function copy(value)
 	return result
 end
 
+-- Compare the entire saved snapshot, including fields from older or newer versions.
+local function sameValue(a, b)
+	if type(a) ~= type(b) then return false end
+	if type(a) ~= "table" then return a == b end
+	for key, value in pairs(a) do
+		if not sameValue(value, b[key]) then return false end
+	end
+	for key in pairs(b) do
+		if a[key] == nil then return false end
+	end
+	return true
+end
+
 local function loadPlayer(player)
 	local session = { busy = true, state = nil, error = nil, tokens = 5, lastRequest = os.clock() }
 	sessions[player] = session
@@ -87,7 +100,7 @@ remote.OnServerInvoke = function(player, action, value, expectedVersion)
 			store:UpdateAsync("player_" .. player.UserId, function(old)
 				conflict = false
 				if (old ~= nil) ~= session.hadRecord or (old ~= nil and not Rules.validState(old))
-					or (old ~= nil and old.version ~= session.state.version) then
+					or (old ~= nil and not sameValue(old, session.state)) then
 					conflict = true
 					return nil
 				end

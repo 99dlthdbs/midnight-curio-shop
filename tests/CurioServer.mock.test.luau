@@ -29,6 +29,12 @@ function store:UpdateAsync(_, callback)
 		stored = competitor
 		nextValue = callback(clone(stored))
 	end
+	if mode == "retry-same-version" then
+		stored.money = 900
+		nextValue = callback(clone(stored))
+	elseif mode == "retry-unchanged" then
+		nextValue = callback(clone(stored))
+	end
 	if nextValue ~= nil then stored = clone(nextValue) end
 	if mode == "uncertain" then error("response lost after commit") end
 	return clone(stored)
@@ -61,6 +67,34 @@ stored = nil -- an existing version-zero record was deleted after load
 assert(not call("negotiate", nil, 0).ok and stored == nil)
 assert(not call("get").ok)
 removing(player)
+for _, version in { 0, 42 } do
+	stored = rules.newState()
+	stored.version = version
+	stored.legacy = { note = "keep", count = 1 }
+	added(player)
+	stored.money = 900 -- valid external replacement at the same version
+	assert(not call("negotiate", nil, version).ok and stored.money == 900 and stored.version == version)
+	assert(not call("get").ok)
+	removing(player)
+end
+stored = rules.newState()
+stored.legacy = { note = "keep", count = 1 }
+added(player)
+stored.legacy.count = 2 -- unknown nested fields must be compared too
+assert(not call("negotiate", nil, 0).ok and stored.legacy.count == 2)
+removing(player)
+stored = rules.newState()
+added(player)
+mode = "retry-same-version"
+assert(not call("negotiate", nil, 0).ok and stored.money == 900 and stored.version == 0)
+removing(player)
+stored = rules.newState()
+stored.legacy = { note = "keep", count = 1 }
+added(player)
+mode = "retry-unchanged"
+assert(call("negotiate", nil, 0).ok and stored.version == 1 and stored.legacy.note == "keep")
+removing(player)
+mode = "normal"
 stored = nil
 added(player)
 stored = rules.newState() -- a record appeared after loading an empty slot
