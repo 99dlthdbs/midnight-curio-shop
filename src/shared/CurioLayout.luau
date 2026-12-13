@@ -1,4 +1,5 @@
 local Layout = {}
+Layout.headerHeight = 60
 
 -- Heights here are measured text boxes, including padding.
 function Layout.vertical(viewportHeight, purseHeight, speechHeight, showPreview, showControls, showingClue)
@@ -37,6 +38,10 @@ function Layout.scrollOffset(positions, viewportHeight, showingClue)
 		return math.clamp(positions.previewTop, 0, maxScroll)
 	end
 	return math.clamp(positions.actionsTop + 84 - viewportHeight, 0, maxScroll)
+end
+
+function Layout.actionsIntersectViewport(positions, viewportHeight, scroll)
+	return positions.actionsTop < scroll + viewportHeight and positions.actionsTop + 72 > scroll
 end
 
 -- Preserve the reading position unless the action row became clipped on resize.

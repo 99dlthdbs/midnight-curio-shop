@@ -85,7 +85,8 @@ intro:GetPropertyChangedSignal("AbsoluteSize"):Connect(resizeIntro)
 -- The shop remains visible: these controls occupy only the edges of the screen.
 local stage = Instance.new("ScrollingFrame")
 stage.Name = "AppraisalPanel"
-stage.Size = UDim2.fromScale(1, 1)
+stage.Position = UDim2.fromOffset(0, Layout.headerHeight)
+stage.Size = UDim2.new(1, 0, 1, -Layout.headerHeight)
 stage.BackgroundTransparency = 1
 stage.BorderSizePixel = 0
 stage.CanvasSize = UDim2.fromOffset(0, 0)
@@ -351,8 +352,8 @@ focusContent = function()
 end
 stage:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
 	local oldScroll = stage.CanvasPosition.Y
-	local rowWasVisible = positions and lastViewportHeight and positions.actionsTop >= oldScroll
-		and positions.actionsTop + 72 <= oldScroll + lastViewportHeight
+	local rowWasVisible = positions and lastViewportHeight
+		and Layout.actionsIntersectViewport(positions, lastViewportHeight, oldScroll)
 	reflow()
 	if stage.Visible and rowWasVisible and positions then
 		local offset = Layout.ensureActionsVisible(positions, stage.AbsoluteSize.Y, stage.CanvasPosition.Y, selectedClue ~= nil)

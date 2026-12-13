@@ -1,6 +1,6 @@
 local layout = require("../src/shared/CurioLayout")
 
-for _, size in { { 320, 42, 80 }, { 320, 70, 180 }, { 402, 42, 46 }, { 402, 42, 80 }, { 568, 42, 80 }, { 900, 42, 46 } } do
+for _, size in { { 260, 70, 180 }, { 320, 42, 80 }, { 320, 70, 180 }, { 342, 42, 46 }, { 402, 42, 46 }, { 402, 42, 80 }, { 568, 42, 80 }, { 900, 42, 46 } } do
 	local height, purse, speech = size[1], size[2], size[3]
 	local p = layout.vertical(height, purse, speech, true, true)
 	assert(p.speechTop >= 12 + purse)
@@ -55,4 +55,17 @@ local afterRotation = layout.ensureActionsVisible(rotated, 320, 0, true)
 assert(rotated.previewTop >= afterRotation and rotated.previewBottom <= afterRotation + 320)
 assert(rotated.actionsTop >= afterRotation and rotated.actionsTop + 72 <= afterRotation + 320)
 assert(layout.ensureActionsVisible(rotated, 320, afterRotation, true) == afterRotation)
+-- The fixed return button ends at y=54; scrolled content begins below it.
+assert(layout.headerHeight >= 12 + 42)
+local innerHeight = 320 - layout.headerHeight
+local tallMessage = layout.vertical(innerHeight, 70, 180, true, true, false)
+local endScroll = tallMessage.canvasHeight - innerHeight
+assert(layout.headerHeight + math.max(0, tallMessage.actionsTop - endScroll) >= 12 + 42)
+local partialBefore = layout.vertical(568, 70, 180, true, true, true)
+assert(layout.actionsIntersectViewport(partialBefore, 568, 0))
+assert(partialBefore.actionsTop + 72 > 568)
+local partialAfter = layout.vertical(260, 70, 180, true, true, true)
+local adjusted = layout.ensureActionsVisible(partialAfter, 260, 0, true)
+assert(partialAfter.actionsTop >= adjusted and partialAfter.actionsTop + 72 <= adjusted + 260)
+assert(not layout.actionsIntersectViewport(partialBefore, 320, 0))
 print("CurioLayout: vertical layout scenarios passed")
