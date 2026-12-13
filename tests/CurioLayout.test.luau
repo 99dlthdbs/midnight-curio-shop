@@ -58,7 +58,11 @@ assert(layout.ensureActionsVisible(rotated, 320, afterRotation, true) == afterRo
 -- The fixed return button ends at y=54; scrolled content begins below it.
 assert(layout.headerHeight >= 12 + 42)
 local innerHeight = 320 - layout.headerHeight
+local initial = layout.vertical(innerHeight, 42, 80, true, true, false)
+local initialScroll = layout.initialOffset(initial, innerHeight)
+assert(initialScroll == 24 and initial.actionsTop + 72 <= initialScroll + innerHeight)
 local tallMessage = layout.vertical(innerHeight, 70, 180, true, true, false)
+assert(layout.initialOffset(tallMessage, innerHeight) == 0) -- do not skip a long message
 local endScroll = tallMessage.canvasHeight - innerHeight
 assert(layout.headerHeight + math.max(0, tallMessage.actionsTop - endScroll) >= 12 + 42)
 local partialBefore = layout.vertical(568, 70, 180, true, true, true)
@@ -68,4 +72,12 @@ local partialAfter = layout.vertical(260, 70, 180, true, true, true)
 local adjusted = layout.ensureActionsVisible(partialAfter, 260, 0, true)
 assert(partialAfter.actionsTop >= adjusted and partialAfter.actionsTop + 72 <= adjusted + 260)
 assert(not layout.actionsIntersectViewport(partialBefore, 320, 0))
+-- Even if an answer row was entirely off-screen, an active clue is refocused on rotation.
+assert(layout.shouldRefocusOnResize(false, true))
+assert(not layout.shouldRefocusOnResize(false, false))
+local hiddenBefore = layout.vertical(320, 70, 180, true, true, true)
+assert(not layout.actionsIntersectViewport(hiddenBefore, 320, 0))
+local hiddenAfter = layout.vertical(260, 70, 180, true, true, true)
+local hiddenAdjusted = layout.ensureActionsVisible(hiddenAfter, 260, 0, true)
+assert(hiddenAfter.actionsTop >= hiddenAdjusted and hiddenAfter.actionsTop + 72 <= hiddenAdjusted + 260)
 print("CurioLayout: vertical layout scenarios passed")

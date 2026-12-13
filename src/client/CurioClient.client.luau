@@ -212,7 +212,7 @@ local characterDescendantConnection
 local playerListWasEnabled
 local selectedClue
 local feedbackNumber = 0
-local focusContent
+local focusContent, focusInitial
 local function hideAvatarPart(item)
 	if item:IsA("BasePart") and avatarTransparency[item] == nil then
 		avatarTransparency[item] = item.LocalTransparencyModifier
@@ -230,6 +230,11 @@ end)
 local function setOpen(open)
 	stage.Visible = open
 	if open then stage.CanvasPosition = Vector2.zero end
+	if open then
+		task.defer(function()
+			if stage.Visible and stage.CanvasPosition.Y == 0 and focusInitial then focusInitial() end
+		end)
+	end
 	close.Visible = open
 	if inspectPrompt then inspectPrompt.Enabled = not open and not pending and not recovering end
 	start.Visible = not open
@@ -340,10 +345,23 @@ local function reflow()
 	tip.AnchorPoint = Vector2.new(0.5, 0)
 	tip.Position = UDim2.new(0.5, 0, 0, positions.tipTop)
 	tip.Size = UDim2.new(0.9, 0, 0, 40)
+	if selectedClue then
+		local clueTip = selectedClue == "mark" and "뚜껑의 표시와 같은 모양을 골라요" or "빛나는 자국은 몇 줄일까요?"
+		tip.Text = height < 280 and (clueTip .. "\n옆 여백을 밀어 보기를 봐요") or clueTip
+	end
 	actions.AnchorPoint = Vector2.new(0.5, 0)
 	actions.Position = UDim2.new(0.5, 0, 0, positions.actionsTop)
 	stage.CanvasSize = UDim2.fromOffset(0, positions.canvasHeight)
 	lastViewportHeight = height
+end
+focusInitial = function()
+	reflow()
+	if not positions then return end
+	if selectedClue then
+		focusContent()
+	else
+		stage.CanvasPosition = Vector2.new(0, Layout.initialOffset(positions, stage.AbsoluteSize.Y))
+	end
 end
 focusContent = function()
 	if not positions then return end
@@ -355,7 +373,7 @@ stage:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
 	local rowWasVisible = positions and lastViewportHeight
 		and Layout.actionsIntersectViewport(positions, lastViewportHeight, oldScroll)
 	reflow()
-	if stage.Visible and rowWasVisible and positions then
+	if stage.Visible and positions and Layout.shouldRefocusOnResize(rowWasVisible, selectedClue ~= nil) then
 		local offset = Layout.ensureActionsVisible(positions, stage.AbsoluteSize.Y, stage.CanvasPosition.Y, selectedClue ~= nil)
 		stage.CanvasPosition = Vector2.new(0, offset)
 	end
@@ -490,7 +508,6 @@ render = function()
 	if state.phase ~= "inspect" then feedback.Visible = false end
 	if state.phase == "inspect" then
 		if selectedClue then
-			tip.Text = selectedClue == "mark" and "뚜껑의 표시와 같은 모양을 골라요" or "빛나는 자국은 몇 줄일까요?"
 			local options = selectedClue == "mark" and {
 				{ "● ◆ ●", "dot-diamond-dot" }, { "◆ ● ◆", "diamond-dot-diamond" }, { "● ● ◆", "dot-dot-diamond" },
 			} or { { "한 줄", "1" }, { "두 줄", "2" }, { "세 줄", "3" } }

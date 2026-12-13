@@ -44,6 +44,19 @@ function Layout.actionsIntersectViewport(positions, viewportHeight, scroll)
 	return positions.actionsTop < scroll + viewportHeight and positions.actionsTop + 72 > scroll
 end
 
+function Layout.initialOffset(positions, viewportHeight)
+	local clipped = positions.actionsTop + 72 - viewportHeight
+	-- A small correction reveals the row without skipping a long introduction.
+	if clipped > 0 and clipped <= 48 then
+		return math.clamp(clipped, 0, math.max(0, positions.canvasHeight - viewportHeight))
+	end
+	return 0
+end
+
+function Layout.shouldRefocusOnResize(rowWasVisible, showingClue)
+	return rowWasVisible or showingClue
+end
+
 -- Preserve the reading position unless the action row became clipped on resize.
 function Layout.ensureActionsVisible(positions, viewportHeight, currentScroll, showingClue)
 	local maxScroll = math.max(0, positions.canvasHeight - viewportHeight)
