@@ -55,6 +55,18 @@ stored = { version = 0, phase = "inspect" }
 added(player)
 assert(not call("get").ok and stored.phase == "inspect")
 removing(player)
+stored = rules.newState()
+added(player)
+stored = nil -- an existing version-zero record was deleted after load
+assert(not call("negotiate", nil, 0).ok and stored == nil)
+assert(not call("get").ok)
+removing(player)
+stored = nil
+added(player)
+stored = rules.newState() -- a record appeared after loading an empty slot
+assert(not call("negotiate", nil, 0).ok and stored.version == 0 and stored.phase == "inspect")
+assert(not call("get").ok)
+removing(player)
 stored = nil
 added(player)
 assert(call("get").state.money == 1000)

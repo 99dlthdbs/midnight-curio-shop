@@ -31,6 +31,7 @@ local function loadPlayer(player)
 		end)
 		if success and (value == nil or Rules.validState(value)) then
 			session.state = value or Rules.newState()
+			session.hadRecord = value ~= nil
 		else
 			session.error = "저장 데이터를 불러오지 못했습니다. 다시 접속해 주세요."
 		end
@@ -85,7 +86,7 @@ remote.OnServerInvoke = function(player, action, value, expectedVersion)
 		local success = pcall(function()
 			store:UpdateAsync("player_" .. player.UserId, function(old)
 				conflict = false
-				if (old ~= nil and not Rules.validState(old)) or (old == nil and session.state.version ~= 0)
+				if (old ~= nil) ~= session.hadRecord or (old ~= nil and not Rules.validState(old))
 					or (old ~= nil and old.version ~= session.state.version) then
 					conflict = true
 					return nil
@@ -99,6 +100,7 @@ remote.OnServerInvoke = function(player, action, value, expectedVersion)
 				or "저장 결과를 확인할 수 없어요. 다시 접속해 확인해 주세요."
 			return { ok = false, message = session.error }
 		end
+		session.hadRecord = true
 	end
 	session.state = nextState
 	session.busy = false
