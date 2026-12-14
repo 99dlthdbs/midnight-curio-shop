@@ -21,6 +21,7 @@ local palette = {
 	muted = Color3.fromRGB(221, 201, 163), teal = Color3.fromRGB(104, 163, 151),
 }
 local pending, recovering = false, false
+local statusMessage, recoveryDetail, retainedSpeech = "", "", nil
 local function rounded(node, radius)
 	local corner = Instance.new("UICorner")
 	corner.CornerRadius = UDim.new(0, radius or 12)
@@ -114,12 +115,12 @@ recoveryNotice.Size = UDim2.new(1, -124, 0, 42)
 recoveryNotice.TextSize = 14
 recoveryNotice.ZIndex = 10
 recoveryNotice.Visible = false
-recoveryNotice.Activated:Connect(function()
-	if recovering and stage.Visible then stage.CanvasPosition = Vector2.zero end
-end)
 local function updateHeaderNotice()
 	recoveryNotice.Visible = stage.Visible and recovering
-	scrollHint.Visible = stage.Visible and not recovering and stage.CanvasSize.Y.Offset > stage.AbsoluteSize.Y
+	scrollHint.Text = pending and "처리하고 있어요. 잠시 기다려 주세요."
+		or (statusMessage ~= "" and statusMessage or "옆 여백을 밀어 더 봐요")
+	scrollHint.Visible = stage.Visible and not recovering
+		and (pending or statusMessage ~= "" or stage.CanvasSize.Y.Offset > stage.AbsoluteSize.Y)
 end
 local purse = textLabel(stage, "Money", "")
 purse.AnchorPoint = Vector2.new(1, 0)
@@ -140,6 +141,12 @@ speech.BackgroundTransparency = 0
 speech.BackgroundColor3 = palette.cream
 rounded(speech)
 speech.TextSize = 16
+recoveryNotice.Activated:Connect(function()
+	if recovering and stage.Visible then
+		speech.Text = recoveryDetail
+		stage.CanvasPosition = Vector2.zero
+	end
+end)
 
 local preview = Instance.new("ViewportFrame")
 preview.Name = "ItemPreview"
@@ -428,7 +435,7 @@ speech:GetPropertyChangedSignal("Text"):Connect(reflow)
 purse:GetPropertyChangedSignal("Text"):Connect(reflow)
 local function setInteractive()
 	local enabled = not pending and not recovering
-	intro.Text = pending and "처리하고 있어요. 잠시 기다려 주세요." or (recovering and speech.Text or "손님: 이 오르골, 얼마에 사줄래요?")
+	intro.Text = pending and "처리하고 있어요. 잠시 기다려 주세요." or (recovering and recoveryDetail or "손님: 이 오르골, 얼마에 사줄래요?")
 	if not enabled then dragInput = nil end
 	for _, node in gui:GetDescendants() do
 		if node:IsA("TextButton") then
@@ -455,16 +462,18 @@ local function stopWaiting(initial)
 	waitingExpired = true
 	pending, recovering = false, true
 	if initial then
-		speech.Text = "진행을 불러오는 데 시간이 오래 걸려요. 게임을 나갔다 다시 접속해 주세요."
+		recoveryDetail = "진행을 불러오는 데 시간이 오래 걸려요. 게임을 나갔다 다시 접속해 주세요."
 	else
-		speech.Text = "응답이 늦어요. 거래 결과를 확인할 수 없어요. 게임을 나갔다 다시 접속해 확인해 주세요."
+		recoveryDetail = "응답이 늦어요. 거래 결과를 확인할 수 없어요. 게임을 나갔다 다시 접속해 확인해 주세요."
 	end
+	if not state then speech.Text = recoveryDetail end
 	setInteractive()
 end
 task.delay(15, function()
 	if not initializationFinished and not waitingExpired then stopWaiting(true) end
 end)
 local function startRecovery()
+	if not recovering and state then retainedSpeech = speech.Text end
 	if not recovering and initializationFinished then
 		recoveryNumber += 1
 		local thisRecovery = recoveryNumber
@@ -483,7 +492,7 @@ local function invoke(action, value)
 	requestNumber += 1
 	local thisRequest = requestNumber
 	setInteractive()
-	speech.Text = recovering and "연결을 확인하고 있어요." or "처리하고 있어요. 잠시 기다려 주세요."
+	if not state then speech.Text = recovering and "연결을 확인하고 있어요." or "처리하고 있어요. 잠시 기다려 주세요." end
 	task.delay(15, function()
 		if pending and requestNumber == thisRequest then
 			stopWaiting(not initializationFinished)
@@ -494,14 +503,16 @@ local function invoke(action, value)
 	pending = false
 	if not success or type(result) ~= "table" then
 		startRecovery()
-		speech.Text = "연결이 끊겼어요. 저장된 진행을 확인하고 있어요."
+		recoveryDetail = "연결이 끊겼어요. 저장된 진행을 확인하고 있어요."
+		if not state then speech.Text = recoveryDetail end
 		setInteractive()
 		task.delay(2, function() invoke("get") end)
 		return
 	end
 	if action == "get" and not result.ok then
 		startRecovery()
-		speech.Text = result.message or "진행을 확인하지 못했어요. 다시 접속해 주세요."
+		recoveryDetail = result.message or "진행을 확인하지 못했어요. 다시 접속해 주세요."
+		if not state then speech.Text = recoveryDetail end
 		setInteractive()
 		if result.message == "잠시 후 다시 시도하세요." or result.message == "요청이 너무 많아요. 잠시 후 다시 시도하세요." then
 			task.delay(3, function() invoke("get") end)
@@ -513,6 +524,7 @@ local function invoke(action, value)
 	if action == "get" then initializationFinished = true end
 	if action == "get" and result.ok then recoveryNumber += 1 end
 	recovering = not result.ok and type(result.message) == "string" and string.find(result.message, "다시 접속", 1, true) ~= nil
+	if recovering then recoveryDetail = result.message end
 	local wasFound = action == "answer" and state and state.discovered[value.clue]
 	if result.state then state = result.state end
 	local correct = false
@@ -526,17 +538,26 @@ local function invoke(action, value)
 		if correct then selectedClue = nil end
 		task.delay(2.5, function() if feedbackNumber == thisFeedback then feedback.Visible = false end end)
 	end
-	speech.Text = result.message or ""
-	if state and (state.phase == "negotiate" or state.phase == "counter") then
+	local samePhase = state and previousPhase and state.phase == previousPhase
+	if samePhase then
+		if action == "get" and retainedSpeech then speech.Text = retainedSpeech end
+		statusMessage = action == "get" and "진행을 확인했어요." or (result.message or "")
+	else
+		statusMessage = ""
+		speech.Text = result.message or ""
+	end
+	if not samePhase and state and (state.phase == "negotiate" or state.phase == "counter") then
 		local prices = Rules.priceInfo(state)
 		local shared = (state.disclosed.mark and ("표시 " .. string.format("%+d", prices.mark)) or "") .. (state.disclosed.mark and state.disclosed.repair and ", " or "") .. (state.disclosed.repair and ("수선 " .. string.format("%+d", prices.repair)) or "")
 		speech.Text ..= "\n공개 근거: " .. (shared ~= "" and shared or "없음") .. " · 손님 희망 " .. prices.expected .. "코인. 감정 점수는 가격에 영향이 없어요."
 	end
+	if action == "get" and result.ok then retainedSpeech = nil end
 	if state then render() end
 	if stage.Visible then
 		if initialRequest and initialScrollRevision ~= nil and scrollRevision == initialScrollRevision then
 			focusInitial()
-		elseif result.ok and state and previousPhase and state.phase ~= previousPhase and viewEpoch == requestView then
+		elseif result.ok and state and previousPhase and state.phase ~= previousPhase
+			and viewEpoch == requestView and scrollRevision == requestScrollRevision then
 			focusMessage()
 		elseif correct and viewEpoch == requestView and scrollRevision == requestScrollRevision then
 			focusContent()

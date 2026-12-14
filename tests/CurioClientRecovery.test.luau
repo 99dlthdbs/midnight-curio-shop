@@ -20,6 +20,7 @@ local function scenario(mode, checks)
         contentFocusCalls = function() return contentFocusCount end,
         messageFocusCalls = function() return messageFocusCount end,
         pending = false, recovering = false, scrollRevision = 0, viewEpoch = 0,
+        statusMessage = "", recoveryDetail = "", retainedSpeech = nil,
         Rules = { priceInfo = function() return { mark = 20, repair = -20, expected = 350 } end },
         feedback = {}, feedbackNumber = 0, palette = { teal = 1, gold = 2 },
         calls = function() return count end,
@@ -79,13 +80,69 @@ for _, failureMode in { "busy", "error" } do
         assert(recovering and not waitingExpired)
         advance(0.2)
         assert(waitingExpired and recovering and not pending)
-        assert(string.find(speech.Text, "거래 결과를 확인할 수 없어요", 1, true))
+        assert(string.find(recoveryDetail, "거래 결과를 확인할 수 없어요", 1, true))
         local count = calls()
         advance(20)
         invoke("get")
         assert(calls() == count)
     ]])
 end
+local longMessage = string.rep("손님이 바라는 가격을 살펴보세요. ", 24)
+local negotiating = { phase = "negotiate", disclosed = {mark = false, repair = false}, version = 3 }
+scenario(function(action, count)
+    if count == 1 then return {ok = true, state = negotiating, message = longMessage} end
+    if count == 2 then coroutine.yield() return nil end -- delayed malformed response
+    return {ok = true, state = negotiating, message = longMessage}
+end, [[
+    invoke("get")
+    local original = speech.Text
+    stage.Visible = true
+    stage.CanvasPosition = 225
+    local request = coroutine.create(function() invoke("offer", 320) end)
+    assert(coroutine.resume(request))
+    assert(pending and speech.Text == original and stage.CanvasPosition == 225)
+    advance(6)
+    assert(coroutine.resume(request))
+    assert(recovering and speech.Text == original and stage.CanvasPosition == 225)
+    advance(2)
+    assert(not recovering and speech.Text == original and stage.CanvasPosition == 225)
+    assert(statusMessage == "진행을 확인했어요.")
+]])
+scenario(function(action, count)
+    if count == 1 then return {ok = true, state = negotiating, message = longMessage} end
+    coroutine.yield()
+    return {ok = true, state = negotiating, message = "다시 제안해 봐요."}
+end, [[
+    invoke("get")
+    local original = speech.Text
+    stage.Visible = true
+    stage.CanvasPosition = 225
+    local request = coroutine.create(function() invoke("offer", 1) end)
+    assert(coroutine.resume(request))
+    stage.CanvasPosition = 180
+    scrollRevision += 1
+    assert(coroutine.resume(request))
+    assert(speech.Text == original and statusMessage == "다시 제안해 봐요.")
+    assert(stage.CanvasPosition == 180 and messageFocusCalls() == 0)
+]])
+scenario(function(action, count)
+    if count == 1 then return {ok = true, state = negotiating, message = longMessage} end
+    coroutine.yield()
+    return {ok = false, state = negotiating, message = "가진 돈이 부족해요."}
+end, [[
+    invoke("get")
+    local original = speech.Text
+    stage.Visible = true
+    local request = coroutine.create(function() invoke("offer", 1000000) end)
+    assert(coroutine.resume(request))
+    stage.Visible = false
+    viewEpoch += 1 -- close the panel while waiting
+    stage.Visible = true
+    viewEpoch += 1 -- reopen it before the reply
+    assert(coroutine.resume(request))
+    assert(speech.Text == original and statusMessage == "가진 돈이 부족해요.")
+    assert(messageFocusCalls() == 0 and contentFocusCalls() == 0)
+]])
 scenario(function(action, count)
     if count == 2 then error("network") end
     return ready
@@ -121,9 +178,18 @@ end, [[
     stage.CanvasPosition = 244
     local request = coroutine.create(function() invoke("negotiate") end)
     assert(coroutine.resume(request))
-    stage.CanvasPosition = 136 -- simulate the engine clamping a shorter new canvas
+    stage.CanvasPosition = 136 -- the player scrolls during the pending request
     scrollRevision += 1
     assert(coroutine.resume(request))
+    assert(messageFocusCalls() == 0)
+]])
+scenario(function(action, count)
+    if count == 1 then return ready end
+    return {ok = true, state = {phase = "negotiate", disclosed = {mark = false, repair = false}}}
+end, [[
+    invoke("get")
+    stage.Visible = true
+    invoke("negotiate")
     assert(messageFocusCalls() == 1)
 ]])
 for _, scrolled in { false, true } do
@@ -159,11 +225,18 @@ local noticeEnd = assert(string.find(source, "local purse =", noticeStart, true)
 local noticeCode = string.sub(source, noticeStart, noticeEnd - 1)
 local noticeEnv = {
     stage = { Visible = true, CanvasSize = { Y = { Offset = 600 } }, AbsoluteSize = { Y = 260 } },
-    recovering = false, recoveryNotice = {}, scrollHint = {},
+    recovering = false, pending = false, statusMessage = "", recoveryNotice = {}, scrollHint = {},
 }
 luau.load(noticeCode .. [[
     updateHeaderNotice()
     assert(scrollHint.Visible and not recoveryNotice.Visible)
+    pending = true
+    updateHeaderNotice()
+    assert(scrollHint.Visible and string.find(scrollHint.Text, "처리하고 있어요", 1, true))
+    pending = false
+    statusMessage = "다시 제안해 봐요."
+    updateHeaderNotice()
+    assert(scrollHint.Visible and scrollHint.Text == statusMessage)
     recovering = true
     updateHeaderNotice()
     assert(recoveryNotice.Visible and not scrollHint.Visible)
@@ -171,4 +244,17 @@ luau.load(noticeCode .. [[
     updateHeaderNotice()
     assert(not recoveryNotice.Visible and not scrollHint.Visible)
 ]], {environment = noticeEnv})()
+local clickStart = assert(string.find(source, "recoveryNotice.Activated:Connect(function()", 1, true))
+local clickEnd = assert(string.find(source, "\nlocal preview =", clickStart, true))
+local clickCode = string.sub(source, clickStart, clickEnd - 1)
+local clickHandler
+local clickEnv = {
+    recovering = true, recoveryDetail = "다시 접속해 주세요.", speech = {Text = "기존 안내"},
+    stage = {Visible = true, CanvasPosition = 225}, Vector2 = {zero = 0},
+    recoveryNotice = {Activated = {Connect = function(_, fn) clickHandler = fn end}},
+}
+luau.load(clickCode, {environment = clickEnv})()
+assert(clickEnv.speech.Text == "기존 안내" and clickEnv.stage.CanvasPosition == 225)
+clickHandler()
+assert(clickEnv.speech.Text == "다시 접속해 주세요." and clickEnv.stage.CanvasPosition == 0)
 print("CurioClient: initial and recovery deadlines passed")
