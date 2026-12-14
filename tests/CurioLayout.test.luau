@@ -75,6 +75,7 @@ assert(not layout.actionsIntersectViewport(partialBefore, 320, 0))
 -- Even if an answer row was entirely off-screen, an active clue is refocused on rotation.
 assert(layout.shouldRefocusOnResize(false, true))
 assert(not layout.shouldRefocusOnResize(false, false))
+assert(not layout.shouldRefocusOnResize(true, true, true)) -- preserve a manually scrolled view
 local hiddenBefore = layout.vertical(320, 70, 180, true, true, true)
 assert(not layout.actionsIntersectViewport(hiddenBefore, 320, 0))
 local hiddenAfter = layout.vertical(260, 70, 180, true, true, true)

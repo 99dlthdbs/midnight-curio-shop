@@ -100,6 +100,27 @@ close.Position = UDim2.new(0, 14, 0, 12)
 close.Size = UDim2.fromOffset(88, 42)
 close.ZIndex = 10
 close.Visible = false
+local scrollHint = textLabel(gui, "ScrollHint", "옆 여백을 밀어 더 봐요")
+scrollHint.Position = UDim2.fromOffset(110, 12)
+scrollHint.Size = UDim2.new(1, -124, 0, 42)
+scrollHint.TextSize = 14
+scrollHint.BackgroundTransparency = 0
+scrollHint.BackgroundColor3 = palette.cream
+scrollHint.Visible = false
+rounded(scrollHint)
+local recoveryNotice = makeButton(gui, "RecoveryNotice", "연결 안내 보기", function() end)
+recoveryNotice.Position = UDim2.fromOffset(110, 12)
+recoveryNotice.Size = UDim2.new(1, -124, 0, 42)
+recoveryNotice.TextSize = 14
+recoveryNotice.ZIndex = 10
+recoveryNotice.Visible = false
+recoveryNotice.Activated:Connect(function()
+	if recovering and stage.Visible then stage.CanvasPosition = Vector2.zero end
+end)
+local function updateHeaderNotice()
+	recoveryNotice.Visible = stage.Visible and recovering
+	scrollHint.Visible = stage.Visible and not recovering and stage.CanvasSize.Y.Offset > stage.AbsoluteSize.Y
+end
 local purse = textLabel(stage, "Money", "")
 purse.AnchorPoint = Vector2.new(1, 0)
 purse.Position = UDim2.new(1, -14, 0, 12)
@@ -213,6 +234,7 @@ local playerListWasEnabled
 local selectedClue
 local feedbackNumber = 0
 local focusContent, focusInitial
+local scrollRevision, initialScrollRevision, viewScrollRevision, viewEpoch = 0, nil, nil, 0
 local function hideAvatarPart(item)
 	if item:IsA("BasePart") and avatarTransparency[item] == nil then
 		avatarTransparency[item] = item.LocalTransparencyModifier
@@ -228,14 +250,23 @@ player.CharacterAdded:Connect(function(character)
 	if stage.Visible then watchCharacter(character) end
 end)
 local function setOpen(open)
+	viewEpoch += 1
+	local thisView = viewEpoch
+	initialScrollRevision = nil
+	viewScrollRevision = nil
 	stage.Visible = open
 	if open then stage.CanvasPosition = Vector2.zero end
 	if open then
 		task.defer(function()
-			if stage.Visible and stage.CanvasPosition.Y == 0 and focusInitial then focusInitial() end
+			if stage.Visible and viewEpoch == thisView and stage.CanvasPosition.Y == 0 and focusInitial then
+				focusInitial()
+				initialScrollRevision = scrollRevision
+				viewScrollRevision = scrollRevision
+			end
 		end)
 	end
 	close.Visible = open
+	updateHeaderNotice()
 	if inspectPrompt then inspectPrompt.Enabled = not open and not pending and not recovering end
 	start.Visible = not open
 	intro.Visible = not open
@@ -352,6 +383,7 @@ local function reflow()
 	actions.AnchorPoint = Vector2.new(0.5, 0)
 	actions.Position = UDim2.new(0.5, 0, 0, positions.actionsTop)
 	stage.CanvasSize = UDim2.fromOffset(0, positions.canvasHeight)
+	updateHeaderNotice()
 	lastViewportHeight = height
 end
 focusInitial = function()
@@ -362,23 +394,30 @@ focusInitial = function()
 	else
 		stage.CanvasPosition = Vector2.new(0, Layout.initialOffset(positions, stage.AbsoluteSize.Y))
 	end
+	viewScrollRevision = scrollRevision
 end
 focusContent = function()
 	if not positions then return end
 	local offset = Layout.ensureActionsVisible(positions, stage.AbsoluteSize.Y, stage.CanvasPosition.Y, selectedClue ~= nil)
 	stage.CanvasPosition = Vector2.new(0, offset)
+	viewScrollRevision = scrollRevision
 end
 stage:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
 	local oldScroll = stage.CanvasPosition.Y
 	local rowWasVisible = positions and lastViewportHeight
 		and Layout.actionsIntersectViewport(positions, lastViewportHeight, oldScroll)
 	reflow()
-	if stage.Visible and positions and Layout.shouldRefocusOnResize(rowWasVisible, selectedClue ~= nil) then
+	local userScrolled = viewScrollRevision == nil or scrollRevision ~= viewScrollRevision
+	if stage.Visible and positions and Layout.shouldRefocusOnResize(rowWasVisible, selectedClue ~= nil, userScrolled) then
 		local offset = Layout.ensureActionsVisible(positions, stage.AbsoluteSize.Y, stage.CanvasPosition.Y, selectedClue ~= nil)
 		stage.CanvasPosition = Vector2.new(0, offset)
+		viewScrollRevision = scrollRevision
 	end
 end)
-stage:GetPropertyChangedSignal("CanvasPosition"):Connect(positionFeedback)
+stage:GetPropertyChangedSignal("CanvasPosition"):Connect(function()
+	scrollRevision += 1
+	positionFeedback()
+end)
 speech:GetPropertyChangedSignal("Text"):Connect(reflow)
 purse:GetPropertyChangedSignal("Text"):Connect(reflow)
 local function setInteractive()
@@ -387,7 +426,7 @@ local function setInteractive()
 	if not enabled then dragInput = nil end
 	for _, node in gui:GetDescendants() do
 		if node:IsA("TextButton") then
-			local canUse = enabled or node == close or node == start
+			local canUse = enabled or node == close or node == start or node == recoveryNotice
 			node.Active = canUse
 			node.Selectable = canUse
 			node.AutoButtonColor = canUse
@@ -397,6 +436,7 @@ local function setInteractive()
 	end
 	preview.Active = enabled
 	if inspectPrompt then inspectPrompt.Enabled = enabled and not stage.Visible end
+	updateHeaderNotice()
 end
 local state
 local offer = 320
@@ -430,6 +470,8 @@ local function startRecovery()
 end
 local function invoke(action, value)
 	if waitingExpired or pending or (recovering and action ~= "get") then return end
+	local initialRequest = action == "get" and state == nil
+	local requestScrollRevision, requestView = scrollRevision, viewEpoch
 	pending = true
 	requestNumber += 1
 	local thisRequest = requestNumber
@@ -466,8 +508,9 @@ local function invoke(action, value)
 	recovering = not result.ok and type(result.message) == "string" and string.find(result.message, "다시 접속", 1, true) ~= nil
 	local wasFound = action == "answer" and state and state.discovered[value.clue]
 	if result.state then state = result.state end
+	local correct = false
 	if action == "answer" and result.ok and state then
-		local correct = not wasFound and state.discovered[value.clue]
+		correct = not wasFound and state.discovered[value.clue]
 		feedbackNumber += 1
 		local thisFeedback = feedbackNumber
 		feedback.Text = correct and (value.clue == "mark" and "★ 표시 발견!" or "★ 고친 자국 발견!") or "다시 살펴봐요!"
@@ -483,6 +526,13 @@ local function invoke(action, value)
 		speech.Text ..= "\n공개 근거: " .. (shared ~= "" and shared or "없음") .. " · 손님 희망 " .. prices.expected .. "코인. 감정 점수는 가격에 영향이 없어요."
 	end
 	if state then render() end
+	if stage.Visible then
+		if initialRequest and initialScrollRevision ~= nil and scrollRevision == initialScrollRevision then
+			focusInitial()
+		elseif correct and viewEpoch == requestView and scrollRevision == requestScrollRevision then
+			focusContent()
+		end
+	end
 	setInteractive()
 end
 decline.Activated:Connect(function()

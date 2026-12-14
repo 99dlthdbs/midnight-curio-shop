@@ -53,8 +53,8 @@ function Layout.initialOffset(positions, viewportHeight)
 	return 0
 end
 
-function Layout.shouldRefocusOnResize(rowWasVisible, showingClue)
-	return rowWasVisible or showingClue
+function Layout.shouldRefocusOnResize(rowWasVisible, showingClue, userScrolled)
+	return not userScrolled and (rowWasVisible or showingClue)
 end
 
 -- Preserve the reading position unless the action row became clipped on resize.

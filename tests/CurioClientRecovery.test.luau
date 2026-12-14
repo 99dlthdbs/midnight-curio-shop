@@ -8,10 +8,17 @@ local snippet = string.sub(source, first, last - 1)
 
 local function scenario(mode, checks)
     local now, queue, count = 0, {}, 0
+    local initialFocusCount, contentFocusCount = 0, 0
     local env = {
         task = { delay = function(delay, fn) table.insert(queue, { at = now + delay, fn = fn }) end },
         speech = { Text = "" }, stage = {}, Vector2 = { zero = 0 },
-        setInteractive = function() end, focusContent = function() end, pending = false, recovering = false,
+        setInteractive = function() end,
+        focusInitial = function() initialFocusCount += 1 end,
+        focusContent = function() contentFocusCount += 1 end,
+        initialFocusCalls = function() return initialFocusCount end,
+        contentFocusCalls = function() return contentFocusCount end,
+        pending = false, recovering = false, scrollRevision = 0, viewEpoch = 0,
+        feedback = {}, feedbackNumber = 0, palette = { teal = 1, gold = 2 },
         calls = function() return count end,
     }
     env.remote = { InvokeServer = function(_, action)
@@ -100,4 +107,49 @@ end, [[
     assert(coroutine.resume(request))
     assert(stage.CanvasPosition == 220)
 ]])
+for _, scrolled in { false, true } do
+    scenario(function() coroutine.yield() return ready end, [[
+        local request = coroutine.create(function() invoke("get") end)
+        assert(coroutine.resume(request))
+        stage.Visible = true
+        viewEpoch = 1 -- the player opens the panel while the initial request is pending
+        initialScrollRevision = scrollRevision
+    ]] .. (scrolled and 'scrollRevision += 1\n' or '') .. [[
+        assert(coroutine.resume(request))
+        assert(initialFocusCalls() == ]] .. (scrolled and '0' or '1') .. [[)
+    ]])
+end
+for _, scrolled in { false, true } do
+    scenario(function(action, count)
+        if count == 1 then return {ok = true, state = {phase = "inspect", discovered = {mark = false}}} end
+        coroutine.yield()
+        return {ok = true, state = {phase = "inspect", discovered = {mark = true}}}
+    end, [[
+        invoke("get")
+        stage.Visible = true
+        selectedClue = "mark"
+        local request = coroutine.create(function() invoke("answer", {clue = "mark"}) end)
+        assert(coroutine.resume(request))
+    ]] .. (scrolled and 'scrollRevision += 1\n' or '') .. [[
+        assert(coroutine.resume(request))
+        assert(contentFocusCalls() == ]] .. (scrolled and '0' or '1') .. [[)
+    ]])
+end
+local noticeStart = assert(string.find(source, "local function updateHeaderNotice()", 1, true))
+local noticeEnd = assert(string.find(source, "local purse =", noticeStart, true))
+local noticeCode = string.sub(source, noticeStart, noticeEnd - 1)
+local noticeEnv = {
+    stage = { Visible = true, CanvasSize = { Y = { Offset = 600 } }, AbsoluteSize = { Y = 260 } },
+    recovering = false, recoveryNotice = {}, scrollHint = {},
+}
+luau.load(noticeCode .. [[
+    updateHeaderNotice()
+    assert(scrollHint.Visible and not recoveryNotice.Visible)
+    recovering = true
+    updateHeaderNotice()
+    assert(recoveryNotice.Visible and not scrollHint.Visible)
+    stage.Visible = false
+    updateHeaderNotice()
+    assert(not recoveryNotice.Visible and not scrollHint.Visible)
+]], {environment = noticeEnv})()
 print("CurioClient: initial and recovery deadlines passed")
