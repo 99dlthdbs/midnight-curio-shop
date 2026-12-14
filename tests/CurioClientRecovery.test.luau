@@ -8,16 +8,19 @@ local snippet = string.sub(source, first, last - 1)
 
 local function scenario(mode, checks)
     local now, queue, count = 0, {}, 0
-    local initialFocusCount, contentFocusCount = 0, 0
+    local initialFocusCount, contentFocusCount, messageFocusCount = 0, 0, 0
     local env = {
         task = { delay = function(delay, fn) table.insert(queue, { at = now + delay, fn = fn }) end },
         speech = { Text = "" }, stage = {}, Vector2 = { zero = 0 },
         setInteractive = function() end,
         focusInitial = function() initialFocusCount += 1 end,
         focusContent = function() contentFocusCount += 1 end,
+        focusMessage = function() messageFocusCount += 1 end,
         initialFocusCalls = function() return initialFocusCount end,
         contentFocusCalls = function() return contentFocusCount end,
+        messageFocusCalls = function() return messageFocusCount end,
         pending = false, recovering = false, scrollRevision = 0, viewEpoch = 0,
+        Rules = { priceInfo = function() return { mark = 20, repair = -20, expected = 350 } end },
         feedback = {}, feedbackNumber = 0, palette = { teal = 1, gold = 2 },
         calls = function() return count end,
     }
@@ -106,6 +109,22 @@ end, [[
     stage.CanvasPosition = 220 -- the player scrolls while the request is pending
     assert(coroutine.resume(request))
     assert(stage.CanvasPosition == 220)
+    assert(messageFocusCalls() == 0)
+]])
+scenario(function(action, count)
+    if count == 1 then return ready end
+    coroutine.yield()
+    return {ok = true, state = {phase = "negotiate", disclosed = {mark = false, repair = false}}}
+end, [[
+    invoke("get")
+    stage.Visible = true
+    stage.CanvasPosition = 244
+    local request = coroutine.create(function() invoke("negotiate") end)
+    assert(coroutine.resume(request))
+    stage.CanvasPosition = 136 -- simulate the engine clamping a shorter new canvas
+    scrollRevision += 1
+    assert(coroutine.resume(request))
+    assert(messageFocusCalls() == 1)
 ]])
 for _, scrolled in { false, true } do
     scenario(function() coroutine.yield() return ready end, [[

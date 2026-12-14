@@ -63,6 +63,15 @@ local initialScroll = layout.initialOffset(initial, innerHeight)
 assert(initialScroll == 24 and initial.actionsTop + 72 <= initialScroll + innerHeight)
 local tallMessage = layout.vertical(innerHeight, 70, 180, true, true, false)
 assert(layout.initialOffset(tallMessage, innerHeight) == 0) -- do not skip a long message
+local firstScreen = layout.vertical(260, 42, 80, true, true, false)
+local oldBottom = firstScreen.canvasHeight - 260
+assert(oldBottom == 244)
+local nextScreen = layout.vertical(260, 42, 180, false, true, false)
+local clamped = math.min(oldBottom, nextScreen.canvasHeight - 260)
+assert(clamped == 136 and nextScreen.speechTop == 62)
+local messageScroll = layout.ensureMessageStartVisible(nextScreen, 260, clamped)
+assert(messageScroll <= nextScreen.speechTop and nextScreen.speechTop < messageScroll + 260)
+assert(layout.ensureMessageStartVisible(nextScreen, 260, messageScroll) == messageScroll)
 local endScroll = tallMessage.canvasHeight - innerHeight
 assert(layout.headerHeight + math.max(0, tallMessage.actionsTop - endScroll) >= 12 + 42)
 local partialBefore = layout.vertical(568, 70, 180, true, true, true)

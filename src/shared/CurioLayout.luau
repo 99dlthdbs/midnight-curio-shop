@@ -57,6 +57,13 @@ function Layout.shouldRefocusOnResize(rowWasVisible, showingClue, userScrolled)
 	return not userScrolled and (rowWasVisible or showingClue)
 end
 
+function Layout.ensureMessageStartVisible(positions, viewportHeight, currentScroll)
+	local maxScroll = math.max(0, positions.canvasHeight - viewportHeight)
+	local current = math.clamp(currentScroll, 0, maxScroll)
+	if positions.speechTop >= current and positions.speechTop < current + viewportHeight then return current end
+	return math.clamp(positions.speechTop, 0, maxScroll)
+end
+
 -- Preserve the reading position unless the action row became clipped on resize.
 function Layout.ensureActionsVisible(positions, viewportHeight, currentScroll, showingClue)
 	local maxScroll = math.max(0, positions.canvasHeight - viewportHeight)

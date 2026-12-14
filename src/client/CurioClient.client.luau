@@ -233,7 +233,7 @@ local characterDescendantConnection
 local playerListWasEnabled
 local selectedClue
 local feedbackNumber = 0
-local focusContent, focusInitial
+local focusContent, focusInitial, focusMessage
 local scrollRevision, initialScrollRevision, viewScrollRevision, viewEpoch = 0, nil, nil, 0
 local function hideAvatarPart(item)
 	if item:IsA("BasePart") and avatarTransparency[item] == nil then
@@ -402,6 +402,12 @@ focusContent = function()
 	stage.CanvasPosition = Vector2.new(0, offset)
 	viewScrollRevision = scrollRevision
 end
+focusMessage = function()
+	if not positions then return end
+	local offset = Layout.ensureMessageStartVisible(positions, stage.AbsoluteSize.Y, stage.CanvasPosition.Y)
+	stage.CanvasPosition = Vector2.new(0, offset)
+	viewScrollRevision = scrollRevision
+end
 stage:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
 	local oldScroll = stage.CanvasPosition.Y
 	local rowWasVisible = positions and lastViewportHeight
@@ -471,6 +477,7 @@ end
 local function invoke(action, value)
 	if waitingExpired or pending or (recovering and action ~= "get") then return end
 	local initialRequest = action == "get" and state == nil
+	local previousPhase = state and state.phase
 	local requestScrollRevision, requestView = scrollRevision, viewEpoch
 	pending = true
 	requestNumber += 1
@@ -529,6 +536,8 @@ local function invoke(action, value)
 	if stage.Visible then
 		if initialRequest and initialScrollRevision ~= nil and scrollRevision == initialScrollRevision then
 			focusInitial()
+		elseif result.ok and state and previousPhase and state.phase ~= previousPhase and viewEpoch == requestView then
+			focusMessage()
 		elseif correct and viewEpoch == requestView and scrollRevision == requestScrollRevision then
 			focusContent()
 		end
