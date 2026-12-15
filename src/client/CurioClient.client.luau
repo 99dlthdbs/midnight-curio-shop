@@ -52,7 +52,7 @@ local function makeButton(parent, name, text, callback)
 	node.Parent = parent
 	rounded(node)
 	node.Activated:Connect(function()
-		if not pending and not recovering then callback() end
+		if node.Active and not pending and not recovering then callback() end
 	end)
 	return node
 end
@@ -439,7 +439,7 @@ local function setInteractive()
 	if not enabled then dragInput = nil end
 	for _, node in gui:GetDescendants() do
 		if node:IsA("TextButton") then
-			local canUse = enabled or node == close or node == start or node == recoveryNotice
+			local canUse = (enabled or node == close or node == start or node == recoveryNotice) and not node:GetAttribute("Unavailable")
 			node.Active = canUse
 			node.Selectable = canUse
 			node.AutoButtonColor = canUse
@@ -490,6 +490,7 @@ local function invoke(action, value)
 	local previousExpected = state and (previousPhase == "negotiate" or previousPhase == "counter") and Rules.priceInfo(state).expected
 	local previousCounter = state and state.counter
 	local previousMoney = state and state.money
+	local previousObserved = state and state.observed
 	local previousMark = state and state.disclosed and state.disclosed.mark
 	local previousRepair = state and state.disclosed and state.disclosed.repair
 	local requestScrollRevision, requestView = scrollRevision, viewEpoch
@@ -547,6 +548,7 @@ local function invoke(action, value)
 	local changedPriceContext = samePhase and (state.phase == "negotiate" or state.phase == "counter")
 		and (previousExpected ~= Rules.priceInfo(state).expected or previousCounter ~= state.counter or previousMoney ~= state.money
 			or previousMark ~= state.disclosed.mark or previousRepair ~= state.disclosed.repair)
+	local changedNightContext = samePhase and state.phase == "night" and previousObserved ~= state.observed
 	if samePhase then
 		if action == "get" and retainedSpeech then speech.Text = retainedSpeech end
 		statusMessage = action == "get" and "진행을 확인했어요." or (result.message or "")
@@ -554,7 +556,10 @@ local function invoke(action, value)
 		statusMessage = ""
 		speech.Text = result.message or ""
 	end
-	if changedPriceContext then speech.Text = result.message or "" end
+	if changedPriceContext or changedNightContext then speech.Text = result.message or "" end
+	if changedNightContext and action ~= "get" then
+		speech.Text ..= state.observed and "\n오르골을 진열장에 넣어보세요." or "\n오르골을 열어보세요."
+	end
 	if (not samePhase or changedPriceContext) and action == "get" and result.ok and state
 		and result.message == "손님의 오르골을 살펴보세요." then
 		if state.phase == "negotiate" then speech.Text = "손님에게 가격을 제안해 보세요."
@@ -581,7 +586,7 @@ local function invoke(action, value)
 	if stage.Visible then
 		if initialRequest and initialScrollRevision ~= nil and scrollRevision == initialScrollRevision then
 			focusInitial()
-		elseif result.ok and state and previousPhase and state.phase ~= previousPhase
+		elseif state and previousPhase and state.phase ~= previousPhase
 			and viewEpoch == requestView and scrollRevision == requestScrollRevision then
 			focusMessage()
 		elseif correct and viewEpoch == requestView and scrollRevision == requestScrollRevision then
@@ -654,7 +659,8 @@ render = function()
 		button("Offer", offer .. "코인에 살래요", function() invoke("offer", offer) end, true)
 		button("OfferUp", "+ 10", function() offer = math.min(state.money, 1000000, offer + 10) render() end)
 	elseif state.phase == "counter" then
-		button("CounterAccept", state.counter .. "코인에 살래요", function() invoke("counterAccept") end, true)
+		local accept = button("CounterAccept", state.counter .. "코인에 살래요", function() invoke("counterAccept") end, true)
+		accept:SetAttribute("Unavailable", state.money < state.counter)
 		button("CounterReject", "다른 가격 말하기", function() invoke("counterReject") end)
 	elseif state.phase == "night" then
 		if not state.observed then

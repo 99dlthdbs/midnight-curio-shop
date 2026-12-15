@@ -89,6 +89,39 @@ for _, failureMode in { "busy", "error" } do
 end
 local longMessage = string.rep("손님이 바라는 가격을 살펴보세요. ", 24)
 local negotiating = { phase = "negotiate", disclosed = {mark = false, repair = false}, version = 3 }
+scenario(function(action, count)
+    if count == 1 then return {ok = true, state = {phase = "night", observed = false}, message = "350코인에 산 오르골을 열어보세요."} end
+    if count == 2 then error("network") end
+    return {ok = true, state = {phase = "night", observed = true}, message = "350코인에 산 오르골을 진열장에 넣어보세요."}
+end, [[
+    invoke("get")
+    invoke("observe")
+    advance(2)
+    assert(speech.Text == "350코인에 산 오르골을 진열장에 넣어보세요.")
+]])
+scenario(function(action, count)
+    if count == 1 then return {ok = true, state = negotiating, message = "가격을 살펴보세요."} end
+    return {ok = false, state = {phase = "counter", counter = 333, money = 1000, disclosed = {mark = false, repair = false}}, message = "상태가 변경되어 화면을 새로 고쳤습니다."}
+end, [[
+    invoke("get")
+    stage.Visible = true
+    invoke("offer", 320)
+    assert(messageFocusCalls() == 1)
+    assert(string.find(speech.Text, "상태가 변경되어", 1, true))
+]])
+scenario(function(action, count)
+    if count == 1 then return {ok = true, state = negotiating, message = "가격을 살펴보세요."} end
+    coroutine.yield()
+    return {ok = false, state = {phase = "counter", counter = 333, money = 1000, disclosed = {mark = false, repair = false}}, message = "상태가 변경되어 화면을 새로 고쳤습니다."}
+end, [[
+    invoke("get")
+    stage.Visible = true
+    local request = coroutine.create(function() invoke("offer", 320) end)
+    assert(coroutine.resume(request))
+    scrollRevision += 1
+    assert(coroutine.resume(request))
+    assert(messageFocusCalls() == 0)
+]])
 scenario(function(action)
     if action == "get" then return {ok = true, state = {phase = "counter", counter = 333, money = 320, disclosed = {mark = false, repair = false}}, message = "손님의 오르골을 살펴보세요."} end
     return {ok = false, state = {phase = "counter", counter = 333, money = 320, disclosed = {mark = false, repair = false}}, message = "가진 돈이 부족해요."}
@@ -271,6 +304,19 @@ for _, scrolled in { false, true } do
         assert(contentFocusCalls() == ]] .. (scrolled and '0' or '1') .. [[)
     ]])
 end
+local interactiveStart = assert(string.find(source, "local function setInteractive()", 1, true))
+local interactiveEnd = assert(string.find(source, "\nlocal state\nlocal offer = 320", interactiveStart, true))
+local unavailable = {IsA = function() return true end, GetAttribute = function() return true end}
+local available = {IsA = function() return true end, GetAttribute = function() return false end}
+local interactiveEnv = {
+    pending = false, recovering = false, intro = {}, preview = {}, stage = {},
+    gui = {GetDescendants = function() return {unavailable, available} end},
+    updateHeaderNotice = function() end,
+}
+luau.load(string.sub(source, interactiveStart, interactiveEnd - 1) .. "\nsetInteractive()", {environment = interactiveEnv})()
+assert(not unavailable.Active and not unavailable.Selectable and unavailable.TextTransparency == 0.45)
+assert(available.Active and available.Selectable)
+assert(string.find(source, 'accept:SetAttribute("Unavailable", state.money < state.counter)', 1, true))
 local noticeStart = assert(string.find(source, "local function updateHeaderNotice()", 1, true))
 local noticeEnd = assert(string.find(source, "local purse =", noticeStart, true))
 local noticeCode = string.sub(source, noticeStart, noticeEnd - 1)
