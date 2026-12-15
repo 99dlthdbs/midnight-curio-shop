@@ -21,7 +21,7 @@ local function scenario(mode, checks)
         messageFocusCalls = function() return messageFocusCount end,
         pending = false, recovering = false, scrollRevision = 0, viewEpoch = 0,
         statusMessage = "", recoveryDetail = "", retainedSpeech = nil,
-        Rules = { priceInfo = function() return { mark = 20, repair = -20, expected = 350 } end },
+        Rules = { priceInfo = function(s) return { mark = 20, repair = -20, expected = 350 + (s.disclosed.mark and 20 or 0) - (s.disclosed.repair and 20 or 0) } end },
         feedback = {}, feedbackNumber = 0, palette = { teal = 1, gold = 2 },
         calls = function() return count end,
     }
@@ -89,6 +89,22 @@ for _, failureMode in { "busy", "error" } do
 end
 local longMessage = string.rep("손님이 바라는 가격을 살펴보세요. ", 24)
 local negotiating = { phase = "negotiate", disclosed = {mark = false, repair = false}, version = 3 }
+scenario(function(action, count)
+    if count == 1 then return {ok = true, state = negotiating, message = "손님은 350코인을 원해요."} end
+    if count == 2 then return {ok = false, state = {phase = "counter", counter = 333, disclosed = {mark = false, repair = false}}, message = "상태가 변경되어 화면을 새로 고쳤습니다."} end
+    if count == 3 then error("network") end
+    return {ok = true, state = {phase = "counter", counter = 352, disclosed = {mark = true, repair = false}}, message = "손님의 오르골을 살펴보세요."}
+end, [[
+    invoke("get")
+    invoke("offer", 320)
+    assert(string.find(speech.Text, "상태가 변경되어", 1, true))
+    assert(string.find(speech.Text, "역제안을 받아들이면 333코인에 사요", 1, true))
+    invoke("counterAccept")
+    advance(2)
+    assert(not recovering and string.find(speech.Text, "손님 희망 370코인", 1, true))
+    assert(string.find(speech.Text, "역제안을 받아들이면 352코인에 사요", 1, true))
+    assert(not string.find(speech.Text, "333코인", 1, true))
+]])
 scenario(function(action)
     if action == "get" then return {ok = true, state = {phase = "inspect"}, message = "살펴보세요."} end
     if action == "negotiate" then return {ok = true, state = negotiating, message = "손님은 350코인을 원해요."} end

@@ -487,6 +487,10 @@ local function invoke(action, value)
 	if waitingExpired or pending or (recovering and action ~= "get") then return end
 	local initialRequest = action == "get" and state == nil
 	local previousPhase = state and state.phase
+	local previousExpected = state and (previousPhase == "negotiate" or previousPhase == "counter") and Rules.priceInfo(state).expected
+	local previousCounter = state and state.counter
+	local previousMark = state and state.disclosed and state.disclosed.mark
+	local previousRepair = state and state.disclosed and state.disclosed.repair
 	local requestScrollRevision, requestView = scrollRevision, viewEpoch
 	pending = true
 	requestNumber += 1
@@ -539,6 +543,9 @@ local function invoke(action, value)
 		task.delay(2.5, function() if feedbackNumber == thisFeedback then feedback.Visible = false end end)
 	end
 	local samePhase = state and previousPhase and state.phase == previousPhase
+	local changedPriceContext = samePhase and (state.phase == "negotiate" or state.phase == "counter")
+		and (previousExpected ~= Rules.priceInfo(state).expected or previousCounter ~= state.counter
+			or previousMark ~= state.disclosed.mark or previousRepair ~= state.disclosed.repair)
 	if samePhase then
 		if action == "get" and retainedSpeech then speech.Text = retainedSpeech end
 		statusMessage = action == "get" and "진행을 확인했어요." or (result.message or "")
@@ -546,9 +553,10 @@ local function invoke(action, value)
 		statusMessage = ""
 		speech.Text = result.message or ""
 	end
-	if not samePhase and result.ok and state and state.phase == "inspect" then
+	if changedPriceContext then speech.Text = result.message or "" end
+	if (not samePhase or changedPriceContext) and state and state.phase == "inspect" then
 		speech.Text ..= "\n찾은 단서를 손님에게 알려주면 원하는 가격이 달라질 수 있어요."
-	elseif not samePhase and result.ok and state and (state.phase == "negotiate" or state.phase == "counter") then
+	elseif (not samePhase or changedPriceContext) and state and (state.phase == "negotiate" or state.phase == "counter") then
 		local prices = Rules.priceInfo(state)
 		local shared = (state.disclosed.mark and ("표시 " .. string.format("%+d", prices.mark)) or "") .. (state.disclosed.mark and state.disclosed.repair and ", " or "") .. (state.disclosed.repair and ("수선 " .. string.format("%+d", prices.repair)) or "")
 		speech.Text ..= "\n공개 근거: " .. (shared ~= "" and shared or "없음") .. " · 손님 희망 " .. prices.expected .. "코인. 감정 점수는 가격에 영향이 없어요."
