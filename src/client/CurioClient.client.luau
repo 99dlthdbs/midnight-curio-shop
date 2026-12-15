@@ -546,10 +546,17 @@ local function invoke(action, value)
 		statusMessage = ""
 		speech.Text = result.message or ""
 	end
-	if not samePhase and state and (state.phase == "negotiate" or state.phase == "counter") then
+	if not samePhase and result.ok and state and state.phase == "inspect" then
+		speech.Text ..= "\n찾은 단서를 손님에게 알려주면 원하는 가격이 달라질 수 있어요."
+	elseif not samePhase and result.ok and state and (state.phase == "negotiate" or state.phase == "counter") then
 		local prices = Rules.priceInfo(state)
 		local shared = (state.disclosed.mark and ("표시 " .. string.format("%+d", prices.mark)) or "") .. (state.disclosed.mark and state.disclosed.repair and ", " or "") .. (state.disclosed.repair and ("수선 " .. string.format("%+d", prices.repair)) or "")
 		speech.Text ..= "\n공개 근거: " .. (shared ~= "" and shared or "없음") .. " · 손님 희망 " .. prices.expected .. "코인. 감정 점수는 가격에 영향이 없어요."
+		if state.phase == "negotiate" then
+			speech.Text ..= "\n내가 살 가격을 제안해요. 손님이 받아들이면 그 가격에 사요."
+		else
+			speech.Text ..= "\n역제안을 받아들이면 " .. state.counter .. "코인에 사요."
+		end
 	end
 	if action == "get" and result.ok then retainedSpeech = nil end
 	if state then render() end

@@ -89,6 +89,22 @@ for _, failureMode in { "busy", "error" } do
 end
 local longMessage = string.rep("손님이 바라는 가격을 살펴보세요. ", 24)
 local negotiating = { phase = "negotiate", disclosed = {mark = false, repair = false}, version = 3 }
+scenario(function(action)
+    if action == "get" then return {ok = true, state = {phase = "inspect"}, message = "살펴보세요."} end
+    if action == "negotiate" then return {ok = true, state = negotiating, message = "손님은 350코인을 원해요."} end
+    if action == "offer" then return {ok = true, state = {phase = "counter", counter = 333, disclosed = {mark = false, repair = false}}, message = "손님이 333코인은 어떠냐고 물어봐요."} end
+    if action == "counterAccept" then return {ok = true, state = {phase = "night"}, message = "333코인에 오르골을 샀어요!"} end
+end, [[
+    invoke("get")
+    assert(string.find(speech.Text, "찾은 단서를 손님에게 알려주면", 1, true))
+    invoke("negotiate")
+    assert(string.find(speech.Text, "손님 희망 350코인", 1, true))
+    assert(string.find(speech.Text, "내가 살 가격을 제안해요", 1, true))
+    invoke("offer", 320)
+    assert(string.find(speech.Text, "역제안을 받아들이면 333코인에 사요", 1, true))
+    invoke("counterAccept")
+    assert(speech.Text == "333코인에 오르골을 샀어요!")
+]])
 scenario(function(action, count)
     if count == 1 then return {ok = true, state = negotiating, message = longMessage} end
     if count == 2 then coroutine.yield() return nil end -- delayed malformed response
