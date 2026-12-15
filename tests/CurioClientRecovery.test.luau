@@ -89,6 +89,26 @@ for _, failureMode in { "busy", "error" } do
 end
 local longMessage = string.rep("손님이 바라는 가격을 살펴보세요. ", 24)
 local negotiating = { phase = "negotiate", disclosed = {mark = false, repair = false}, version = 3 }
+for _, priceCase in { false, true } do
+    for _, scrolled in { false, true } do
+        scenario(function(action, count)
+            if count == 1 then
+                return priceCase and {ok = true, state = {phase = "counter", counter = 333, money = 1000, disclosed = {mark = false, repair = false}}, message = "역제안"}
+                    or {ok = true, state = {phase = "night", observed = false}, message = "오르골을 열어보세요."}
+            end
+            if count == 2 then error("network") end
+            return priceCase and {ok = true, state = {phase = "counter", counter = 352, money = 1000, disclosed = {mark = true, repair = false}}, message = "손님의 오르골을 살펴보세요."}
+                or {ok = true, state = {phase = "night", observed = true}, message = "오르골을 진열장에 넣어보세요."}
+        end, [[
+            invoke("get")
+            stage.Visible = true
+            invoke("observe")
+        ]] .. (scrolled and "scrollRevision += 1\n" or "") .. [[
+            advance(2)
+            assert(messageFocusCalls() == ]] .. (scrolled and "0" or "1") .. [[)
+        ]])
+    end
+end
 scenario(function(action, count)
     if count == 1 then return {ok = true, state = {phase = "night", observed = false}, message = "350코인에 산 오르골을 열어보세요."} end
     if count == 2 then error("network") end
@@ -191,6 +211,7 @@ end, [[
     advance(2)
     assert(not recovering and speech.Text == original and stage.CanvasPosition == 225)
     assert(statusMessage == "진행을 확인했어요.")
+    assert(messageFocusCalls() == 0)
 ]])
 scenario(function(action, count)
     if count == 1 then return {ok = true, state = negotiating, message = longMessage} end

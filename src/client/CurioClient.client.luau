@@ -457,6 +457,7 @@ local render
 local requestNumber = 0
 local initializationFinished, waitingExpired = false, false
 local recoveryNumber = 0
+local recoveryScrollRevision, recoveryView
 local function stopWaiting(initial)
 	requestNumber += 1
 	waitingExpired = true
@@ -472,8 +473,9 @@ end
 task.delay(15, function()
 	if not initializationFinished and not waitingExpired then stopWaiting(true) end
 end)
-local function startRecovery()
+local function startRecovery(requestScrollRevision, requestView)
 	if not recovering and state then retainedSpeech = speech.Text end
+	if not recovering and state then recoveryScrollRevision, recoveryView = requestScrollRevision, requestView end
 	if not recovering and initializationFinished then
 		recoveryNumber += 1
 		local thisRecovery = recoveryNumber
@@ -494,6 +496,9 @@ local function invoke(action, value)
 	local previousMark = state and state.disclosed and state.disclosed.mark
 	local previousRepair = state and state.disclosed and state.disclosed.repair
 	local requestScrollRevision, requestView = scrollRevision, viewEpoch
+	if action == "get" and recovering and recoveryScrollRevision ~= nil then
+		requestScrollRevision, requestView = recoveryScrollRevision, recoveryView
+	end
 	pending = true
 	requestNumber += 1
 	local thisRequest = requestNumber
@@ -508,7 +513,7 @@ local function invoke(action, value)
 	if requestNumber ~= thisRequest then return end
 	pending = false
 	if not success or type(result) ~= "table" then
-		startRecovery()
+		startRecovery(requestScrollRevision, requestView)
 		recoveryDetail = "연결이 끊겼어요. 저장된 진행을 확인하고 있어요."
 		if not state then speech.Text = recoveryDetail end
 		setInteractive()
@@ -516,7 +521,7 @@ local function invoke(action, value)
 		return
 	end
 	if action == "get" and not result.ok then
-		startRecovery()
+		startRecovery(requestScrollRevision, requestView)
 		recoveryDetail = result.message or "진행을 확인하지 못했어요. 다시 접속해 주세요."
 		if not state then speech.Text = recoveryDetail end
 		setInteractive()
@@ -586,7 +591,7 @@ local function invoke(action, value)
 	if stage.Visible then
 		if initialRequest and initialScrollRevision ~= nil and scrollRevision == initialScrollRevision then
 			focusInitial()
-		elseif state and previousPhase and state.phase ~= previousPhase
+		elseif state and previousPhase and (state.phase ~= previousPhase or changedPriceContext or changedNightContext)
 			and viewEpoch == requestView and scrollRevision == requestScrollRevision then
 			focusMessage()
 		elseif correct and viewEpoch == requestView and scrollRevision == requestScrollRevision then
