@@ -89,26 +89,45 @@ for _, failureMode in { "busy", "error" } do
 end
 local longMessage = string.rep("손님이 바라는 가격을 살펴보세요. ", 24)
 local negotiating = { phase = "negotiate", disclosed = {mark = false, repair = false}, version = 3 }
+scenario(function(action)
+    if action == "get" then return {ok = true, state = {phase = "counter", counter = 333, money = 320, disclosed = {mark = false, repair = false}}, message = "손님의 오르골을 살펴보세요."} end
+    return {ok = false, state = {phase = "counter", counter = 333, money = 320, disclosed = {mark = false, repair = false}}, message = "가진 돈이 부족해요."}
+end, [[
+    invoke("get")
+    assert(string.find(speech.Text, "손님의 역제안을 살펴보세요", 1, true))
+    assert(string.find(speech.Text, "역제안은 333코인이에요. 가진 돈이 부족해 살 수 없어요", 1, true))
+    invoke("counterAccept")
+    assert(statusMessage == "가진 돈이 부족해요.")
+    assert(string.find(speech.Text, "가진 돈이 부족해 살 수 없어요", 1, true))
+]])
+scenario(function()
+    return {ok = true, state = negotiating, message = "손님의 오르골을 살펴보세요."}
+end, [[
+    invoke("get")
+    assert(string.find(speech.Text, "손님에게 가격을 제안해 보세요", 1, true))
+    assert(string.find(speech.Text, "손님 희망 350코인", 1, true))
+    assert(not string.find(speech.Text, "오르골을 살펴보세요", 1, true))
+]])
 scenario(function(action, count)
     if count == 1 then return {ok = true, state = negotiating, message = "손님은 350코인을 원해요."} end
-    if count == 2 then return {ok = false, state = {phase = "counter", counter = 333, disclosed = {mark = false, repair = false}}, message = "상태가 변경되어 화면을 새로 고쳤습니다."} end
+    if count == 2 then return {ok = false, state = {phase = "counter", counter = 333, money = 1000, disclosed = {mark = false, repair = false}}, message = "상태가 변경되어 화면을 새로 고쳤습니다."} end
     if count == 3 then error("network") end
-    return {ok = true, state = {phase = "counter", counter = 352, disclosed = {mark = true, repair = false}}, message = "손님의 오르골을 살펴보세요."}
+    return {ok = true, state = {phase = "counter", counter = 352, money = 1000, disclosed = {mark = true, repair = false}}, message = "손님의 오르골을 살펴보세요."}
 end, [[
     invoke("get")
     invoke("offer", 320)
     assert(string.find(speech.Text, "상태가 변경되어", 1, true))
-    assert(string.find(speech.Text, "역제안을 받아들이면 333코인에 사요", 1, true))
+    assert(string.find(speech.Text, "역제안을 받아들이면 333코인에 살 수 있어요", 1, true))
     invoke("counterAccept")
     advance(2)
     assert(not recovering and string.find(speech.Text, "손님 희망 370코인", 1, true))
-    assert(string.find(speech.Text, "역제안을 받아들이면 352코인에 사요", 1, true))
+    assert(string.find(speech.Text, "역제안을 받아들이면 352코인에 살 수 있어요", 1, true))
     assert(not string.find(speech.Text, "333코인", 1, true))
 ]])
 scenario(function(action)
     if action == "get" then return {ok = true, state = {phase = "inspect"}, message = "살펴보세요."} end
     if action == "negotiate" then return {ok = true, state = negotiating, message = "손님은 350코인을 원해요."} end
-    if action == "offer" then return {ok = true, state = {phase = "counter", counter = 333, disclosed = {mark = false, repair = false}}, message = "손님이 333코인은 어떠냐고 물어봐요."} end
+    if action == "offer" then return {ok = true, state = {phase = "counter", counter = 333, money = 1000, disclosed = {mark = false, repair = false}}, message = "손님이 333코인은 어떠냐고 물어봐요."} end
     if action == "counterAccept" then return {ok = true, state = {phase = "night"}, message = "333코인에 오르골을 샀어요!"} end
 end, [[
     invoke("get")
@@ -117,7 +136,7 @@ end, [[
     assert(string.find(speech.Text, "손님 희망 350코인", 1, true))
     assert(string.find(speech.Text, "내가 살 가격을 제안해요", 1, true))
     invoke("offer", 320)
-    assert(string.find(speech.Text, "역제안을 받아들이면 333코인에 사요", 1, true))
+    assert(string.find(speech.Text, "역제안을 받아들이면 333코인에 살 수 있어요", 1, true))
     invoke("counterAccept")
     assert(speech.Text == "333코인에 오르골을 샀어요!")
 ]])

@@ -489,6 +489,7 @@ local function invoke(action, value)
 	local previousPhase = state and state.phase
 	local previousExpected = state and (previousPhase == "negotiate" or previousPhase == "counter") and Rules.priceInfo(state).expected
 	local previousCounter = state and state.counter
+	local previousMoney = state and state.money
 	local previousMark = state and state.disclosed and state.disclosed.mark
 	local previousRepair = state and state.disclosed and state.disclosed.repair
 	local requestScrollRevision, requestView = scrollRevision, viewEpoch
@@ -544,7 +545,7 @@ local function invoke(action, value)
 	end
 	local samePhase = state and previousPhase and state.phase == previousPhase
 	local changedPriceContext = samePhase and (state.phase == "negotiate" or state.phase == "counter")
-		and (previousExpected ~= Rules.priceInfo(state).expected or previousCounter ~= state.counter
+		and (previousExpected ~= Rules.priceInfo(state).expected or previousCounter ~= state.counter or previousMoney ~= state.money
 			or previousMark ~= state.disclosed.mark or previousRepair ~= state.disclosed.repair)
 	if samePhase then
 		if action == "get" and retainedSpeech then speech.Text = retainedSpeech end
@@ -554,6 +555,11 @@ local function invoke(action, value)
 		speech.Text = result.message or ""
 	end
 	if changedPriceContext then speech.Text = result.message or "" end
+	if (not samePhase or changedPriceContext) and action == "get" and result.ok and state
+		and result.message == "손님의 오르골을 살펴보세요." then
+		if state.phase == "negotiate" then speech.Text = "손님에게 가격을 제안해 보세요."
+		elseif state.phase == "counter" then speech.Text = "손님의 역제안을 살펴보세요." end
+	end
 	if (not samePhase or changedPriceContext) and state and state.phase == "inspect" then
 		speech.Text ..= "\n찾은 단서를 손님에게 알려주면 원하는 가격이 달라질 수 있어요."
 	elseif (not samePhase or changedPriceContext) and state and (state.phase == "negotiate" or state.phase == "counter") then
@@ -563,7 +569,11 @@ local function invoke(action, value)
 		if state.phase == "negotiate" then
 			speech.Text ..= "\n내가 살 가격을 제안해요. 손님이 받아들이면 그 가격에 사요."
 		else
-			speech.Text ..= "\n역제안을 받아들이면 " .. state.counter .. "코인에 사요."
+			if state.money < state.counter then
+				speech.Text ..= "\n역제안은 " .. state.counter .. "코인이에요. 가진 돈이 부족해 살 수 없어요."
+			else
+				speech.Text ..= "\n역제안을 받아들이면 " .. state.counter .. "코인에 살 수 있어요."
+			end
 		end
 	end
 	if action == "get" and result.ok then retainedSpeech = nil end
