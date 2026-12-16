@@ -538,6 +538,9 @@ local function invoke(action, value)
 	if recovering then recoveryDetail = result.message end
 	local wasFound = action == "answer" and state and state.discovered[value.clue]
 	if result.state then state = result.state end
+	local clueResolved = selectedClue and state and result.state
+		and (state.phase ~= "inspect" or state.discovered[selectedClue])
+	if clueResolved then selectedClue = nil end
 	local correct = false
 	if action == "answer" and result.ok and state then
 		correct = not wasFound and state.discovered[value.clue]
@@ -594,7 +597,7 @@ local function invoke(action, value)
 		elseif state and previousPhase and (state.phase ~= previousPhase or changedPriceContext or changedNightContext)
 			and viewEpoch == requestView and scrollRevision == requestScrollRevision then
 			focusMessage()
-		elseif correct and viewEpoch == requestView and scrollRevision == requestScrollRevision then
+		elseif (correct or clueResolved) and viewEpoch == requestView and scrollRevision == requestScrollRevision then
 			focusContent()
 		end
 	end

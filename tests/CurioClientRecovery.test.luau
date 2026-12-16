@@ -89,6 +89,30 @@ for _, failureMode in { "busy", "error" } do
 end
 local longMessage = string.rep("손님이 바라는 가격을 살펴보세요. ", 24)
 local negotiating = { phase = "negotiate", disclosed = {mark = false, repair = false}, version = 3 }
+for _, clue in { "mark", "repair" } do
+    for _, committed in { false, true } do
+        for _, scrolled in { false, true } do
+            scenario(function(action, count)
+                if count == 1 then return {ok = true, state = {phase = "inspect", discovered = {mark = false, repair = false}}, message = "살펴보세요."} end
+                if count == 2 then error("response lost") end
+                local discovered = {mark = false, repair = false}
+                discovered[clue] = committed
+                return {ok = true, state = {phase = "inspect", discovered = discovered}, message = "살펴보세요."}
+            end, [[
+                invoke("get")
+                stage.Visible = true
+                selectedClue = "]] .. clue .. [["
+                invoke("answer", {clue = "]] .. clue .. [["})
+            ]] .. (scrolled and "scrollRevision += 1\n" or "") .. [[
+                advance(2)
+                assert(state.discovered["]] .. clue .. [["] == ]] .. tostring(committed) .. [[)
+                assert(selectedClue == ]] .. (committed and "nil" or ('"' .. clue .. '"')) .. [[)
+                assert(contentFocusCalls() == ]] .. (committed and not scrolled and "1" or "0") .. [[)
+                assert(not feedback.Visible)
+            ]])
+        end
+    end
+end
 for _, priceCase in { false, true } do
     for _, scrolled in { false, true } do
         scenario(function(action, count)

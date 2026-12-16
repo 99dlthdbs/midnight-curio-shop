@@ -72,6 +72,8 @@ remote.OnServerInvoke = function(player, action, value, expectedVersion)
 		if not message and session.state.phase == "night" then
 			local item = session.state.purchasePrice and (session.state.purchasePrice .. "코인에 산 오르골을") or "오르골을"
 			message = item .. (session.state.observed and " 진열장에 넣어보세요." or " 열어보세요.")
+		elseif not message and session.state.phase == "sell" then
+			message = "오르골을 팔거나 가게에 전시할지 골라보세요."
 		end
 		return { ok = true, state = copy(session.state), message = message or "손님의 오르골을 살펴보세요." }
 	end
