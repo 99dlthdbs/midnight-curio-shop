@@ -120,16 +120,6 @@
               0.25,
               0.13
             ]
-          },
-          "InspectPrompt": {
-            "$className": "ProximityPrompt",
-            "$properties": {
-              "ActionText": "오르골 감정하기",
-              "ObjectText": "빛을 먹는 오르골",
-              "HoldDuration": 0,
-              "MaxActivationDistance": 15,
-              "RequiresLineOfSight": false
-            }
           }
         },
         "Lid": {
@@ -441,6 +431,16 @@
               0.48
             ],
             "Material": "Fabric"
+          },
+          "InspectPrompt": {
+            "$className": "ProximityPrompt",
+            "$properties": {
+              "ActionText": "물건 살펴보기",
+              "ObjectText": "손님",
+              "HoldDuration": 0,
+              "MaxActivationDistance": 12,
+              "RequiresLineOfSight": false
+            }
           }
         },
         "Head": {

@@ -9,7 +9,10 @@ local function clone(x)
 	return out
 end
 local added, removing, remote, stored, mode, now = nil, nil, nil, nil, "normal", 0
-local player = { UserId = 1 }
+local distance, customerPresent, studio = 0, true, false
+local part = { Position = setmetatable({}, { __sub = function() return { Magnitude = distance } end }), IsA = function(_, name) return name == "BasePart" end }
+local root = { Position = setmetatable({}, { __sub = function() return { Magnitude = distance } end }), IsA = part.IsA }
+local player = { UserId = 1, Character = { FindFirstChild = function() return root end, FindFirstChildOfClass = function() return { Health = 100 } end } }
 local players = {
 	PlayerAdded = { Connect = function(_, fn) added = fn end },
 	PlayerRemoving = { Connect = function(_, fn) removing = fn end },
@@ -43,9 +46,10 @@ local services = {
 	Players = players,
 	DataStoreService = { GetDataStore = function() return store end },
 	ReplicatedStorage = { WaitForChild = function() return "rules" end },
-	RunService = { IsStudio = function() return false end },
+	RunService = { IsStudio = function() return studio end },
 }
 local env = {
+	workspace = { FindFirstChild = function() if customerPresent then return { FindFirstChild = function() return part end } end end },
 	game = { GetService = function(_, name) return services[name] end },
 	Instance = { new = function() remote = {} return remote end },
 	require = function() return rules end,
@@ -98,10 +102,10 @@ mode = "normal"
 stored = nil
 added(player)
 stored = rules.newState() -- a record appeared after loading an empty slot
-assert(not call("negotiate", nil, 0).ok and stored.version == 0 and stored.phase == "inspect")
+assert(not call("start", nil, 0).ok and stored.version == 0 and stored.phase == "inspect")
 assert(not call("get").ok)
 removing(player)
-stored = nil
+stored = rules.newState()
 added(player)
 assert(call("get").state.money == 1000)
 mode = "busy"
@@ -137,7 +141,7 @@ added(player)
 assert(call("get").state.money == 1150)
 assert(call("next", nil, 5).ok)
 stored.version += 1 -- competing server changes the persisted revision
-assert(not call("negotiate", nil, 6).ok)
+assert(not call("start", nil, 6).ok)
 assert(stored.version == 7)
 assert(not call("get").ok)
 removing(player)
@@ -150,16 +154,17 @@ assert(rules.validState(stored))
 added(player)
 assert(call("get").message == "오르골을 진열장에 넣어보세요.")
 removing(player)
-stored = nil
+stored = rules.newState()
 added(player)
 for _ = 1, 5 do assert(remote.OnServerInvoke(player, "get").ok) end
 assert(not remote.OnServerInvoke(player, "get").ok)
 now += 3
 assert(not remote.OnServerInvoke(player, {}, nil, 0).ok)
 mode = "fail"
-assert(not call("negotiate", nil, 0).ok and stored == nil)
+assert(not call("negotiate", nil, 0).ok and stored.version == 0)
 removing(player)
 mode = "retry-conflict"
+stored = rules.newState()
 added(player)
 assert(not call("negotiate", nil, 0).ok and stored.version == 1 and stored.phase == "inspect")
 removing(player)
@@ -184,22 +189,23 @@ mode = "normal"
 added(player)
 assert(call("get").state.result == "declined")
 mode = "uncertain"
-assert(not call("next", nil, 1).ok and stored.phase == "inspect" and stored.version == 2)
+assert(not call("next", nil, 1).ok and stored.phase == "waiting" and stored.version == 2)
 removing(player)
 mode = "normal"
 added(player)
 assert(call("get").state.displayed == 2)
 assert(not call("next", nil, 1).ok and stored.version == 2)
-assert(call("negotiate", nil, 2).ok)
-assert(call("offer", 1, 3).ok)
+assert(call("start", nil, 2).ok)
+assert(call("negotiate", nil, 3).ok)
 assert(call("offer", 1, 4).ok)
-assert(call("offer", 1, 5).state.result == "declined")
-assert(not call("offer", 1, 5).ok)
+assert(call("offer", 1, 5).ok)
+assert(call("offer", 1, 6).state.result == "declined")
+assert(not call("offer", 1, 6).ok)
 removing(player)
 added(player)
 assert(call("get").state.result == "declined")
-assert(call("next", nil, 6).state.displayed == 2)
-assert(stored.money == 1000 and stored.phase == "inspect" and stored.version == 7)
+assert(call("next", nil, 7).state.displayed == 2)
+assert(stored.money == 1000 and stored.phase == "waiting" and stored.version == 8)
 removing(player)
 stored = rules.newState()
 stored.displayed = 2
@@ -225,7 +231,7 @@ stored.disclosed.extra = "retained"
 stored.estimate = 600
 added(player)
 assert(call("get").state.counter == 333)
-assert(call("next", nil, 3).state.phase == "inspect")
+assert(call("next", nil, 3).state.phase == "waiting")
 assert(stored.counter == 0 and stored.money == 1000 and stored.version == 4)
 assert(stored.estimate == nil and stored.purchasePrice == nil)
 assert(stored.legacy.important == "persist" and stored.legacy.nested.amount == 5)
@@ -233,9 +239,64 @@ assert(stored.discovered.extra.retained and stored.disclosed.extra == "retained"
 removing(player)
 added(player)
 assert(call("get").state.legacy.nested.amount == 5)
-assert(call("negotiate", nil, 4).ok and stored.legacy.important == "persist")
+assert(call("start", nil, 4).ok)
+assert(call("negotiate", nil, 5).ok and stored.legacy.important == "persist")
 removing(player)
 stored.counter, stored.phase, stored.result, stored.offers = 334, "closed", "declined", 1
 added(player)
 assert(not call("get").ok)
+
+-- New sessions remain unsaved until a valid nearby start; old inspect saves resume unchanged.
+stored = nil
+added(player)
+assert(call("get").state.phase == "waiting" and stored == nil)
+assert(not call("start", {}, 0).ok and stored == nil)
+distance = 12.01
+assert(not call("start", nil, 0).ok and stored == nil)
+distance = 12
+local savedCharacter = player.Character
+player.Character = nil
+assert(not call("start", nil, 0).ok and stored == nil)
+player.Character = savedCharacter
+customerPresent = false
+assert(not call("start", nil, 0).ok and stored == nil)
+customerPresent = true
+assert(call("start", nil, 0).state.phase == "inspect" and stored.version == 1)
+assert(not call("start", nil, 0).ok and stored.version == 1)
+removing(player)
+added(player)
+distance = 100
+assert(call("get").state.phase == "inspect")
+assert(call("negotiate", nil, 1).ok) -- existing progress is never distance-gated
+removing(player)
+distance = 0
+stored = nil
+added(player)
+mode = "fail"
+assert(not call("start", nil, 0).ok and stored == nil)
+assert(not call("get").ok)
+removing(player)
+mode = "uncertain"
+added(player)
+assert(not call("start", nil, 0).ok and stored.phase == "inspect" and stored.version == 1)
+assert(not call("start", nil, 0).ok)
+removing(player)
+mode = "normal"
+added(player)
+assert(call("get").state.phase == "inspect" and stored.version == 1)
+removing(player)
+-- Two isolated in-memory Studio sessions: one player can leave without resetting the other.
+studio = true
+local other = { UserId = 2, Character = player.Character }
+added(player)
+added(other)
+now += 3
+assert(remote.OnServerInvoke(player, "start", nil, 0).ok)
+now += 3
+assert(remote.OnServerInvoke(other, "get").state.phase == "waiting")
+removing(player)
+now += 3
+assert(remote.OnServerInvoke(other, "start", nil, 0).state.phase == "inspect")
+assert(not remote.OnServerInvoke(player, "start", nil, 0).ok)
+removing(other)
 print("CurioServer: mocked persistence, replay, concurrency and rate limit passed")

@@ -37,13 +37,13 @@ local function loadPlayer(player)
 	local session = { busy = true, state = nil, error = nil, tokens = 5, lastRequest = os.clock() }
 	sessions[player] = session
 	if RunService:IsStudio() then
-		session.state = Rules.newState()
+		session.state = Rules.newState(true)
 	else
 		local success, value = pcall(function()
 			return store:GetAsync("player_" .. player.UserId)
 		end)
 		if success and (value == nil or Rules.validState(value)) then
-			session.state = value or Rules.newState()
+			session.state = value or Rules.newState(true)
 			session.hadRecord = value ~= nil
 		else
 			session.error = "저장 데이터를 불러오지 못했습니다. 다시 접속해 주세요."
@@ -68,7 +68,7 @@ remote.OnServerInvoke = function(player, action, value, expectedVersion)
 	if type(action) ~= "string" or #action > 32 then return { ok = false, message = "알 수 없는 요청이에요." } end
 	if action == "get" then
 		local messages = { general = "350코인에 팔았어요!", collector = "500코인에 팔았어요!", display = "오르골을 가게에 전시했어요!", declined = "이번에는 사지 않았어요." }
-		local message = messages[session.state.result]
+		local message = session.state.phase == "waiting" and "손님: 안녕하세요! 이 물건 좀 봐 주실래요?" or messages[session.state.result]
 		if not message and session.state.phase == "night" then
 			local item = session.state.purchasePrice and (session.state.purchasePrice .. "코인에 산 오르골을") or "오르골을"
 			message = item .. (session.state.observed and " 진열장에 넣어보세요." or " 열어보세요.")
@@ -80,6 +80,18 @@ remote.OnServerInvoke = function(player, action, value, expectedVersion)
 	if expectedVersion ~= session.state.version then
 		return { ok = false, state = copy(session.state), message = "상태가 변경되어 화면을 새로 고쳤습니다." }
 	end
+	if action == "start" and session.state.phase == "waiting" then
+		local customer = workspace:FindFirstChild("Customer")
+		local body = customer and customer:FindFirstChild("Body")
+		local character = player.Character
+		local root = character and character:FindFirstChild("HumanoidRootPart")
+		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+		if not body or not body:IsA("BasePart") or not root or not root:IsA("BasePart")
+			or not humanoid or humanoid.Health <= 0 or (root.Position - body.Position).Magnitude > 12 then
+			return { ok = false, state = copy(session.state), message = "손님에게 가까이 가서 다시 눌러 주세요." }
+		end
+	end
+
 	session.busy = true
 	local nextState = copy(session.state)
 	local called, ok, message = pcall(Rules.apply, nextState, action, value)
