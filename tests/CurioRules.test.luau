@@ -192,15 +192,20 @@ for _, case in {
 	assert(sale.salePrice == case[3])
 	assert(string.find(Rules.saleSummary(sale), case[4], 1, true))
 	local legacy = table.clone(sale)
-	legacy.purchasePrice, legacy.salePrice = nil, nil
+	legacy.salePrice = nil
 	assert(Rules.validState(legacy))
-	assert(Rules.saleSummary(legacy) == "산 가격: 확인 안 됨\n차이: 확인 안 됨")
+	assert(Rules.saleSummary(legacy) == "산 가격: " .. case[2] .. "코인\n판 가격: 확인 안 됨\n차이: 확인 안 됨")
+	legacy.purchasePrice = nil
+	assert(Rules.saleSummary(legacy) == "산 가격: 확인 안 됨\n판 가격: 확인 안 됨\n차이: 확인 안 됨")
 	legacy.salePrice = case[3]
 	assert(Rules.saleSummary(legacy) == "산 가격: 확인 안 됨\n판 가격: " .. case[3] .. "코인\n차이: 확인 안 됨")
 	act(sale, "next")
 	assert(sale.salePrice == nil and Rules.saleSummary(sale) == nil)
 end
 assert(Rules.saleSummary(declined) == nil)
+assert(Rules.saleSummary({ phase = "closed", result = "display" }) == nil)
+assert(Rules.saleSummary({ phase = "closed", result = "declined" }) == nil)
+assert(Rules.saleSummary({ phase = "sell", result = "" }) == nil)
 local invalidSale = Rules.newState()
 invalidSale.salePrice = 500
 assert(not Rules.validState(invalidSale) and Rules.saleSummary(invalidSale) == nil)

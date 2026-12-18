@@ -15,7 +15,7 @@ function Rules.saleSummary(state)
 	local purchase = state.purchasePrice
 	local sale = state.salePrice
 	local lines = { "산 가격: " .. (purchase and (purchase .. "코인") or "확인 안 됨") }
-	if sale then table.insert(lines, "판 가격: " .. sale .. "코인") end
+	table.insert(lines, "판 가격: " .. (sale and (sale .. "코인") or "확인 안 됨"))
 	if purchase and sale then
 		local difference = sale - purchase
 		table.insert(lines, difference > 0 and ("번 돈: " .. difference .. "코인")
