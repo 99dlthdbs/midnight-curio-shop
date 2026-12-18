@@ -21,6 +21,8 @@ local palette = {
 	muted = Color3.fromRGB(221, 201, 163), teal = Color3.fromRGB(104, 163, 151),
 }
 local pending, recovering = false, false
+local state, invoke
+local arrivalMessage = "손님: 안녕하세요! 이 물건 좀 봐 주실래요?"
 local statusMessage, recoveryDetail, retainedSpeech = "", "", nil
 local function rounded(node, radius)
 	local corner = Instance.new("UICorner")
@@ -64,7 +66,7 @@ start.Size = UDim2.new(0.65, 0, 0, 48)
 local startLimit = Instance.new("UISizeConstraint")
 startLimit.MaxSize = Vector2.new(300, 48)
 startLimit.Parent = start
-local intro = textLabel(gui, "CustomerLine", "손님: 이 오르골, 얼마에 사줄래요?")
+local intro = textLabel(gui, "CustomerLine", "손님: 안녕하세요! 이 물건 좀 봐 주실래요?")
 intro.AnchorPoint = Vector2.new(0.5, 0)
 intro.Position = UDim2.new(0.5, 0, 0, 70)
 intro.Size = UDim2.new(0.7, 0, 0, 42)
@@ -323,7 +325,11 @@ local function setOpen(open)
 	end
 	if controls then if open then controls:Disable() else controls:Enable() end end
 end
-start.Activated:Connect(function() if not stage.Visible then setOpen(true) end end)
+local function enterAppraisal()
+	if pending or recovering or stage.Visible or not state then return end
+	if state.phase == "waiting" then invoke("start") else setOpen(true) end
+end
+start.Activated:Connect(enterAppraisal)
 close.Activated:Connect(function() if stage.Visible then setOpen(false) end end)
 task.spawn(function()
 	local module = player:WaitForChild("PlayerScripts"):WaitForChild("PlayerModule")
@@ -331,9 +337,9 @@ task.spawn(function()
 	if ok then controls = result:GetControls() if stage.Visible then controls:Disable() end end
 end)
 task.spawn(function()
-	inspectPrompt = workspace:WaitForChild("MusicBox"):WaitForChild("Body"):WaitForChild("InspectPrompt")
+	inspectPrompt = workspace:WaitForChild("Customer"):WaitForChild("Body"):WaitForChild("InspectPrompt")
 	inspectPrompt.Enabled = not stage.Visible and not pending and not recovering
-	inspectPrompt.Triggered:Connect(function() if not pending and not recovering and not stage.Visible then setOpen(true) end end)
+	inspectPrompt.Triggered:Connect(enterAppraisal)
 end)
 
 local feedback = textLabel(stage, "DiscoveryFeedback", "")
@@ -435,7 +441,7 @@ speech:GetPropertyChangedSignal("Text"):Connect(reflow)
 purse:GetPropertyChangedSignal("Text"):Connect(reflow)
 local function setInteractive()
 	local enabled = not pending and not recovering
-	intro.Text = pending and "처리하고 있어요. 잠시 기다려 주세요." or (recovering and recoveryDetail or "손님: 이 오르골, 얼마에 사줄래요?")
+	intro.Text = pending and "처리하고 있어요. 잠시 기다려 주세요." or (recovering and recoveryDetail or (state and state.phase == "waiting" and arrivalMessage or "진행 중인 거래를 살펴보세요."))
 	if not enabled then dragInput = nil end
 	for _, node in gui:GetDescendants() do
 		if node:IsA("TextButton") then
@@ -451,7 +457,6 @@ local function setInteractive()
 	if inspectPrompt then inspectPrompt.Enabled = enabled and not stage.Visible end
 	updateHeaderNotice()
 end
-local state
 local offer = 320
 local render
 local requestNumber = 0
@@ -485,7 +490,7 @@ local function startRecovery(requestScrollRevision, requestView)
 	end
 	recovering = true
 end
-local function invoke(action, value)
+invoke = function(action, value)
 	if waitingExpired or pending or (recovering and action ~= "get") then return end
 	local initialRequest = action == "get" and state == nil
 	local previousPhase = state and state.phase
@@ -590,6 +595,15 @@ local function invoke(action, value)
 		end
 	end
 	if action == "get" and result.ok then retainedSpeech = nil end
+	if action == "start" then
+		if result.ok and state and state.phase == "inspect" then
+			arrivalMessage = "손님: 안녕하세요! 이 물건 좀 봐 주실래요?"
+			setOpen(true)
+		elseif result.message then arrivalMessage = result.message end
+	elseif action == "next" and result.ok then
+		arrivalMessage = "손님: 안녕하세요! 이 물건 좀 봐 주실래요?"
+		setOpen(false)
+	end
 	if state then render() end
 	if stage.Visible then
 		if initialRequest and initialScrollRevision ~= nil and scrollRevision == initialScrollRevision then

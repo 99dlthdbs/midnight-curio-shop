@@ -9,9 +9,9 @@ function Rules.priceInfo(state)
 	}
 end
 
-function Rules.newState()
+function Rules.newState(waiting)
 	return {
-		version = 0, phase = "inspect", money = 1000, day = 1,
+		version = 0, phase = waiting and "waiting" or "inspect", money = 1000, day = 1,
 		discovered = { mark = false, repair = false },
 		disclosed = { mark = false, repair = false },
 		offers = 0, counter = 0, owned = false, appraisalMistakes = 0,
@@ -25,7 +25,7 @@ function Rules.validState(s)
 		return type(n) == "number" and n == n and n % 1 == 0 and n >= min and n <= max
 	end
 	if type(s) ~= "table" then return false end
-	local phases = { inspect = true, negotiate = true, counter = true, night = true, sell = true, closed = true }
+	local phases = { waiting = true, inspect = true, negotiate = true, counter = true, night = true, sell = true, closed = true }
 	if type(s.phase) ~= "string" or not phases[s.phase] or not integer(s.version, 0, 1000000000) or not integer(s.money, 0, 1000000000)
 		or not integer(s.day, 1, 1000000000) or not integer(s.offers, 0, 3)
 		or not integer(s.counter, 0, 1000000) then return false end
@@ -47,10 +47,12 @@ function Rules.validState(s)
 	if s.phase == "closed" and ((s.result == "display") ~= s.owned) then return false end
 	local expected = Rules.priceInfo(s).expected
 	local counterPrice = math.floor(expected * 0.95 + 0.5)
-	local beforePurchase = s.phase == "inspect" or s.phase == "negotiate" or s.phase == "counter" or (s.phase == "closed" and s.result == "declined")
+	local beforePurchase = s.phase == "waiting" or s.phase == "inspect" or s.phase == "negotiate" or s.phase == "counter" or (s.phase == "closed" and s.result == "declined")
 	if beforePurchase then
+		if s.phase == "waiting" and (s.discovered.mark or s.discovered.repair or s.estimate ~= nil
+			or (s.appraisalMistakes or 0) ~= 0) then return false end
 		if s.owned or s.observed or s.stable or s.hiddenMark or s.hiddenRepair or s.purchasePrice ~= nil then return false end
-		if s.phase == "inspect" and s.offers ~= 0 then return false end
+		if (s.phase == "waiting" or s.phase == "inspect") and s.offers ~= 0 then return false end
 		if s.phase == "negotiate" and s.offers >= 3 then return false end
 		if s.phase == "counter" then
 			if s.offers < 1 or s.counter ~= counterPrice then return false end
@@ -87,16 +89,19 @@ local function bought(state, price)
 end
 
 function Rules.apply(state, action, value)
-	if action == "next" and state.phase == "closed" then
+	if action == "start" and state.phase == "waiting" and value == nil then
+		state.phase = "inspect"
+		return true, "손님의 오르골을 살펴보세요."
+	elseif action == "next" and state.phase == "closed" then
 		state.displayed = state.displayed or (state.result == "display" and 1 or 0)
-		state.phase, state.result = "inspect", ""
+		state.phase, state.result = "waiting", ""
 		state.discovered.mark, state.discovered.repair = false, false
 		state.disclosed.mark, state.disclosed.repair = false, false
 		state.offers, state.counter, state.appraisalMistakes = 0, 0, 0
 		state.owned, state.hiddenMark, state.hiddenRepair = false, false, false
 		state.observed, state.stable = false, false
 		state.estimate, state.purchasePrice = nil, nil
-		return true, "새 손님의 오르골을 살펴보세요."
+		return true, "새 손님이 기다리고 있어요."
 	elseif action == "answer" and state.phase == "inspect" then
 		if type(value) ~= "table" or (value.clue ~= "mark" and value.clue ~= "repair") then return fail("이 단서는 알 수 없어요.") end
 		local options = value.clue == "mark" and { "dot-diamond-dot", "diamond-dot-diamond", "dot-dot-diamond" } or { "1", "2", "3" }

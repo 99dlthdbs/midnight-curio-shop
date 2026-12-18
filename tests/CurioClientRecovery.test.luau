@@ -2,9 +2,9 @@
 local fs = require("@lune/fs")
 local luau = require("@lune/luau")
 local source = fs.readFile("src/client/CurioClient.client.luau")
-local first = assert(string.find(source, "local state\nlocal offer = 320", 1, true))
+local first = assert(string.find(source, "local offer = 320", 1, true))
 local last = assert(string.find(source, "decline.Activated:Connect", first, true))
-local snippet = string.sub(source, first, last - 1)
+local snippet = "local state, invoke\n" .. string.sub(source, first, last - 1)
 
 local function scenario(mode, checks)
     local now, queue, count = 0, {}, 0
@@ -350,7 +350,7 @@ for _, scrolled in { false, true } do
     ]])
 end
 local interactiveStart = assert(string.find(source, "local function setInteractive()", 1, true))
-local interactiveEnd = assert(string.find(source, "\nlocal state\nlocal offer = 320", interactiveStart, true))
+local interactiveEnd = assert(string.find(source, "\nlocal offer = 320", interactiveStart, true))
 local unavailable = {IsA = function() return true end, GetAttribute = function() return true end}
 local available = {IsA = function() return true end, GetAttribute = function() return false end}
 local interactiveEnv = {

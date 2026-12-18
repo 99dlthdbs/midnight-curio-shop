@@ -64,11 +64,14 @@ local ok,err=pcall(function()
  local readyDeadline=os.clock()+15
  repeat task.wait(.1) until (workspace.CurrentCamera and workspace.CurrentCamera.ViewportSize.Y>200 and open.AbsolutePosition.Y>=0) or os.clock()>=readyDeadline
  assert(workspace.CurrentCamera.ViewportSize.Y>200 and open.AbsolutePosition.Y>=0, 'viewport not ready')
+ local root=p.Character:WaitForChild('HumanoidRootPart',10)
+ root.CFrame=workspace.Customer.Body.CFrame*CFrame.new(0,0,6)
+ task.wait(1)
  click(open)
  assert(panel.Visible, 'appraisal did not open')
  assert(panel:FindFirstChild('ItemPreview',true), 'missing preview')
  local function getState() return remote:InvokeServer('get').state end
- local prompt=workspace.MusicBox.Body.InspectPrompt
+ local prompt=workspace.Customer.Body.InspectPrompt
  assert(not prompt.Enabled, 'interaction prompt visible during appraisal')
  action('MarkTool'); action('Answer2')
  assert(getState().appraisalMistakes==1 and not getState().discovered.mark, 'wrong answer not recorded')
