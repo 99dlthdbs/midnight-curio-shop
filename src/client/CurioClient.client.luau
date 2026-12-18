@@ -3,6 +3,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
+local StarterGui = game:GetService("StarterGui")
 
 local player = Players.LocalPlayer
 local remote = ReplicatedStorage:WaitForChild("CurioAction")
@@ -183,11 +184,37 @@ layout.Padding = UDim.new(0, 8)
 layout.SortOrder = Enum.SortOrder.LayoutOrder
 layout.Parent = actions
 
-local controls, cameraState
+local controls, cameraState, inspectPrompt
+local avatarTransparency = {}
+local playerListWasEnabled
+local selectedClue
+local feedbackNumber = 0
 local function setOpen(open)
 	stage.Visible = open
+	if inspectPrompt then inspectPrompt.Enabled = not open end
 	start.Visible = not open
 	intro.Visible = not open
+	if open then
+		local ok, enabled = pcall(function() return StarterGui:GetCoreGuiEnabled(Enum.CoreGuiType.PlayerList) end)
+		if ok then playerListWasEnabled = enabled pcall(function() StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.PlayerList, false) end) end
+		if player.Character then
+			for _, item in player.Character:GetDescendants() do
+				if item:IsA("BasePart") then
+					avatarTransparency[item] = item.LocalTransparencyModifier
+					item.LocalTransparencyModifier = 1
+				end
+			end
+		end
+	else
+		for item, transparency in avatarTransparency do
+			if item.Parent then item.LocalTransparencyModifier = transparency end
+		end
+		table.clear(avatarTransparency)
+		if playerListWasEnabled ~= nil then
+			pcall(function() StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.PlayerList, playerListWasEnabled) end)
+			playerListWasEnabled = nil
+		end
+	end
 	local camera = workspace.CurrentCamera
 	if open and camera then
 		cameraState = { cameraType = camera.CameraType, subject = camera.CameraSubject, cframe = camera.CFrame }
@@ -209,10 +236,31 @@ task.spawn(function()
 	if ok then controls = result:GetControls() if stage.Visible then controls:Disable() end end
 end)
 task.spawn(function()
-	local prompt = workspace:WaitForChild("MusicBox"):WaitForChild("Body"):WaitForChild("InspectPrompt")
-	prompt.Triggered:Connect(function() if not stage.Visible then setOpen(true) end end)
+	inspectPrompt = workspace:WaitForChild("MusicBox"):WaitForChild("Body"):WaitForChild("InspectPrompt")
+	inspectPrompt.Enabled = not stage.Visible
+	inspectPrompt.Triggered:Connect(function() if not stage.Visible then setOpen(true) end end)
 end)
 
+local feedback = textLabel(stage, "DiscoveryFeedback", "")
+feedback.AnchorPoint = Vector2.new(0.5, 0.5)
+feedback.Position = UDim2.fromScale(0.5, 0.35)
+feedback.Size = UDim2.new(0.6, 0, 0, 54)
+feedback.BackgroundTransparency = 0
+feedback.BackgroundColor3 = palette.teal
+feedback.Visible = false
+feedback.ZIndex = 5
+rounded(feedback)
+local feedbackLimit = Instance.new("UISizeConstraint")
+feedbackLimit.MaxSize = Vector2.new(390, 54)
+feedbackLimit.Parent = feedback
+local found = textLabel(stage, "FoundClues", "")
+found.AnchorPoint = Vector2.new(1, 0)
+found.Position = UDim2.new(1, -14, 0, 60)
+found.Size = UDim2.fromOffset(150, 50)
+found.BackgroundTransparency = 0
+found.BackgroundColor3 = palette.cream
+found.Visible = false
+rounded(found)
 local state, pending
 local offer = 320
 local render
@@ -226,14 +274,27 @@ local function invoke(action, value)
 		if action == "get" then task.delay(2, function() invoke("get") end) end
 		return
 	end
+	local wasFound = action == "answer" and state and state.discovered[value.clue]
 	if result.state then state = result.state end
+	if action == "answer" and result.ok and state then
+		local correct = not wasFound and state.discovered[value.clue]
+		feedbackNumber += 1
+		local thisFeedback = feedbackNumber
+		feedback.Text = correct and (value.clue == "mark" and "★ 표시 발견!" or "★ 고친 자국 발견!") or "다시 살펴봐요!"
+		feedback.BackgroundColor3 = correct and palette.teal or palette.gold
+		feedback.Visible = true
+		if correct then selectedClue = nil end
+		task.delay(2.5, function() if feedbackNumber == thisFeedback then feedback.Visible = false end end)
+	end
 	speech.Text = result.message or ""
 	if action == "get" and not state and result.message == "잠시 후 다시 시도하세요." then
 		task.delay(1, function() invoke("get") end)
 	end
 	if state then render() end
 end
-decline.Activated:Connect(function() invoke("decline") end)
+decline.Activated:Connect(function()
+	if selectedClue then selectedClue = nil render() else invoke("decline") end
+end)
 local function button(name, text, callback, accent)
 	local node = makeButton(actions, name, text, callback)
 	node.Size = UDim2.new(0.31, -6, 1, 0)
@@ -242,20 +303,52 @@ local function button(name, text, callback, accent)
 end
 render = function()
 	for _, node in actions:GetChildren() do if node:IsA("GuiObject") then node:Destroy() end end
-	purse.Text = "내 돈  " .. state.money
-	decline.Visible = state.phase == "inspect" or state.phase == "negotiate" or state.phase == "counter"
-	for _, mark in repairMarks do mark.Transparency = state.discovered.repair and 0 or 1 end
+		decline.Visible = state.phase == "inspect" or state.phase == "negotiate" or state.phase == "counter"
+	decline.Text = selectedClue and "← 도구" or "안 살래요"
+	for _, mark in repairMarks do mark.Transparency = (state.discovered.repair or selectedClue == "repair") and 0 or 1 end
+	found.Visible = state.discovered.mark or state.discovered.repair
+	found.Text = (state.discovered.mark and "★ 표시  " or "") .. (state.discovered.repair and "★ 자국" or "")
+	purse.Text = "내 돈 " .. state.money .. "  ·  감정 점수 " .. math.max(0, 100 - (state.appraisalMistakes or 0) * 10) .. "점"
 	preview.Visible = state.phase == "inspect"
 	tip.Visible = state.phase == "inspect"
 	if state.phase == "inspect" then
-		local function clue(key, name, initial, share)
-			local found, shared = state.discovered[key], state.disclosed[key]
-			local caption = not found and initial or (shared and (share .. " ✓") or (share .. " 알리기"))
-			button(name, caption, function() invoke(found and "disclose" or "discover", key) end, shared)
+		if selectedClue then
+			tip.Text = selectedClue == "mark" and "뚜껑의 표시와 같은 모양을 골라요" or "빛나는 자국은 몇 줄일까요?"
+			local options = selectedClue == "mark" and {
+				{ "● ◆ ●", "dot-diamond-dot" }, { "◆ ● ◆", "diamond-dot-diamond" }, { "● ● ◆", "dot-dot-diamond" },
+			} or { { "한 줄", "1" }, { "두 줄", "2" }, { "세 줄", "3" } }
+			for index, option in options do
+				local choice = button("Answer" .. index, option[1], function() invoke("answer", { clue = selectedClue, answer = option[2] }) end)
+				if selectedClue == "mark" then
+					choice.Text = ""
+					local patterns = { { false, true, false }, { true, false, true }, { false, false, true } }
+					for shapeIndex, diamond in patterns[index] do
+						local shape = Instance.new("Frame")
+						shape.Name = "Symbol" .. shapeIndex
+						shape.AnchorPoint = Vector2.new(0.5, 0.5)
+						shape.Position = UDim2.new(0.5, (shapeIndex - 2) * 25, 0.5, 0)
+						shape.Size = UDim2.fromOffset(14, 14)
+						shape.BackgroundColor3 = palette.ink
+						shape.BorderSizePixel = 0
+						shape.Rotation = diamond and 45 or 0
+						shape.Parent = choice
+						if not diamond then rounded(shape, 7) end
+					end
+				end
+			end
+		else
+			tip.Text = "옆으로 밀어서 돌려봐요"
+			local function clue(key, name, initial, share)
+				local discovered, shared = state.discovered[key], state.disclosed[key]
+				local caption = not discovered and initial or (shared and (share .. " ✓") or (share .. " 알리기"))
+				button(name, caption, function()
+					if discovered then invoke("disclose", key) else selectedClue = key render() end
+				end, shared)
+			end
+			clue("mark", "MarkTool", "표시 찾기", "표시")
+			clue("repair", "RepairTool", "자국 찾기", "자국")
+			button("Negotiate", "가격 정하기 →", function() invoke("negotiate") end, true)
 		end
-		clue("mark", "MarkTool", "🔎 표시 찾기", "표시")
-		clue("repair", "RepairTool", "✦ 자국 찾기", "자국")
-		button("Negotiate", "가격 정하기 →", function() invoke("negotiate") end, true)
 	elseif state.phase == "negotiate" then
 		button("OfferDown", "− 10", function() offer = math.max(10, offer - 10) render() end)
 		button("Offer", offer .. "코인에 살래요", function() invoke("offer", offer) end, true)
