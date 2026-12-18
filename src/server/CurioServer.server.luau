@@ -86,8 +86,13 @@ remote.OnServerInvoke = function(player, action, value, expectedVersion)
 		local character = player.Character
 		local root = character and character:FindFirstChild("HumanoidRootPart")
 		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
-		if not body or not body:IsA("BasePart") or not root or not root:IsA("BasePart")
-			or not humanoid or humanoid.Health <= 0 or (root.Position - body.Position).Magnitude > 12 then
+		if not body or not body:IsA("BasePart") then
+			return { ok = false, state = copy(session.state), message = "손님을 찾을 수 없어요. 잠시 후 다시 눌러 주세요." }
+		end
+		if not root or not root:IsA("BasePart") or not humanoid or humanoid.Health <= 0 then
+			return { ok = false, state = copy(session.state), message = "캐릭터가 준비되면 다시 눌러 주세요." }
+		end
+		if (root.Position - body.Position).Magnitude > 12 then
 			return { ok = false, state = copy(session.state), message = "손님에게 가까이 가서 다시 눌러 주세요." }
 		end
 	end

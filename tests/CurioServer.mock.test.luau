@@ -10,9 +10,10 @@ local function clone(x)
 end
 local added, removing, remote, stored, mode, now = nil, nil, nil, nil, "normal", 0
 local distance, customerPresent, studio = 0, true, false
+local rootPresent, humanoidPresent, health = true, true, 100
 local part = { Position = setmetatable({}, { __sub = function() return { Magnitude = distance } end }), IsA = function(_, name) return name == "BasePart" end }
 local root = { Position = setmetatable({}, { __sub = function() return { Magnitude = distance } end }), IsA = part.IsA }
-local player = { UserId = 1, Character = { FindFirstChild = function() return root end, FindFirstChildOfClass = function() return { Health = 100 } end } }
+local player = { UserId = 1, Character = { FindFirstChild = function() return rootPresent and root or nil end, FindFirstChildOfClass = function() return humanoidPresent and { Health = health } or nil end } }
 local players = {
 	PlayerAdded = { Connect = function(_, fn) added = fn end },
 	PlayerRemoving = { Connect = function(_, fn) removing = fn end },
@@ -252,14 +253,26 @@ added(player)
 assert(call("get").state.phase == "waiting" and stored == nil)
 assert(not call("start", {}, 0).ok and stored == nil)
 distance = 12.01
-assert(not call("start", nil, 0).ok and stored == nil)
+local far = call("start", nil, 0)
+assert(not far.ok and far.message == "손님에게 가까이 가서 다시 눌러 주세요." and stored == nil)
 distance = 12
 local savedCharacter = player.Character
 player.Character = nil
-assert(not call("start", nil, 0).ok and stored == nil)
+local absent = call("start", nil, 0)
+assert(not absent.ok and absent.message == "캐릭터가 준비되면 다시 눌러 주세요." and stored == nil)
 player.Character = savedCharacter
+rootPresent = false
+assert(call("start", nil, 0).message == absent.message and stored == nil)
+rootPresent = true
+humanoidPresent = false
+assert(call("start", nil, 0).message == absent.message and stored == nil)
+humanoidPresent = true
+health = 0
+assert(call("start", nil, 0).message == absent.message and stored == nil)
+health = 100
 customerPresent = false
-assert(not call("start", nil, 0).ok and stored == nil)
+local missingCustomer = call("start", nil, 0)
+assert(not missingCustomer.ok and missingCustomer.message == "손님을 찾을 수 없어요. 잠시 후 다시 눌러 주세요." and stored == nil)
 customerPresent = true
 assert(call("start", nil, 0).state.phase == "inspect" and stored.version == 1)
 assert(not call("start", nil, 0).ok and stored.version == 1)
