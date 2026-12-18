@@ -570,6 +570,10 @@ invoke = function(action, value)
 		speech.Text = result.message or ""
 	end
 	if changedPriceContext or changedNightContext then speech.Text = result.message or "" end
+	if result.ok and state then
+		local summary = Rules.saleSummary(state)
+		if summary then speech.Text = "오르골을 팔았어요!\n" .. summary end
+	end
 	if changedNightContext and action ~= "get" then
 		speech.Text ..= state.observed and "\n오르골을 진열장에 넣어보세요." or "\n오르골을 열어보세요."
 	end

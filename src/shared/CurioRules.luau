@@ -9,6 +9,23 @@ function Rules.priceInfo(state)
 	}
 end
 
+-- Only persisted, confirmed prices are suitable for a sale receipt.
+function Rules.saleSummary(state)
+	if state.phase ~= "closed" or (state.result ~= "general" and state.result ~= "collector") then return nil end
+	local purchase = state.purchasePrice
+	local sale = state.salePrice
+	local lines = { "산 가격: " .. (purchase and (purchase .. "코인") or "확인 안 됨") }
+	if sale then table.insert(lines, "판 가격: " .. sale .. "코인") end
+	if purchase and sale then
+		local difference = sale - purchase
+		table.insert(lines, difference > 0 and ("번 돈: " .. difference .. "코인")
+			or difference < 0 and ("잃은 돈: " .. -difference .. "코인") or "차이: 0코인")
+	else
+		table.insert(lines, "차이: 확인 안 됨")
+	end
+	return table.concat(lines, "\n")
+end
+
 function Rules.newState(waiting)
 	return {
 		version = 0, phase = waiting and "waiting" or "inspect", money = 1000, day = 1,
@@ -31,6 +48,8 @@ function Rules.validState(s)
 		or not integer(s.counter, 0, 1000000) then return false end
 	if s.estimate ~= nil and not integer(s.estimate, 1, 1000000) then return false end
 	if s.purchasePrice ~= nil and not integer(s.purchasePrice, 1, 1000000) then return false end
+	if s.salePrice ~= nil and (not integer(s.salePrice, 1, 1000000)
+		or s.phase ~= "closed" or (s.result ~= "general" and s.result ~= "collector")) then return false end
 	if s.appraisalMistakes ~= nil and not integer(s.appraisalMistakes, 0, 1000000000) then return false end
 	if s.displayed ~= nil and not integer(s.displayed, 0, 1000000000) then return false end
 	for _, key in { "owned", "hiddenMark", "hiddenRepair", "observed", "stable" } do
@@ -100,7 +119,7 @@ function Rules.apply(state, action, value)
 		state.offers, state.counter, state.appraisalMistakes = 0, 0, 0
 		state.owned, state.hiddenMark, state.hiddenRepair = false, false, false
 		state.observed, state.stable = false, false
-		state.estimate, state.purchasePrice = nil, nil
+		state.estimate, state.purchasePrice, state.salePrice = nil, nil, nil
 		return true, "새 손님이 기다리고 있어요."
 	elseif action == "answer" and state.phase == "inspect" then
 		if type(value) ~= "table" or (value.clue ~= "mark" and value.clue ~= "repair") then return fail("이 단서는 알 수 없어요.") end
@@ -177,6 +196,7 @@ function Rules.apply(state, action, value)
 		local price = prices[value]
 		if not price then return fail("누구에게 팔지 골라주세요.") end
 		state.money += price
+		state.salePrice = price
 		state.owned = false
 		state.phase = "closed"
 		state.result = value

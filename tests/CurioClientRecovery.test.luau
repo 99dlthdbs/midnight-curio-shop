@@ -1,6 +1,7 @@
 -- Exercise the actual client request logic with deterministic RemoteFunction and timer doubles.
 local fs = require("@lune/fs")
 local luau = require("@lune/luau")
+local rules = require("../src/shared/CurioRules")
 local source = fs.readFile("src/client/CurioClient.client.luau")
 local first = assert(string.find(source, "local offer = 320", 1, true))
 local last = assert(string.find(source, "decline.Activated:Connect", first, true))
@@ -21,7 +22,7 @@ local function scenario(mode, checks)
         messageFocusCalls = function() return messageFocusCount end,
         pending = false, recovering = false, scrollRevision = 0, viewEpoch = 0,
         statusMessage = "", recoveryDetail = "", retainedSpeech = nil,
-        Rules = { priceInfo = function(s) return { mark = 20, repair = -20, expected = 350 + (s.disclosed.mark and 20 or 0) - (s.disclosed.repair and 20 or 0) } end },
+        Rules = { priceInfo = function(s) return { mark = 20, repair = -20, expected = 350 + (s.disclosed.mark and 20 or 0) - (s.disclosed.repair and 20 or 0) } end, saleSummary = rules.saleSummary },
         feedback = {}, feedbackNumber = 0, palette = { teal = 1, gold = 2 },
         calls = function() return count end,
     }
@@ -47,6 +48,27 @@ local function scenario(mode, checks)
 end
 local busy = { ok = false, message = "잠시 후 다시 시도하세요." }
 local ready = { ok = true, state = { phase = "inspect" } }
+local sold = { phase = "closed", result = "collector", purchasePrice = 350, salePrice = 500 }
+scenario(function(action, count)
+    if count == 1 then return {ok = true, state = {phase = "sell"}, message = "팔거나 전시해요."} end
+    if count == 2 then error("response lost") end
+    return {ok = true, state = sold, message = "오르골을 팔았어요!"}
+end, [[
+    invoke("get")
+    stage.Visible = true
+    invoke("sell", "collector")
+    assert(recovering and not string.find(speech.Text, "번 돈", 1, true))
+    advance(2)
+    assert(not recovering and speech.Text == "오르골을 팔았어요!\n산 가격: 350코인\n판 가격: 500코인\n번 돈: 150코인")
+]])
+scenario(function(action, count)
+    if count == 1 then return {ok = true, state = {phase = "sell"}, message = "팔거나 전시해요."} end
+    return {ok = false, message = "저장 결과를 확인할 수 없어요. 다시 접속해 확인해 주세요."}
+end, [[
+    invoke("get")
+    invoke("sell", "collector")
+    assert(recovering and state.phase == "sell" and not string.find(speech.Text, "번 돈", 1, true))
+]])
 scenario(function() return busy end, [[
     invoke("get")
     advance(14.9)

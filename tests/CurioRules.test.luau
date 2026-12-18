@@ -46,6 +46,8 @@ act(state, "observe")
 act(state, "store")
 act(state, "sell", "collector")
 assert(state.money == 1167 and not state.owned and state.result == "collector")
+assert(state.salePrice == 500)
+assert(Rules.saleSummary(state) == "산 가격: 333코인\n판 가격: 500코인\n번 돈: 167코인")
 assert(not Rules.apply(state, "sell", "collector"))
 
 local hidden = Rules.newState()
@@ -121,7 +123,7 @@ for _, key in { "phase", "result", "offers", "counter", "owned", "appraisalMista
 	assert(state[key] == fresh[key], "next did not reset " .. key)
 end
 assert(not state.discovered.mark and not state.discovered.repair and not state.disclosed.mark and not state.disclosed.repair)
-assert(state.estimate == nil and state.purchasePrice == nil)
+assert(state.estimate == nil and state.purchasePrice == nil and state.salePrice == nil)
 act(state, "negotiate")
 act(state, "offer", 350)
 act(state, "observe")
@@ -174,3 +176,31 @@ act(declineCounter, "next")
 act(declineCounter, "start")
 assert(declineCounter.phase == "inspect" and declineCounter.money == 1000 and declineCounter.displayed == 2)
 print("CurioRules: all scenarios passed")
+
+for _, case in {
+	{ "general", 340, 350, "번 돈: 10코인" },
+	{ "general", 360, 350, "잃은 돈: 10코인" },
+	{ "general", 350, 350, "차이: 0코인" },
+	{ "collector", 500, 500, "차이: 0코인" },
+} do
+	local sale = Rules.newState()
+	act(sale, "negotiate")
+	act(sale, "offer", case[2])
+	act(sale, "observe")
+	act(sale, "store")
+	act(sale, "sell", case[1])
+	assert(sale.salePrice == case[3])
+	assert(string.find(Rules.saleSummary(sale), case[4], 1, true))
+	local legacy = table.clone(sale)
+	legacy.purchasePrice, legacy.salePrice = nil, nil
+	assert(Rules.validState(legacy))
+	assert(Rules.saleSummary(legacy) == "산 가격: 확인 안 됨\n차이: 확인 안 됨")
+	legacy.salePrice = case[3]
+	assert(Rules.saleSummary(legacy) == "산 가격: 확인 안 됨\n판 가격: " .. case[3] .. "코인\n차이: 확인 안 됨")
+	act(sale, "next")
+	assert(sale.salePrice == nil and Rules.saleSummary(sale) == nil)
+end
+assert(Rules.saleSummary(declined) == nil)
+local invalidSale = Rules.newState()
+invalidSale.salePrice = 500
+assert(not Rules.validState(invalidSale) and Rules.saleSummary(invalidSale) == nil)
