@@ -1,0 +1,692 @@
+-- Rojo keeps this script synchronized with the open Studio project.
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local TweenService = game:GetService("TweenService")
+local UserInputService = game:GetService("UserInputService")
+local StarterGui = game:GetService("StarterGui")
+local TextService = game:GetService("TextService")
+
+local player = Players.LocalPlayer
+local remote = ReplicatedStorage:WaitForChild("CurioAction")
+local Rules = require(ReplicatedStorage:WaitForChild("CurioRules"))
+local Layout = require(ReplicatedStorage:WaitForChild("CurioLayout"))
+local gui = Instance.new("ScreenGui")
+gui.Name = "CurioPrototype"
+gui.ResetOnSpawn = false
+gui.Parent = player:WaitForChild("PlayerGui")
+
+local palette = {
+	ink = Color3.fromRGB(55, 36, 27), cream = Color3.fromRGB(250, 235, 202),
+	wood = Color3.fromRGB(103, 66, 45), gold = Color3.fromRGB(224, 171, 98),
+	muted = Color3.fromRGB(221, 201, 163), teal = Color3.fromRGB(104, 163, 151),
+}
+local pending, recovering = false, false
+local statusMessage, recoveryDetail, retainedSpeech = "", "", nil
+local function rounded(node, radius)
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(0, radius or 12)
+	corner.Parent = node
+end
+local function textLabel(parent, name, text)
+	local node = Instance.new("TextLabel")
+	node.Name = name
+	node.BackgroundTransparency = 1
+	node.Font = Enum.Font.GothamBold
+	node.TextColor3 = palette.ink
+	node.TextSize = 17
+	node.TextWrapped = true
+	node.Text = text
+	node.Parent = parent
+	return node
+end
+local function makeButton(parent, name, text, callback)
+	local node = Instance.new("TextButton")
+	node.Name = name
+	node.BackgroundColor3 = palette.cream
+	node.TextColor3 = palette.ink
+	node.Font = Enum.Font.GothamBold
+	node.TextSize = 16
+	node.TextWrapped = true
+	node.Text = text
+	node.AutoButtonColor = true
+	node.Parent = parent
+	rounded(node)
+	node.Activated:Connect(function()
+		if node.Active and not pending and not recovering then callback() end
+	end)
+	return node
+end
+
+local start = makeButton(gui, "OpenAppraisal", "물건 살펴보기", function() end)
+start.AnchorPoint = Vector2.new(0.5, 0)
+start.Position = UDim2.new(0.5, 0, 0, 14)
+start.Size = UDim2.new(0.65, 0, 0, 48)
+local startLimit = Instance.new("UISizeConstraint")
+startLimit.MaxSize = Vector2.new(300, 48)
+startLimit.Parent = start
+local intro = textLabel(gui, "CustomerLine", "손님: 이 오르골, 얼마에 사줄래요?")
+intro.AnchorPoint = Vector2.new(0.5, 0)
+intro.Position = UDim2.new(0.5, 0, 0, 70)
+intro.Size = UDim2.new(0.7, 0, 0, 42)
+intro.BackgroundTransparency = 0
+intro.BackgroundColor3 = palette.cream
+rounded(intro)
+local introLimit = Instance.new("UISizeConstraint")
+introLimit.MaxSize = Vector2.new(380, 1000)
+introLimit.Parent = intro
+local function resizeIntro()
+	local width = intro.AbsoluteSize.X
+	if width < 1 then return end
+	local height = math.max(42, TextService:GetTextSize(intro.Text, intro.TextSize, intro.Font, Vector2.new(math.max(1, width - 12), 10000)).Y + 12)
+	if intro.Size.Y.Offset ~= height then intro.Size = UDim2.new(0.7, 0, 0, height) end
+end
+intro:GetPropertyChangedSignal("Text"):Connect(resizeIntro)
+intro:GetPropertyChangedSignal("AbsoluteSize"):Connect(resizeIntro)
+
+-- The shop remains visible: these controls occupy only the edges of the screen.
+local stage = Instance.new("ScrollingFrame")
+stage.Name = "AppraisalPanel"
+stage.Position = UDim2.fromOffset(0, Layout.headerHeight)
+stage.Size = UDim2.new(1, 0, 1, -Layout.headerHeight)
+stage.BackgroundTransparency = 1
+stage.BorderSizePixel = 0
+stage.CanvasSize = UDim2.fromOffset(0, 0)
+stage.ScrollingDirection = Enum.ScrollingDirection.Y
+stage.ScrollBarThickness = 8
+stage.ScrollBarImageColor3 = palette.gold
+stage.Visible = false
+stage.Parent = gui
+local close = makeButton(gui, "CloseAppraisal", "← 가게", function() end)
+close.Position = UDim2.new(0, 14, 0, 12)
+close.Size = UDim2.fromOffset(88, 42)
+close.ZIndex = 10
+close.Visible = false
+local scrollHint = textLabel(gui, "ScrollHint", "옆 여백을 밀어 더 봐요")
+scrollHint.Position = UDim2.fromOffset(110, 12)
+scrollHint.Size = UDim2.new(1, -124, 0, 42)
+scrollHint.TextSize = 14
+scrollHint.BackgroundTransparency = 0
+scrollHint.BackgroundColor3 = palette.cream
+scrollHint.Visible = false
+rounded(scrollHint)
+local recoveryNotice = makeButton(gui, "RecoveryNotice", "연결 안내 보기", function() end)
+recoveryNotice.Position = UDim2.fromOffset(110, 12)
+recoveryNotice.Size = UDim2.new(1, -124, 0, 42)
+recoveryNotice.TextSize = 14
+recoveryNotice.ZIndex = 10
+recoveryNotice.Visible = false
+local function updateHeaderNotice()
+	recoveryNotice.Visible = stage.Visible and recovering
+	scrollHint.Text = pending and "처리하고 있어요. 잠시 기다려 주세요."
+		or (statusMessage ~= "" and statusMessage or "옆 여백을 밀어 더 봐요")
+	scrollHint.Visible = stage.Visible and not recovering
+		and (pending or statusMessage ~= "" or stage.CanvasSize.Y.Offset > stage.AbsoluteSize.Y)
+end
+local purse = textLabel(stage, "Money", "")
+purse.AnchorPoint = Vector2.new(1, 0)
+purse.Position = UDim2.new(1, -14, 0, 12)
+purse.Size = UDim2.fromOffset(150, 42)
+purse.TextSize = 14
+purse.BackgroundTransparency = 0
+purse.BackgroundColor3 = palette.cream
+rounded(purse)
+local decline = makeButton(stage, "Decline", "안 살래요", function() end)
+decline.Position = UDim2.new(0, 14, 0, 60)
+decline.Size = UDim2.fromOffset(88, 40)
+local speech = textLabel(stage, "Message", "")
+speech.AnchorPoint = Vector2.new(0.5, 0)
+speech.Position = UDim2.new(0.5, 0, 0, 10)
+speech.Size = UDim2.new(0.42, 0, 0, 46)
+speech.BackgroundTransparency = 0
+speech.BackgroundColor3 = palette.cream
+rounded(speech)
+speech.TextSize = 16
+recoveryNotice.Activated:Connect(function()
+	if recovering and stage.Visible then
+		speech.Text = recoveryDetail
+		stage.CanvasPosition = Vector2.zero
+	end
+end)
+
+local preview = Instance.new("ViewportFrame")
+preview.Name = "ItemPreview"
+preview.AnchorPoint = Vector2.new(0.5, 0.5)
+preview.Position = UDim2.fromScale(0.5, 0.49)
+preview.Size = UDim2.fromScale(0.55, 0.52)
+preview.BackgroundTransparency = 1
+preview.Ambient = Color3.fromRGB(220, 203, 180)
+preview.LightColor = Color3.fromRGB(255, 225, 180)
+preview.Active = true
+preview.Parent = stage
+local model = Instance.new("Model")
+model.Parent = preview
+local function part(name, size, pos, color)
+	local node = Instance.new("Part")
+	node.Name = name
+	node.Anchored = true
+	node.Size = size
+	node.Position = pos
+	node.Color = color
+	node.Material = Enum.Material.Wood
+	node.Parent = model
+	return node
+end
+part("MusicBox", Vector3.new(4, 1.5, 2.6), Vector3.zero, Color3.fromRGB(103, 61, 37))
+part("Lid", Vector3.new(4.2, 0.3, 2.8), Vector3.new(0, 0.9, 0), Color3.fromRGB(130, 80, 47))
+part("Latch", Vector3.new(0.5, 0.55, 0.15), Vector3.new(0, 0.45, 1.34), Color3.fromRGB(210, 165, 87))
+for index = 1, 3 do
+	local mark = part("Mark" .. index, Vector3.new(0.22, 0.08, 0.22), Vector3.new((index - 2) * 0.48, 1.08, 0), Color3.fromRGB(230, 190, 110))
+	mark.Material = Enum.Material.Metal
+	if index ~= 2 then mark.Shape = Enum.PartType.Ball else mark.Orientation = Vector3.new(0, 45, 0) end
+end
+local repairMarks = {}
+for index = 1, 3 do
+	local mark = part("RepairMark" .. index, Vector3.new(0.09, 0.48, 0.04), Vector3.new(0.7 + index * 0.18, -0.1, 1.32), Color3.fromRGB(126, 218, 214))
+	mark.Material = Enum.Material.Neon
+	mark.Transparency = 1
+	table.insert(repairMarks, mark)
+end
+local previewCamera = Instance.new("Camera")
+previewCamera.Name = "AppraisalCamera"
+previewCamera.FieldOfView = 50
+previewCamera.CFrame = CFrame.lookAt(Vector3.new(6, 4.5, 7), Vector3.zero)
+previewCamera.Parent = preview
+preview.CurrentCamera = previewCamera
+local dragInput, previousX
+preview.InputBegan:Connect(function(input)
+	if pending or recovering then return end
+	if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+		dragInput = input
+		previousX = input.Position.X
+	end
+end)
+UserInputService.InputChanged:Connect(function(input)
+	if not pending and not recovering and dragInput and (input == dragInput or (dragInput.UserInputType == Enum.UserInputType.MouseButton1 and input.UserInputType == Enum.UserInputType.MouseMovement)) then
+		local delta = input.Position.X - previousX
+		previousX = input.Position.X
+		model:PivotTo(model:GetPivot() * CFrame.Angles(0, math.rad(delta * 0.5), 0))
+	end
+end)
+UserInputService.InputEnded:Connect(function(input)
+	if input == dragInput then dragInput = nil end
+end)
+
+local tip = textLabel(stage, "Tip", "옆으로 밀어서 돌려봐요")
+tip.AnchorPoint = Vector2.new(0.5, 1)
+tip.Position = UDim2.new(0.5, 0, 0.76, 0)
+tip.Size = UDim2.new(0.55, 0, 0, 26)
+tip.TextColor3 = palette.cream
+local actions = Instance.new("Frame")
+actions.Name = "Actions"
+actions.AnchorPoint = Vector2.new(0.5, 1)
+actions.Position = UDim2.new(0.5, 0, 1, -12)
+actions.Size = UDim2.new(0.96, 0, 0, 72)
+actions.BackgroundTransparency = 1
+actions.Parent = stage
+local actionLimit = Instance.new("UISizeConstraint")
+actionLimit.MaxSize = Vector2.new(820, 72)
+actionLimit.Parent = actions
+local layout = Instance.new("UIListLayout")
+layout.FillDirection = Enum.FillDirection.Horizontal
+layout.HorizontalAlignment = Enum.HorizontalAlignment.Center
+layout.VerticalAlignment = Enum.VerticalAlignment.Center
+layout.Padding = UDim.new(0, 8)
+layout.SortOrder = Enum.SortOrder.LayoutOrder
+layout.Parent = actions
+
+local controls, cameraState, cameraTween, inspectPrompt
+local avatarTransparency = {}
+local characterDescendantConnection
+local playerListWasEnabled
+local selectedClue
+local feedbackNumber = 0
+local focusContent, focusInitial, focusMessage
+local scrollRevision, initialScrollRevision, viewScrollRevision, viewEpoch = 0, nil, nil, 0
+local function hideAvatarPart(item)
+	if item:IsA("BasePart") and avatarTransparency[item] == nil then
+		avatarTransparency[item] = item.LocalTransparencyModifier
+		item.LocalTransparencyModifier = 1
+	end
+end
+local function watchCharacter(character)
+	if characterDescendantConnection then characterDescendantConnection:Disconnect() end
+	characterDescendantConnection = character.DescendantAdded:Connect(hideAvatarPart)
+	for _, item in character:GetDescendants() do hideAvatarPart(item) end
+end
+player.CharacterAdded:Connect(function(character)
+	if stage.Visible then watchCharacter(character) end
+end)
+local function setOpen(open)
+	viewEpoch += 1
+	local thisView = viewEpoch
+	initialScrollRevision = nil
+	viewScrollRevision = nil
+	stage.Visible = open
+	if open then stage.CanvasPosition = Vector2.zero end
+	if open then
+		task.defer(function()
+			if stage.Visible and viewEpoch == thisView and stage.CanvasPosition.Y == 0 and focusInitial then
+				focusInitial()
+				initialScrollRevision = scrollRevision
+				viewScrollRevision = scrollRevision
+			end
+		end)
+	end
+	close.Visible = open
+	updateHeaderNotice()
+	if inspectPrompt then inspectPrompt.Enabled = not open and not pending and not recovering end
+	start.Visible = not open
+	intro.Visible = not open
+	if open then
+		local ok, enabled = pcall(function() return StarterGui:GetCoreGuiEnabled(Enum.CoreGuiType.PlayerList) end)
+		if ok then playerListWasEnabled = enabled pcall(function() StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.PlayerList, false) end) end
+		if player.Character then watchCharacter(player.Character) end
+	else
+		if characterDescendantConnection then
+			characterDescendantConnection:Disconnect()
+			characterDescendantConnection = nil
+		end
+		for item, transparency in avatarTransparency do
+			if item.Parent then item.LocalTransparencyModifier = transparency end
+		end
+		table.clear(avatarTransparency)
+		if playerListWasEnabled ~= nil then
+			pcall(function() StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.PlayerList, playerListWasEnabled) end)
+			playerListWasEnabled = nil
+		end
+	end
+	local camera = workspace.CurrentCamera
+	if cameraTween then cameraTween:Cancel() cameraTween = nil end
+	if open and camera then
+		cameraState = { cameraType = camera.CameraType, subject = camera.CameraSubject, cframe = camera.CFrame, character = player.Character }
+		camera.CameraType = Enum.CameraType.Scriptable
+		cameraTween = TweenService:Create(camera, TweenInfo.new(0.45), { CFrame = CFrame.lookAt(Vector3.new(0, 7, 2), Vector3.new(0, 4, -10)) })
+		cameraTween:Play()
+	elseif camera and cameraState then
+		camera.CameraType = cameraState.cameraType
+		local subject = cameraState.subject
+		if player.Character and player.Character ~= cameraState.character then
+			local character = player.Character
+			subject = character:FindFirstChildOfClass("Humanoid")
+			if not subject then
+				task.spawn(function()
+					local humanoid = character:WaitForChild("Humanoid", 10)
+					if humanoid and humanoid:IsA("Humanoid") and player.Character == character and not stage.Visible and workspace.CurrentCamera == camera then
+						camera.CameraSubject = humanoid
+					end
+				end)
+			end
+		end
+		camera.CameraSubject = subject
+		camera.CFrame = cameraState.cframe
+		cameraState = nil
+	end
+	if controls then if open then controls:Disable() else controls:Enable() end end
+end
+start.Activated:Connect(function() if not stage.Visible then setOpen(true) end end)
+close.Activated:Connect(function() if stage.Visible then setOpen(false) end end)
+task.spawn(function()
+	local module = player:WaitForChild("PlayerScripts"):WaitForChild("PlayerModule")
+	local ok, result = pcall(require, module)
+	if ok then controls = result:GetControls() if stage.Visible then controls:Disable() end end
+end)
+task.spawn(function()
+	inspectPrompt = workspace:WaitForChild("MusicBox"):WaitForChild("Body"):WaitForChild("InspectPrompt")
+	inspectPrompt.Enabled = not stage.Visible and not pending and not recovering
+	inspectPrompt.Triggered:Connect(function() if not pending and not recovering and not stage.Visible then setOpen(true) end end)
+end)
+
+local feedback = textLabel(stage, "DiscoveryFeedback", "")
+feedback.AnchorPoint = Vector2.new(0.5, 0.5)
+feedback.Position = UDim2.fromScale(0.5, 0.35)
+feedback.Size = UDim2.new(0.6, 0, 0, 54)
+feedback.BackgroundTransparency = 0
+feedback.BackgroundColor3 = palette.teal
+feedback.Visible = false
+feedback.ZIndex = 5
+rounded(feedback)
+local feedbackLimit = Instance.new("UISizeConstraint")
+feedbackLimit.MaxSize = Vector2.new(390, 54)
+feedbackLimit.Parent = feedback
+local found = textLabel(stage, "FoundClues", "")
+found.AnchorPoint = Vector2.new(1, 0)
+found.Position = UDim2.new(1, -14, 0, 60)
+found.Size = UDim2.fromOffset(150, 50)
+found.BackgroundTransparency = 0
+found.BackgroundColor3 = palette.cream
+found.Visible = false
+rounded(found)
+-- Stack the status row, message and clue controls so 320px-wide screens do not overlap.
+local positions, lastViewportHeight
+local function positionFeedback()
+	feedback.Position = UDim2.new(0.5, 0, 0, stage.CanvasPosition.Y + math.min(60, stage.AbsoluteSize.Y / 2))
+end
+local function reflow()
+	local width, height = stage.AbsoluteSize.X, stage.AbsoluteSize.Y
+	if width < 1 or height < 1 then return end
+	local purseWidth = math.max(1, math.min(400, width - 130))
+	local purseHeight = math.max(42, TextService:GetTextSize(purse.Text, purse.TextSize, purse.Font, Vector2.new(purseWidth - 12, 10000)).Y + 12)
+	purse.Size = UDim2.fromOffset(purseWidth, purseHeight)
+	local speechWidth = math.max(1, math.min(500, width - 28))
+	local speechHeight = math.max(46, TextService:GetTextSize(speech.Text, speech.TextSize, speech.Font, Vector2.new(speechWidth - 12, 10000)).Y + 16)
+	positions = Layout.vertical(height, purseHeight, speechHeight, preview.Visible, decline.Visible or found.Visible, selectedClue ~= nil)
+	speech.Position = UDim2.new(0.5, 0, 0, positions.speechTop)
+	speech.Size = UDim2.fromOffset(speechWidth, speechHeight)
+	decline.Position = UDim2.fromOffset(14, positions.controlsTop)
+	found.Position = UDim2.new(1, -14, 0, positions.controlsTop)
+	-- Keep a usable preview even when the viewport is short; the rest scrolls.
+	local previewTop, previewBottom = positions.previewTop, positions.previewBottom
+	preview.AnchorPoint = Vector2.new(0.5, 0)
+	preview.Position = UDim2.new(0.5, 0, 0, previewTop)
+	preview.Size = UDim2.new(0.7, 0, 0, previewBottom - previewTop)
+	positionFeedback()
+	tip.AnchorPoint = Vector2.new(0.5, 0)
+	tip.Position = UDim2.new(0.5, 0, 0, positions.tipTop)
+	tip.Size = UDim2.new(0.9, 0, 0, 40)
+	if selectedClue then
+		local clueTip = selectedClue == "mark" and "뚜껑의 표시와 같은 모양을 골라요" or "빛나는 자국은 몇 줄일까요?"
+		tip.Text = height < 280 and (clueTip .. "\n옆 여백을 밀어 보기를 봐요") or clueTip
+	end
+	actions.AnchorPoint = Vector2.new(0.5, 0)
+	actions.Position = UDim2.new(0.5, 0, 0, positions.actionsTop)
+	stage.CanvasSize = UDim2.fromOffset(0, positions.canvasHeight)
+	updateHeaderNotice()
+	lastViewportHeight = height
+end
+focusInitial = function()
+	reflow()
+	if not positions then return end
+	if selectedClue then
+		focusContent()
+	else
+		stage.CanvasPosition = Vector2.new(0, Layout.initialOffset(positions, stage.AbsoluteSize.Y))
+	end
+	viewScrollRevision = scrollRevision
+end
+focusContent = function()
+	if not positions then return end
+	local offset = Layout.ensureActionsVisible(positions, stage.AbsoluteSize.Y, stage.CanvasPosition.Y, selectedClue ~= nil)
+	stage.CanvasPosition = Vector2.new(0, offset)
+	viewScrollRevision = scrollRevision
+end
+focusMessage = function()
+	if not positions then return end
+	local offset = Layout.ensureMessageStartVisible(positions, stage.AbsoluteSize.Y, stage.CanvasPosition.Y)
+	stage.CanvasPosition = Vector2.new(0, offset)
+	viewScrollRevision = scrollRevision
+end
+stage:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
+	local oldScroll = stage.CanvasPosition.Y
+	local rowWasVisible = positions and lastViewportHeight
+		and Layout.actionsIntersectViewport(positions, lastViewportHeight, oldScroll)
+	reflow()
+	local userScrolled = viewScrollRevision == nil or scrollRevision ~= viewScrollRevision
+	if stage.Visible and positions and Layout.shouldRefocusOnResize(rowWasVisible, selectedClue ~= nil, userScrolled) then
+		local offset = Layout.ensureActionsVisible(positions, stage.AbsoluteSize.Y, stage.CanvasPosition.Y, selectedClue ~= nil)
+		stage.CanvasPosition = Vector2.new(0, offset)
+		viewScrollRevision = scrollRevision
+	end
+end)
+stage:GetPropertyChangedSignal("CanvasPosition"):Connect(function()
+	scrollRevision += 1
+	positionFeedback()
+end)
+speech:GetPropertyChangedSignal("Text"):Connect(reflow)
+purse:GetPropertyChangedSignal("Text"):Connect(reflow)
+local function setInteractive()
+	local enabled = not pending and not recovering
+	intro.Text = pending and "처리하고 있어요. 잠시 기다려 주세요." or (recovering and recoveryDetail or "손님: 이 오르골, 얼마에 사줄래요?")
+	if not enabled then dragInput = nil end
+	for _, node in gui:GetDescendants() do
+		if node:IsA("TextButton") then
+			local canUse = (enabled or node == close or node == start or node == recoveryNotice) and not node:GetAttribute("Unavailable")
+			node.Active = canUse
+			node.Selectable = canUse
+			node.AutoButtonColor = canUse
+			node.BackgroundTransparency = canUse and 0 or 0.5
+			node.TextTransparency = canUse and 0 or 0.45
+		end
+	end
+	preview.Active = enabled
+	if inspectPrompt then inspectPrompt.Enabled = enabled and not stage.Visible end
+	updateHeaderNotice()
+end
+local state
+local offer = 320
+local render
+local requestNumber = 0
+local initializationFinished, waitingExpired = false, false
+local recoveryNumber = 0
+local recoveryScrollRevision, recoveryView
+local function stopWaiting(initial)
+	requestNumber += 1
+	waitingExpired = true
+	pending, recovering = false, true
+	if initial then
+		recoveryDetail = "진행을 불러오는 데 시간이 오래 걸려요. 게임을 나갔다 다시 접속해 주세요."
+	else
+		recoveryDetail = "응답이 늦어요. 거래 결과를 확인할 수 없어요. 게임을 나갔다 다시 접속해 확인해 주세요."
+	end
+	if not state then speech.Text = recoveryDetail end
+	setInteractive()
+end
+task.delay(15, function()
+	if not initializationFinished and not waitingExpired then stopWaiting(true) end
+end)
+local function startRecovery(requestScrollRevision, requestView)
+	if not recovering and state then retainedSpeech = speech.Text end
+	if not recovering and state then recoveryScrollRevision, recoveryView = requestScrollRevision, requestView end
+	if not recovering and initializationFinished then
+		recoveryNumber += 1
+		local thisRecovery = recoveryNumber
+		task.delay(15, function()
+			if recovering and not waitingExpired and recoveryNumber == thisRecovery then stopWaiting(false) end
+		end)
+	end
+	recovering = true
+end
+local function invoke(action, value)
+	if waitingExpired or pending or (recovering and action ~= "get") then return end
+	local initialRequest = action == "get" and state == nil
+	local previousPhase = state and state.phase
+	local previousExpected = state and (previousPhase == "negotiate" or previousPhase == "counter") and Rules.priceInfo(state).expected
+	local previousCounter = state and state.counter
+	local previousMoney = state and state.money
+	local previousObserved = state and state.observed
+	local previousMark = state and state.disclosed and state.disclosed.mark
+	local previousRepair = state and state.disclosed and state.disclosed.repair
+	local requestScrollRevision, requestView = scrollRevision, viewEpoch
+	if action == "get" and recovering and recoveryScrollRevision ~= nil then
+		requestScrollRevision, requestView = recoveryScrollRevision, recoveryView
+	end
+	pending = true
+	requestNumber += 1
+	local thisRequest = requestNumber
+	setInteractive()
+	if not state then speech.Text = recovering and "연결을 확인하고 있어요." or "처리하고 있어요. 잠시 기다려 주세요." end
+	task.delay(15, function()
+		if pending and requestNumber == thisRequest then
+			stopWaiting(not initializationFinished)
+		end
+	end)
+	local success, result = pcall(function() return remote:InvokeServer(action, value, state and state.version) end)
+	if requestNumber ~= thisRequest then return end
+	pending = false
+	if not success or type(result) ~= "table" then
+		startRecovery(requestScrollRevision, requestView)
+		recoveryDetail = "연결이 끊겼어요. 저장된 진행을 확인하고 있어요."
+		if not state then speech.Text = recoveryDetail end
+		setInteractive()
+		task.delay(2, function() invoke("get") end)
+		return
+	end
+	if action == "get" and not result.ok then
+		startRecovery(requestScrollRevision, requestView)
+		recoveryDetail = result.message or "진행을 확인하지 못했어요. 다시 접속해 주세요."
+		if not state then speech.Text = recoveryDetail end
+		setInteractive()
+		if result.message == "잠시 후 다시 시도하세요." or result.message == "요청이 너무 많아요. 잠시 후 다시 시도하세요." then
+			task.delay(3, function() invoke("get") end)
+		else
+			initializationFinished = true
+		end
+		return
+	end
+	if action == "get" then initializationFinished = true end
+	if action == "get" and result.ok then recoveryNumber += 1 end
+	recovering = not result.ok and type(result.message) == "string" and string.find(result.message, "다시 접속", 1, true) ~= nil
+	if recovering then recoveryDetail = result.message end
+	local wasFound = action == "answer" and state and state.discovered[value.clue]
+	if result.state then state = result.state end
+	local clueResolved = selectedClue and state and result.state
+		and (state.phase ~= "inspect" or state.discovered[selectedClue])
+	if clueResolved then selectedClue = nil end
+	local correct = false
+	if action == "answer" and result.ok and state then
+		correct = not wasFound and state.discovered[value.clue]
+		feedbackNumber += 1
+		local thisFeedback = feedbackNumber
+		feedback.Text = correct and (value.clue == "mark" and "★ 표시 발견!" or "★ 고친 자국 발견!") or "다시 살펴봐요!"
+		feedback.BackgroundColor3 = correct and palette.teal or palette.gold
+		feedback.Visible = true
+		if correct then selectedClue = nil end
+		task.delay(2.5, function() if feedbackNumber == thisFeedback then feedback.Visible = false end end)
+	end
+	local samePhase = state and previousPhase and state.phase == previousPhase
+	local changedPriceContext = samePhase and (state.phase == "negotiate" or state.phase == "counter")
+		and (previousExpected ~= Rules.priceInfo(state).expected or previousCounter ~= state.counter or previousMoney ~= state.money
+			or previousMark ~= state.disclosed.mark or previousRepair ~= state.disclosed.repair)
+	local changedNightContext = samePhase and state.phase == "night" and previousObserved ~= state.observed
+	if samePhase then
+		if action == "get" and retainedSpeech then speech.Text = retainedSpeech end
+		statusMessage = action == "get" and "진행을 확인했어요." or (result.message or "")
+	else
+		statusMessage = ""
+		speech.Text = result.message or ""
+	end
+	if changedPriceContext or changedNightContext then speech.Text = result.message or "" end
+	if changedNightContext and action ~= "get" then
+		speech.Text ..= state.observed and "\n오르골을 진열장에 넣어보세요." or "\n오르골을 열어보세요."
+	end
+	if (not samePhase or changedPriceContext) and action == "get" and result.ok and state
+		and result.message == "손님의 오르골을 살펴보세요." then
+		if state.phase == "negotiate" then speech.Text = "손님에게 가격을 제안해 보세요."
+		elseif state.phase == "counter" then speech.Text = "손님의 역제안을 살펴보세요." end
+	end
+	if (not samePhase or changedPriceContext) and state and state.phase == "inspect" then
+		speech.Text ..= "\n찾은 단서를 손님에게 알려주면 원하는 가격이 달라질 수 있어요."
+	elseif (not samePhase or changedPriceContext) and state and (state.phase == "negotiate" or state.phase == "counter") then
+		local prices = Rules.priceInfo(state)
+		local shared = (state.disclosed.mark and ("표시 " .. string.format("%+d", prices.mark)) or "") .. (state.disclosed.mark and state.disclosed.repair and ", " or "") .. (state.disclosed.repair and ("수선 " .. string.format("%+d", prices.repair)) or "")
+		speech.Text ..= "\n공개 근거: " .. (shared ~= "" and shared or "없음") .. " · 손님 희망 " .. prices.expected .. "코인. 감정 점수는 가격에 영향이 없어요."
+		if state.phase == "negotiate" then
+			speech.Text ..= "\n내가 살 가격을 제안해요. 손님이 받아들이면 그 가격에 사요."
+		else
+			if state.money < state.counter then
+				speech.Text ..= "\n역제안은 " .. state.counter .. "코인이에요. 가진 돈이 부족해 살 수 없어요."
+			else
+				speech.Text ..= "\n역제안을 받아들이면 " .. state.counter .. "코인에 살 수 있어요."
+			end
+		end
+	end
+	if action == "get" and result.ok then retainedSpeech = nil end
+	if state then render() end
+	if stage.Visible then
+		if initialRequest and initialScrollRevision ~= nil and scrollRevision == initialScrollRevision then
+			focusInitial()
+		elseif state and previousPhase and (state.phase ~= previousPhase or changedPriceContext or changedNightContext)
+			and viewEpoch == requestView and scrollRevision == requestScrollRevision then
+			focusMessage()
+		elseif (correct or clueResolved) and viewEpoch == requestView and scrollRevision == requestScrollRevision then
+			focusContent()
+		end
+	end
+	setInteractive()
+end
+decline.Activated:Connect(function()
+	if pending or recovering then return end
+	if selectedClue then selectedClue = nil render() focusContent() else invoke("decline") end
+end)
+local function button(name, text, callback, accent)
+	local node = makeButton(actions, name, text, callback)
+	node.Size = UDim2.new(0.31, -6, 1, 0)
+	node.BackgroundColor3 = accent and palette.gold or palette.cream
+	return node
+end
+render = function()
+	for _, node in actions:GetChildren() do if node:IsA("GuiObject") then node:Destroy() end end
+		decline.Visible = state.phase == "inspect" or state.phase == "negotiate" or state.phase == "counter"
+	decline.Text = selectedClue and "← 도구" or "안 살래요"
+	for _, mark in repairMarks do mark.Transparency = (state.discovered.repair or selectedClue == "repair") and 0 or 1 end
+	found.Visible = state.discovered.mark or state.discovered.repair
+	found.Text = (state.discovered.mark and "★ 표시  " or "") .. (state.discovered.repair and "★ 자국" or "")
+	purse.Text = "내 돈 " .. state.money .. "  ·  전시 " .. (state.displayed or (state.result == "display" and 1 or 0)) .. "  ·  감정 " .. math.max(0, 100 - (state.appraisalMistakes or 0) * 10) .. "점"
+	preview.Visible = state.phase == "inspect"
+	tip.Visible = state.phase == "inspect"
+	if state.phase ~= "inspect" then feedback.Visible = false end
+	if state.phase == "inspect" then
+		if selectedClue then
+			local options = selectedClue == "mark" and {
+				{ "● ◆ ●", "dot-diamond-dot" }, { "◆ ● ◆", "diamond-dot-diamond" }, { "● ● ◆", "dot-dot-diamond" },
+			} or { { "한 줄", "1" }, { "두 줄", "2" }, { "세 줄", "3" } }
+			for index, option in options do
+				local choice = button("Answer" .. index, option[1], function() invoke("answer", { clue = selectedClue, answer = option[2] }) end)
+				if selectedClue == "mark" then
+					choice.Text = ""
+					local patterns = { { false, true, false }, { true, false, true }, { false, false, true } }
+					for shapeIndex, diamond in patterns[index] do
+						local shape = Instance.new("Frame")
+						shape.Name = "Symbol" .. shapeIndex
+						shape.AnchorPoint = Vector2.new(0.5, 0.5)
+						shape.Position = UDim2.new(0.5, (shapeIndex - 2) * 25, 0.5, 0)
+						shape.Size = UDim2.fromOffset(14, 14)
+						shape.BackgroundColor3 = palette.ink
+						shape.BorderSizePixel = 0
+						shape.Rotation = diamond and 45 or 0
+						shape.Parent = choice
+						if not diamond then rounded(shape, 7) end
+					end
+				end
+			end
+		else
+			tip.Text = "밀어서 돌려봐요 · 감정 점수는 가격에 영향이 없어요"
+			local function clue(key, name, initial, share)
+				local discovered, shared = state.discovered[key], state.disclosed[key]
+				local caption = not discovered and initial or (shared and (share .. " ✓") or (share .. " 알리기"))
+				button(name, caption, function()
+					if discovered then invoke("disclose", key) else selectedClue = key render() focusContent() end
+				end, shared)
+			end
+			clue("mark", "MarkTool", "표시 찾기", "표시")
+			clue("repair", "RepairTool", "자국 찾기", "자국")
+			button("Negotiate", "가격 정하기 →", function() invoke("negotiate") end, true)
+		end
+	elseif state.phase == "negotiate" then
+		offer = math.min(offer, state.money, 1000000)
+		button("OfferDown", "− 10", function() offer = math.max(10, offer - 10) render() end)
+		button("Offer", offer .. "코인에 살래요", function() invoke("offer", offer) end, true)
+		button("OfferUp", "+ 10", function() offer = math.min(state.money, 1000000, offer + 10) render() end)
+	elseif state.phase == "counter" then
+		local accept = button("CounterAccept", state.counter .. "코인에 살래요", function() invoke("counterAccept") end, true)
+		accept:SetAttribute("Unavailable", state.money < state.counter)
+		button("CounterReject", "다른 가격 말하기", function() invoke("counterReject") end)
+	elseif state.phase == "night" then
+		if not state.observed then
+			button("Observe", "뚜껑 열기", function() invoke("observe") end, true)
+		else
+			button("Store", "진열장에 넣기", function() invoke("store") end, true)
+		end
+	elseif state.phase == "sell" then
+		button("SellGeneral", "손님에게 팔기\n350코인", function() invoke("sell", "general") end)
+		button("SellCollector", "수집가에게 팔기\n500코인", function() invoke("sell", "collector") end, true)
+		button("Display", "가게에 전시", function() invoke("display") end)
+	elseif state.phase == "closed" then
+		button("Next", "다음 손님 맞기", function() invoke("next") end, true)
+		button("Done", "가게로 돌아가기", function() setOpen(false) end)
+	else
+		button("Done", "가게로 돌아가기", function() setOpen(false) end, true)
+	end
+	reflow()
+end
+reflow()
+invoke("get")

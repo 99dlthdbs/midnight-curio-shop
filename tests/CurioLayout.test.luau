@@ -1,0 +1,93 @@
+local layout = require("../src/shared/CurioLayout")
+
+for _, size in { { 260, 70, 180 }, { 320, 42, 80 }, { 320, 70, 180 }, { 342, 42, 46 }, { 402, 42, 46 }, { 402, 42, 80 }, { 568, 42, 80 }, { 900, 42, 46 } } do
+	local height, purse, speech = size[1], size[2], size[3]
+	local p = layout.vertical(height, purse, speech, true, true)
+	assert(p.speechTop >= 12 + purse)
+	assert(p.controlsTop >= p.speechTop + speech)
+	assert(p.previewTop >= p.controlsTop + 50)
+	assert(p.previewBottom - p.previewTop >= 160)
+	if height <= 500 then
+		assert(p.actionsTop >= p.controlsTop + 54)
+		assert(p.tipTop >= p.actionsTop + 72 and p.previewTop >= p.tipTop + 40)
+		assert(p.canvasHeight >= p.previewBottom)
+	else
+		assert(p.tipTop >= p.previewBottom and p.actionsTop >= p.tipTop + 40)
+		assert(p.actionsTop >= p.canvasHeight - height and p.actionsTop + 72 <= p.canvasHeight)
+	end
+	assert(p.canvasHeight >= p.actionsTop + 72)
+	assert(p.canvasHeight >= height)
+	local actionScroll = layout.scrollOffset(p, height, false)
+	assert(actionScroll >= 0 and actionScroll <= p.canvasHeight - height)
+	assert(p.actionsTop >= actionScroll and p.actionsTop + 72 <= actionScroll + height)
+	local clue = layout.vertical(height, purse, speech, true, true, true)
+	local clueScroll = layout.scrollOffset(clue, height, true)
+	assert(clue.previewTop >= clueScroll and clue.previewBottom <= clueScroll + height)
+	assert(clue.actionsTop >= clue.previewBottom + 48)
+	if height >= 292 then assert(clue.actionsTop + 72 <= clueScroll + height) end
+	-- The bottom scroll position reaches the answer row even on a shorter viewport.
+	local bottomScroll = clue.canvasHeight - height
+	assert(clue.actionsTop >= bottomScroll and clue.actionsTop + 72 <= bottomScroll + height)
+	if height == 402 then
+		-- iPhone landscape: the action row must be visible before scrolling.
+		assert(p.actionsTop >= 0 and p.actionsTop + 72 <= height)
+	end
+	for _, showControls in { false, true } do
+		local compact = layout.vertical(height, purse, speech, false, showControls)
+		assert(compact.previewBottom == compact.previewTop)
+		assert(compact.actionsTop == compact.controlsTop + (showControls and 54 or 0) + 8)
+		assert(compact.canvasHeight >= height and compact.canvasHeight >= compact.actionsTop + 84)
+		assert(compact.actionsTop >= compact.canvasHeight - height)
+	end
+end
+local tiny = layout.vertical(260, 42, 80, true, true, true)
+local tinyScroll = layout.scrollOffset(tiny, 260, true)
+assert(tiny.previewTop >= tinyScroll and tiny.previewBottom <= tinyScroll + 260)
+assert(tiny.actionsTop + 72 <= tiny.canvasHeight)
+local long = layout.vertical(320, 70, 180, true, true, false)
+local scrolled = layout.ensureActionsVisible(long, 320, 0, false)
+assert(long.actionsTop >= scrolled and long.actionsTop + 72 <= scrolled + 320)
+assert(layout.ensureActionsVisible(long, 320, scrolled, false) == scrolled)
+local portrait = layout.vertical(568, 42, 80, true, true, true)
+assert(portrait.actionsTop + 72 <= 568)
+local rotated = layout.vertical(320, 42, 80, true, true, true)
+local afterRotation = layout.ensureActionsVisible(rotated, 320, 0, true)
+assert(rotated.previewTop >= afterRotation and rotated.previewBottom <= afterRotation + 320)
+assert(rotated.actionsTop >= afterRotation and rotated.actionsTop + 72 <= afterRotation + 320)
+assert(layout.ensureActionsVisible(rotated, 320, afterRotation, true) == afterRotation)
+-- The fixed return button ends at y=54; scrolled content begins below it.
+assert(layout.headerHeight >= 12 + 42)
+local innerHeight = 320 - layout.headerHeight
+local initial = layout.vertical(innerHeight, 42, 80, true, true, false)
+local initialScroll = layout.initialOffset(initial, innerHeight)
+assert(initialScroll == 24 and initial.actionsTop + 72 <= initialScroll + innerHeight)
+local tallMessage = layout.vertical(innerHeight, 70, 180, true, true, false)
+assert(layout.initialOffset(tallMessage, innerHeight) == 0) -- do not skip a long message
+local firstScreen = layout.vertical(260, 42, 80, true, true, false)
+local oldBottom = firstScreen.canvasHeight - 260
+assert(oldBottom == 244)
+local nextScreen = layout.vertical(260, 42, 180, false, true, false)
+local clamped = math.min(oldBottom, nextScreen.canvasHeight - 260)
+assert(clamped == 136 and nextScreen.speechTop == 62)
+local messageScroll = layout.ensureMessageStartVisible(nextScreen, 260, clamped)
+assert(messageScroll <= nextScreen.speechTop and nextScreen.speechTop < messageScroll + 260)
+assert(layout.ensureMessageStartVisible(nextScreen, 260, messageScroll) == messageScroll)
+local endScroll = tallMessage.canvasHeight - innerHeight
+assert(layout.headerHeight + math.max(0, tallMessage.actionsTop - endScroll) >= 12 + 42)
+local partialBefore = layout.vertical(568, 70, 180, true, true, true)
+assert(layout.actionsIntersectViewport(partialBefore, 568, 0))
+assert(partialBefore.actionsTop + 72 > 568)
+local partialAfter = layout.vertical(260, 70, 180, true, true, true)
+local adjusted = layout.ensureActionsVisible(partialAfter, 260, 0, true)
+assert(partialAfter.actionsTop >= adjusted and partialAfter.actionsTop + 72 <= adjusted + 260)
+assert(not layout.actionsIntersectViewport(partialBefore, 320, 0))
+-- Even if an answer row was entirely off-screen, an active clue is refocused on rotation.
+assert(layout.shouldRefocusOnResize(false, true))
+assert(not layout.shouldRefocusOnResize(false, false))
+assert(not layout.shouldRefocusOnResize(true, true, true)) -- preserve a manually scrolled view
+local hiddenBefore = layout.vertical(320, 70, 180, true, true, true)
+assert(not layout.actionsIntersectViewport(hiddenBefore, 320, 0))
+local hiddenAfter = layout.vertical(260, 70, 180, true, true, true)
+local hiddenAdjusted = layout.ensureActionsVisible(hiddenAfter, 260, 0, true)
+assert(hiddenAfter.actionsTop >= hiddenAdjusted and hiddenAfter.actionsTop + 72 <= hiddenAdjusted + 260)
+print("CurioLayout: vertical layout scenarios passed")
