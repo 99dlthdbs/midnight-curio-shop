@@ -1,0 +1,775 @@
+{
+  "name": "Midnight Curio Shop",
+  "tree": {
+    "$className": "DataModel",
+    "Workspace": {
+      "Floor": {
+        "$className": "Part",
+        "$properties": {
+          "Anchored": true,
+          "Size": [
+            34,
+            1,
+            30
+          ],
+          "CFrame": [
+            0,
+            -0.5,
+            0,
+            1,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            1
+          ],
+          "Color": [
+            0.36,
+            0.25,
+            0.18
+          ],
+          "Material": "WoodPlanks"
+        }
+      },
+      "SpawnLocation": {
+        "$className": "SpawnLocation",
+        "$properties": {
+          "Anchored": true,
+          "Size": [
+            6,
+            1,
+            6
+          ],
+          "CFrame": [
+            0,
+            0.5,
+            0,
+            1,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            1
+          ],
+          "Neutral": true
+        }
+      },
+      "Counter": {
+        "$className": "Part",
+        "$properties": {
+          "Anchored": true,
+          "Size": [
+            12,
+            3,
+            5
+          ],
+          "CFrame": [
+            0,
+            1.5,
+            -9,
+            1,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            1
+          ],
+          "Color": [
+            0.32,
+            0.22,
+            0.15
+          ]
+        }
+      },
+      "MusicBox": {
+        "$className": "Model",
+        "Body": {
+          "$className": "Part",
+          "$properties": {
+            "Anchored": true,
+            "Size": [
+              3.5,
+              1.3,
+              2.5
+            ],
+            "CFrame": [
+              0,
+              3.65,
+              -9,
+              1,
+              0,
+              0,
+              0,
+              1,
+              0,
+              0,
+              0,
+              1
+            ],
+            "Color": [
+              0.43,
+              0.25,
+              0.13
+            ]
+          },
+          "InspectPrompt": {
+            "$className": "ProximityPrompt",
+            "$properties": {
+              "ActionText": "오르골 감정하기",
+              "ObjectText": "빛을 먹는 오르골",
+              "HoldDuration": 0,
+              "MaxActivationDistance": 15,
+              "RequiresLineOfSight": false
+            }
+          }
+        },
+        "Lid": {
+          "$className": "Part",
+          "$properties": {
+            "Anchored": true,
+            "Size": [
+              3.7,
+              0.3,
+              2.7
+            ],
+            "CFrame": [
+              0,
+              4.45,
+              -9,
+              1,
+              0,
+              0,
+              0,
+              1,
+              0,
+              0,
+              0,
+              1
+            ],
+            "Color": [
+              0.52,
+              0.33,
+              0.19
+            ]
+          }
+        },
+        "Latch": {
+          "$className": "Part",
+          "$properties": {
+            "Anchored": true,
+            "Size": [
+              0.45,
+              0.55,
+              0.12
+            ],
+            "CFrame": [
+              0,
+              4.05,
+              -7.7,
+              1,
+              0,
+              0,
+              0,
+              1,
+              0,
+              0,
+              0,
+              1
+            ],
+            "Color": [
+              0.82,
+              0.65,
+              0.34
+            ]
+          }
+        }
+      },
+      "BackWall": {
+        "$className": "Part",
+        "$properties": {
+          "Anchored": true,
+          "Size": [
+            34,
+            16,
+            1
+          ],
+          "CFrame": [
+            0,
+            8,
+            -15,
+            1,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            1
+          ],
+          "Color": [
+            0.36,
+            0.29,
+            0.24
+          ],
+          "Material": "WoodPlanks"
+        }
+      },
+      "LeftWall": {
+        "$className": "Part",
+        "$properties": {
+          "Anchored": true,
+          "Size": [
+            1,
+            16,
+            30
+          ],
+          "CFrame": [
+            -17,
+            8,
+            0,
+            1,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            1
+          ],
+          "Color": [
+            0.3,
+            0.24,
+            0.2
+          ],
+          "Material": "WoodPlanks"
+        }
+      },
+      "RightWall": {
+        "$className": "Part",
+        "$properties": {
+          "Anchored": true,
+          "Size": [
+            1,
+            16,
+            30
+          ],
+          "CFrame": [
+            17,
+            8,
+            0,
+            1,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            1
+          ],
+          "Color": [
+            0.3,
+            0.24,
+            0.2
+          ],
+          "Material": "WoodPlanks"
+        }
+      },
+      "Ceiling": {
+        "$className": "Part",
+        "$properties": {
+          "Anchored": true,
+          "Size": [
+            34,
+            1,
+            30
+          ],
+          "CFrame": [
+            0,
+            16,
+            0,
+            1,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            1
+          ],
+          "Color": [
+            0.22,
+            0.18,
+            0.16
+          ],
+          "Material": "WoodPlanks"
+        }
+      },
+      "BackShelf": {
+        "$className": "Part",
+        "$properties": {
+          "Anchored": true,
+          "Size": [
+            27,
+            1,
+            3
+          ],
+          "CFrame": [
+            0,
+            6,
+            -13,
+            1,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            1
+          ],
+          "Color": [
+            0.23,
+            0.14,
+            0.1
+          ],
+          "Material": "WoodPlanks"
+        }
+      },
+      "BackShelfTop": {
+        "$className": "Part",
+        "$properties": {
+          "Anchored": true,
+          "Size": [
+            27,
+            1,
+            3
+          ],
+          "CFrame": [
+            0,
+            11,
+            -13,
+            1,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            1
+          ],
+          "Color": [
+            0.23,
+            0.14,
+            0.1
+          ],
+          "Material": "WoodPlanks"
+        }
+      },
+      "ShopRug": {
+        "$className": "Part",
+        "$properties": {
+          "Anchored": true,
+          "Size": [
+            12,
+            0.08,
+            8
+          ],
+          "CFrame": [
+            0,
+            0.05,
+            0,
+            1,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            1
+          ],
+          "Color": [
+            0.44,
+            0.25,
+            0.2
+          ],
+          "Material": "Fabric"
+        }
+      },
+      "Customer": {
+        "$className": "Model",
+        "Body": {
+          "$className": "Part",
+          "$properties": {
+            "Anchored": true,
+            "Size": [
+              2.4,
+              3,
+              1.2
+            ],
+            "CFrame": [
+              0,
+              2.5,
+              -11.5,
+              1,
+              0,
+              0,
+              0,
+              1,
+              0,
+              0,
+              0,
+              1
+            ],
+            "Color": [
+              0.38,
+              0.5,
+              0.48
+            ],
+            "Material": "Fabric"
+          }
+        },
+        "Head": {
+          "$className": "Part",
+          "$properties": {
+            "Anchored": true,
+            "Size": [
+              1.6,
+              1.6,
+              1.6
+            ],
+            "CFrame": [
+              0,
+              4.8,
+              -11.5,
+              1,
+              0,
+              0,
+              0,
+              1,
+              0,
+              0,
+              0,
+              1
+            ],
+            "Color": [
+              0.91,
+              0.69,
+              0.52
+            ],
+            "Material": "SmoothPlastic"
+          }
+        },
+        "Hair": {
+          "$className": "Part",
+          "$properties": {
+            "Anchored": true,
+            "Size": [
+              1.8,
+              0.55,
+              1.8
+            ],
+            "CFrame": [
+              0,
+              5.85,
+              -11.5,
+              1,
+              0,
+              0,
+              0,
+              1,
+              0,
+              0,
+              0,
+              1
+            ],
+            "Color": [
+              0.24,
+              0.16,
+              0.12
+            ],
+            "Material": "SmoothPlastic"
+          }
+        }
+      },
+      "ShelfCurio0": {
+        "$className": "Part",
+        "$properties": {
+          "Anchored": true,
+          "Size": [
+            1.5,
+            1.5,
+            1.3
+          ],
+          "CFrame": [
+            -10,
+            7.1,
+            -13,
+            1,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            1
+          ],
+          "Color": [
+            0.62,
+            0.38,
+            0.24
+          ],
+          "Material": "SmoothPlastic"
+        }
+      },
+      "ShelfCurio1": {
+        "$className": "Part",
+        "$properties": {
+          "Anchored": true,
+          "Size": [
+            1.5,
+            1.5,
+            1.3
+          ],
+          "CFrame": [
+            -6,
+            7.1,
+            -13,
+            1,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            1
+          ],
+          "Color": [
+            0.48,
+            0.62,
+            0.56
+          ],
+          "Material": "SmoothPlastic"
+        }
+      },
+      "ShelfCurio2": {
+        "$className": "Part",
+        "$properties": {
+          "Anchored": true,
+          "Size": [
+            1.5,
+            1.5,
+            1.3
+          ],
+          "CFrame": [
+            5,
+            7.1,
+            -13,
+            1,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            1
+          ],
+          "Color": [
+            0.72,
+            0.57,
+            0.36
+          ],
+          "Material": "SmoothPlastic"
+        }
+      },
+      "ShelfCurio3": {
+        "$className": "Part",
+        "$properties": {
+          "Anchored": true,
+          "Size": [
+            1.5,
+            1.5,
+            1.3
+          ],
+          "CFrame": [
+            10,
+            7.1,
+            -13,
+            1,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            1
+          ],
+          "Color": [
+            0.46,
+            0.34,
+            0.39
+          ],
+          "Material": "SmoothPlastic"
+        }
+      },
+      "ShelfCurio4": {
+        "$className": "Part",
+        "$properties": {
+          "Anchored": true,
+          "Size": [
+            1.5,
+            1.5,
+            1.3
+          ],
+          "CFrame": [
+            -8,
+            12.1,
+            -13,
+            1,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            1
+          ],
+          "Color": [
+            0.52,
+            0.39,
+            0.29
+          ],
+          "Material": "SmoothPlastic"
+        }
+      },
+      "ShelfCurio5": {
+        "$className": "Part",
+        "$properties": {
+          "Anchored": true,
+          "Size": [
+            1.5,
+            1.5,
+            1.3
+          ],
+          "CFrame": [
+            8,
+            12.1,
+            -13,
+            1,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            1
+          ],
+          "Color": [
+            0.54,
+            0.63,
+            0.58
+          ],
+          "Material": "SmoothPlastic"
+        }
+      },
+      "ShopLamp": {
+        "$className": "Part",
+        "$properties": {
+          "Anchored": true,
+          "CanCollide": false,
+          "Size": [
+            2,
+            0.3,
+            2
+          ],
+          "CFrame": [
+            0,
+            14,
+            -5,
+            1,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            1
+          ],
+          "Color": [
+            1,
+            0.8,
+            0.48
+          ],
+          "Material": "Neon"
+        },
+        "Light": {
+          "$className": "PointLight",
+          "$properties": {
+            "Brightness": 3,
+            "Range": 32,
+            "Color": [
+              1,
+              0.8,
+              0.57
+            ],
+            "Shadows": false
+          }
+        }
+      }
+    },
+    "ReplicatedStorage": {
+      "CurioRules": {
+        "$path": "src/shared/CurioRules.luau"
+      }
+    },
+    "ServerScriptService": {
+      "CurioServer": {
+        "$path": "src/server/CurioServer.server.luau"
+      }
+    },
+    "StarterPlayer": {
+      "StarterPlayerScripts": {
+        "CurioClient": {
+          "$path": "src/client/CurioClient.client.luau"
+        }
+      }
+    },
+    "Lighting": {
+      "$properties": {
+        "Ambient": [
+          0.45,
+          0.38,
+          0.32
+        ],
+        "OutdoorAmbient": [
+          0.3,
+          0.26,
+          0.24
+        ],
+        "Brightness": 2,
+        "ClockTime": 18
+      }
+    }
+  }
+}
