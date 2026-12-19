@@ -420,6 +420,15 @@ feedbackText.Size = UDim2.new(1, -12, 0, 0)
 feedbackText.TextSize = 14
 feedbackText.TextYAlignment = Enum.TextYAlignment.Top
 feedbackText.ZIndex = 11
+local noticeGuide = textLabel(gui, "NoticeScrollGuide", "")
+noticeGuide.Position = UDim2.fromOffset(110, 56)
+noticeGuide.Size = UDim2.new(1, -124, 0, 20)
+noticeGuide.TextSize = 12
+noticeGuide.BackgroundTransparency = 0
+noticeGuide.BackgroundColor3 = palette.cream
+noticeGuide.Visible = false
+noticeGuide.ZIndex = 10
+rounded(noticeGuide)
 local found = textLabel(stage, "FoundClues", "")
 found.AnchorPoint = Vector2.new(1, 0)
 found.Position = UDim2.new(1, -14, 0, 60)
@@ -435,7 +444,7 @@ resizeFeedback = function()
 		if width < 1 or viewportHeight < 1 then return end
 		local measured = TextService:GetTextSize(feedbackText.Text, feedbackText.TextSize, feedbackText.Font, Vector2.new(math.max(1, width - 12), 10000)).Y
 		contentHeight = math.max(42, math.ceil(measured) + 12)
-		height = math.min(contentHeight, math.max(42, viewportHeight - 114))
+		height = math.min(contentHeight, math.max(42, viewportHeight - 136))
 		feedbackText.Size = UDim2.new(1, -12, 0, math.ceil(measured))
 		if contentHeight > height and not feedbackPersistent then
 			feedbackPersistent = true
@@ -443,7 +452,12 @@ resizeFeedback = function()
 		end
 	end
 	feedback.CanvasSize = UDim2.fromOffset(0, contentHeight)
-	local headerHeight = math.max(Layout.headerHeight, height + 18)
+	local noticeOverflow = feedback.Visible and contentHeight > height
+	local stageOverflow = feedback.Visible and stage.CanvasSize.Y.Offset > stage.AbsoluteSize.Y
+	noticeGuide.Text = noticeOverflow and (stageOverflow and "안내 안, 화면 옆 밀어 더 보기" or "안내 안을 밀어 더 보기") or "화면 옆을 밀어 더 보기"
+	noticeGuide.Visible = noticeOverflow or stageOverflow
+	noticeGuide.Position = UDim2.fromOffset(110, 12 + height + 2)
+	local headerHeight = feedback.Visible and math.max(Layout.headerHeight, height + 40) or Layout.headerHeight
 	if feedback.Size.Y.Offset ~= height then feedback.Size = UDim2.new(1, -124, 0, height) end
 	if stage.Position.Y.Offset ~= headerHeight then stage.Position = UDim2.fromOffset(0, headerHeight) end
 	if stage.Size.Y.Offset ~= -headerHeight then stage.Size = UDim2.new(1, 0, 1, -headerHeight) end
@@ -599,10 +613,10 @@ local function setInteractive()
 	updateHeaderNotice()
 end
 local offer = 320
-local feedbackRemaining, feedbackStarted
+local feedbackRemaining, feedbackStarted, feedbackIsReaction
 local function clearFeedback()
 	feedbackNumber += 1
-	feedbackRemaining, feedbackStarted = nil, nil
+	feedbackRemaining, feedbackStarted, feedbackIsReaction = nil, nil, false
 	feedbackPersistent = false
 	feedback.Visible = false
 	updateHeaderNotice()
@@ -635,6 +649,7 @@ local initializationFinished, waitingExpired = false, false
 local recoveryNumber = 0
 local recoveryScrollRevision, recoveryView
 local function stopWaiting(initial)
+	clearFeedback()
 	requestNumber += 1
 	waitingExpired = true
 	pending, recovering = false, true
@@ -663,7 +678,8 @@ local function startRecovery(requestScrollRevision, requestView)
 end
 invoke = function(action, value)
 	if waitingExpired or pending or (recovering and action ~= "get") then return end
-	clearFeedback()
+	if not feedbackIsReaction or action == "get" or action == "next" then clearFeedback() end
+	local priorReaction = feedbackIsReaction
 	local initialRequest = action == "get" and state == nil
 	local previousPhase = state and state.phase
 	local previousExpected = state and (previousPhase == "negotiate" or previousPhase == "counter") and Rules.priceInfo(state).expected
@@ -677,6 +693,7 @@ invoke = function(action, value)
 		requestScrollRevision, requestView = recoveryScrollRevision, recoveryView
 	end
 	pending = true
+	if feedbackIsReaction then syncFeedbackVisibility() end
 	requestNumber += 1
 	local thisRequest = requestNumber
 	setInteractive()
@@ -690,6 +707,7 @@ invoke = function(action, value)
 	if requestNumber ~= thisRequest then return end
 	pending = false
 	if not success or type(result) ~= "table" then
+		clearFeedback()
 		startRecovery(requestScrollRevision, requestView)
 		recoveryDetail = "연결이 끊겼어요. 저장된 진행을 확인하고 있어요."
 		if not state then speech.Text = recoveryDetail end
@@ -697,6 +715,7 @@ invoke = function(action, value)
 		task.delay(2, function() invoke("get") end)
 		return
 	end
+	if not result.ok then clearFeedback() end
 	if action == "get" and not result.ok then
 		startRecovery(requestScrollRevision, requestView)
 		recoveryDetail = result.message or "진행을 확인하지 못했어요. 다시 접속해 주세요."
@@ -723,12 +742,14 @@ invoke = function(action, value)
 	if action == "answer" and result.ok and state then
 		correct = not wasFound and state.discovered[value.clue]
 		local watchReaction = correct and state.itemId == "pocketWatch" and value.clue == "mark"
-		feedbackText.Text = watchReaction and "★ 별 표시 발견!\n손님: 별 모양을 찾았네요!"
-			or (correct and (value.clue == "mark" and "★ 표시 발견!" or "★ 고친 자국 발견!") or "다시 살펴봐요!")
-		feedback.BackgroundColor3 = correct and palette.teal or palette.gold
-		feedback.CanvasPosition = Vector2.zero
-		feedbackRemaining = watchReaction and 5 or 2.5
-		syncFeedbackVisibility()
+		if not feedbackIsReaction then
+			feedbackIsReaction = watchReaction
+			feedbackText.Text = watchReaction and "★ 별 표시 발견!\n손님: 별 모양을 찾았네요!"
+				or (correct and (value.clue == "mark" and "★ 표시 발견!" or "★ 고친 자국 발견!") or "다시 살펴봐요!")
+			feedback.BackgroundColor3 = correct and palette.teal or palette.gold
+			feedback.CanvasPosition = Vector2.zero
+			feedbackRemaining = watchReaction and 5 or 2.5
+		end
 		if correct then selectedClue = nil end
 	end
 	local samePhase = state and previousPhase and state.phase == previousPhase
@@ -744,6 +765,9 @@ invoke = function(action, value)
 		speech.Text = result.message or ""
 	end
 	if changedPriceContext or changedNightContext then speech.Text = result.message or "" end
+	if samePhase and priorReaction and result.ok and action ~= "get" then
+		speech.Text = result.message or speech.Text
+	end
 	if result.ok and state then
 		local summary = Rules.saleSummary(state)
 		if summary then speech.Text = (state.itemId == "pocketWatch" and "오래된 회중시계를" or "오르골을") .. " 팔았어요!\n" .. summary end
@@ -784,6 +808,7 @@ invoke = function(action, value)
 		setOpen(false)
 	end
 	if state then render() end
+	if result.ok and feedbackRemaining then syncFeedbackVisibility() end
 	if stage.Visible then
 		if initialRequest and initialScrollRevision ~= nil and scrollRevision == initialScrollRevision then
 			focusInitial()
@@ -826,7 +851,6 @@ render = function()
 	updateDisplay()
 	preview.Visible = state.phase == "inspect"
 	tip.Visible = state.phase == "inspect"
-	if state.phase ~= "inspect" then feedback.Visible = false end
 	if state.phase == "inspect" then
 		if selectedClue then
 			local options = selectedClue == "mark" and (watch and { { "★", "star" }, { "◆", "diamond" }, { "●", "circle" } } or {

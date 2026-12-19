@@ -7,9 +7,9 @@ local measuredHeight, measuredWidth = 99.2, nil
 local env = {
     feedback = { Visible = true, AbsoluteSize = { X = 196 }, Size = { Y = { Offset = 42 } } },
     feedbackText = { Text = "★ 별 표시 발견!\n손님: 별 모양을 찾았네요!", TextSize = 14, Font = "GothamBold" },
-    feedbackNumber = 0, feedbackPersistent = false,
+    feedbackNumber = 0, feedbackPersistent = false, noticeGuide = {},
     viewportMeasure = { AbsoluteSize = { Y = 200 } },
-    stage = { Position = { Y = { Offset = 60 } }, Size = { Y = { Offset = -60 } }, CanvasPosition = 178 },
+    stage = { Position = { Y = { Offset = 60 } }, Size = { Y = { Offset = -60 } }, CanvasPosition = 178, CanvasSize = { Y = { Offset = 500 } }, AbsoluteSize = { Y = 96 } },
     Layout = { headerHeight = 60 },
     Vector2 = { new = function(x, y) return { X = x, Y = y } end },
     UDim2 = {
@@ -33,13 +33,20 @@ local function check(viewportHeight, textHeight, expectedHeight)
     assert(env.feedback.CanvasSize.Y.Offset >= math.ceil(textHeight) + 12)
     assert(env.feedbackText.Size.Y.Offset == math.ceil(textHeight))
     assert(viewportHeight + env.stage.Size.Y.Offset >= 96)
-    assert(env.stage.Position.Y.Offset >= 12 + expectedHeight)
+    assert(env.stage.Position.Y.Offset >= 12 + expectedHeight + 2 + 20)
+    assert(env.noticeGuide.Position.Y.Offset + 20 <= env.stage.Position.Y.Offset)
+    local expectedGuide = math.ceil(textHeight) + 12 > expectedHeight
+        and "안내 안, 화면 옆 밀어 더 보기" or "화면 옆을 밀어 더 보기"
+    assert(env.noticeGuide.Visible and env.noticeGuide.Text == expectedGuide)
     assert(env.stage.CanvasPosition == 178)
 end
-check(200, 99.2, 86)
+check(200, 99.2, 64)
 assert(measuredWidth == 184 and persistent())
-check(200, 170, 86)
-check(260, 230, 146)
+check(200, 170, 64)
+check(200, 230, 64)
+check(260, 99.2, 112)
+check(260, 170, 124)
+check(260, 230, 124)
 local layout = require("../src/shared/CurioLayout")
 for _, screenHeight in { 200, 260 } do
     env.viewportMeasure.AbsoluteSize.Y = screenHeight
@@ -52,9 +59,20 @@ for _, screenHeight in { 200, 260 } do
 end
 -- Rotation gives the text more space without changing the main scroll position.
 env.feedback.AbsoluteSize.X = 260
-check(600, 28, 42)
-assert(measuredWidth == 248)
+env.stage.CanvasSize.Y.Offset = 80
+measuredHeight = 99.2
+resize()
+assert(measuredWidth == 248 and env.feedback.Size.Y.Offset == 112)
+assert(not env.noticeGuide.Visible)
+env.viewportMeasure.AbsoluteSize.Y = 200
+resize()
+assert(env.noticeGuide.Visible and env.noticeGuide.Text == "안내 안을 밀어 더 보기")
+measuredHeight = 28
+env.stage.CanvasSize.Y.Offset = 500
+resize()
+assert(env.noticeGuide.Visible and env.noticeGuide.Text == "화면 옆을 밀어 더 보기")
 env.feedback.Visible = false
 resize()
 assert(env.feedback.Size.Y.Offset == 42 and env.stage.Position.Y.Offset == 60 and env.stage.CanvasPosition == 178)
+assert(not env.noticeGuide.Visible)
 print("CurioFeedback: bounded header, complete scroll canvas and rotation passed with text service doubles")

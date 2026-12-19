@@ -673,3 +673,83 @@ end, [[
     invoke("disclose", "mark")
     assert(not feedback.Visible and statusMessage == "오류")
 ]])
+
+-- Confirmed reaction survives another successful action within the same trade.
+scenario(function(action, count)
+    if count == 1 then return {ok = true, state = watchBefore} end
+    if count == 2 then return {ok = true, state = watchAfter, message = "발견!"} end
+    if count == 3 then coroutine.yield(); return {ok = true, state = watchAfter, message = "손님에게 알려줬어요."} end
+    return {ok = true, state = {phase = "waiting", itemId = "musicBox", discovered = {mark = false, repair = false}}}
+end, [[
+    invoke("get")
+    stage.Visible = true
+    invoke("answer", {clue = "mark", answer = "star"})
+    feedbackPersistent = true
+    feedbackNumber += 1
+    feedback.CanvasPosition = 35
+    local request = coroutine.create(function() invoke("disclose", "mark") end)
+    assert(coroutine.resume(request))
+    assert(not feedback.Visible)
+    advance(8)
+    assert(coroutine.resume(request))
+    assert(feedback.Visible and feedback.CanvasPosition == 35)
+    assert(string.find(feedbackText.Text, "별 모양을 찾았네요", 1, true))
+    assert(speech.Text == "손님에게 알려줬어요.")
+    invoke("next")
+    assert(not feedback.Visible)
+]])
+-- A lost response clears the previous reaction and recovery does not replay it.
+scenario(function(action, count)
+    if count == 1 then return {ok = true, state = watchBefore} end
+    if count == 2 then return {ok = true, state = watchAfter, message = "발견!"} end
+    if count == 3 then error("response lost") end
+    return {ok = true, state = watchAfter}
+end, [[
+    invoke("get")
+    stage.Visible = true
+    invoke("answer", {clue = "mark", answer = "star"})
+    feedbackPersistent = true
+    feedbackNumber += 1
+    invoke("disclose", "mark")
+    assert(recovering and not feedback.Visible)
+    advance(2)
+    assert(not recovering and not feedback.Visible and state.discovered.mark)
+]])
+
+-- Other clue feedback remains readable while the earlier reaction is retained.
+scenario(function(action, count)
+    if count == 1 then return {ok = true, state = watchBefore} end
+    if count == 2 then return {ok = true, state = watchAfter, message = "발견!"} end
+    return {ok = true, state = watchAfter, message = "다시 살펴봐요!"}
+end, [[
+    invoke("get")
+    stage.Visible = true
+    invoke("answer", {clue = "mark", answer = "star"})
+    feedbackPersistent = true
+    feedbackNumber += 1
+    invoke("answer", {clue = "repair", answer = "1"})
+    assert(feedback.Visible and string.find(feedbackText.Text, "별 모양을 찾았네요", 1, true))
+    assert(speech.Text == "다시 살펴봐요!")
+]])
+-- Closing while a later action is pending retains the notice scroll in the double.
+scenario(function(action, count)
+    if count == 1 then return {ok = true, state = watchBefore} end
+    if count == 2 then return {ok = true, state = watchAfter} end
+    coroutine.yield()
+    return {ok = true, state = watchAfter, message = "알려줬어요."}
+end, [[
+    invoke("get")
+    stage.Visible = true
+    invoke("answer", {clue = "mark", answer = "star"})
+    feedbackPersistent = true
+    feedbackNumber += 1
+    feedback.CanvasPosition = 31
+    local request = coroutine.create(function() invoke("disclose", "mark") end)
+    assert(coroutine.resume(request))
+    stage.Visible = false
+    syncFeedbackVisibility()
+    assert(coroutine.resume(request) and not feedback.Visible)
+    stage.Visible = true
+    syncFeedbackVisibility()
+    assert(feedback.Visible and feedback.CanvasPosition == 31)
+]])
