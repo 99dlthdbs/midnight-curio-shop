@@ -67,7 +67,7 @@ remote.OnServerInvoke = function(player, action, value, expectedVersion)
 	session.tokens -= 1
 	if type(action) ~= "string" or #action > 32 then return { ok = false, message = "알 수 없는 요청이에요." } end
 	if action == "get" then
-		local messages = { general = "350코인에 팔았어요!", collector = "500코인에 팔았어요!", display = "오르골을 가게에 전시했어요!", declined = "이번에는 사지 않았어요." }
+		local messages = { general = "오르골을 팔았어요!", collector = "오르골을 팔았어요!", display = "오르골을 가게에 전시했어요!", declined = "이번에는 사지 않았어요." }
 		local message = session.state.phase == "waiting" and "손님: 안녕하세요! 이 물건 좀 봐 주실래요?" or messages[session.state.result]
 		if not message and session.state.phase == "night" then
 			local item = session.state.purchasePrice and (session.state.purchasePrice .. "코인에 산 오르골을") or "오르골을"
