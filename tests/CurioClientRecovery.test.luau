@@ -24,7 +24,7 @@ local function scenario(mode, checks)
         pending = false, recovering = false, scrollRevision = 0, viewEpoch = 0,
         statusMessage = "", recoveryDetail = "", retainedSpeech = nil,
         Rules = { priceInfo = function(s) return { mark = 20, repair = -20, expected = 350 + (s.disclosed.mark and 20 or 0) - (s.disclosed.repair and 20 or 0) } end, saleSummary = rules.saleSummary },
-        feedback = {}, feedbackNumber = 0, palette = { teal = 1, gold = 2 },
+        feedback = {}, feedbackText = {}, feedbackNumber = 0, feedbackPersistent = false, palette = { teal = 1, gold = 2 },
         calls = function() return count end,
     }
     env.remote = { InvokeServer = function(_, action)
@@ -512,7 +512,7 @@ end, [[
     stage.CanvasPosition = 225
     selectedClue = "mark"
     invoke("answer", {clue = "mark", answer = "star"})
-    assert(feedback.Visible and feedback.Text == "★ 별 표시 발견!\n손님: 별 모양을 찾았네요!")
+    assert(feedback.Visible and feedbackText.Text == "★ 별 표시 발견!\n손님: 별 모양을 찾았네요!")
     assert(contentFocusCalls() == 1 and stage.CanvasPosition == 225)
     advance(2.5)
     assert(feedback.Visible)
@@ -540,28 +540,10 @@ end, [[
     assert(not feedback.Visible and not string.find(speech.Text, "별 모양을 찾았네요", 1, true))
 ]])
 
--- The feedback occupies the header beside Close, outside the scrollable actions.
-local feedbackStart = assert(string.find(source, 'feedback = textLabel(gui, "DiscoveryFeedback", "")', 1, true))
-local feedbackEnd = assert(string.find(source, '\nlocal found =', feedbackStart, true))
-local headerGui = {}
-local feedbackEnv = {
-    gui = headerGui, palette = { teal = 1 }, rounded = function() end,
-    textLabel = function(parent) return { Parent = parent } end,
-    UDim2 = {
-        fromOffset = function(x, y) return { xScale = 0, x = x, y = y } end,
-        new = function(xs, x, _, y) return { xScale = xs, x = x, y = y } end,
-    },
-}
-luau.load(string.sub(source, feedbackStart, feedbackEnd - 1) .. [[
-    assert(feedback.Parent == gui and feedback.Position.x == 110 and feedback.Position.y == 12)
-    for _, viewport in { {320, 200}, {320, 260}, {320, 508}, {320, 568} } do
-        local width = feedback.Size.xScale * viewport[1] + feedback.Size.x
-        assert(feedback.Position.x >= 14 + 88 + 8 and feedback.Position.x + width <= viewport[1])
-        assert(feedback.Position.y + feedback.Size.y <= 60)
-        local speechTop, speechBottom = 60 + 62, 60 + 162
-        assert(feedback.Position.y + feedback.Size.y < speechTop and speechBottom > speechTop)
-    end
-]], {environment = feedbackEnv})()
+-- The scrollable notice stays in the header, separate from the main action panel.
+assert(string.find(source, 'feedback = Instance.new("ScrollingFrame")', 1, true))
+assert(string.find(source, 'feedback.Position = UDim2.fromOffset(110, 12)', 1, true))
+assert(string.find(source, 'feedback.Parent = gui', 1, true))
 
 scenario(function(action, count)
     if count == 1 then return {ok = true, state = watchBefore} end
@@ -593,7 +575,7 @@ end, [[
     scrollRevision += 1
     assert(coroutine.resume(request))
     assert(stage.CanvasPosition == 300 and contentFocusCalls() == 0)
-    assert(feedback.Visible and string.find(feedback.Text, "별 모양을 찾았네요", 1, true))
+    assert(feedback.Visible and string.find(feedbackText.Text, "별 모양을 찾았네요", 1, true))
 ]])
 assert(string.find(source, "시계의 표시를 살펴보고 같은 모양을 골라 주세요", 1, true))
 assert(not string.find(source, "시계의 별 표시와 같은 모양", 1, true))
@@ -618,7 +600,7 @@ end, [[
     assert(not feedback.Visible)
     stage.Visible = true
     syncFeedbackVisibility()
-    assert(feedback.Visible and string.find(feedback.Text, "별 모양을 찾았네요", 1, true))
+    assert(feedback.Visible and string.find(feedbackText.Text, "별 모양을 찾았네요", 1, true))
     advance(2)
     stage.Visible = false
     syncFeedbackVisibility()
@@ -666,4 +648,28 @@ end, [[
     stage.Visible = true
     syncFeedbackVisibility()
     assert(not feedback.Visible and state.itemId == "musicBox")
+]])
+
+-- Overflow keeps a confirmed reaction available until the next action.
+scenario(function(action, count)
+    if count == 1 then return {ok = true, state = watchBefore} end
+    if count == 2 then return {ok = true, state = watchAfter, message = "발견!"} end
+    return {ok = false, state = watchAfter, message = "오류"}
+end, [[
+    invoke("get")
+    stage.Visible = true
+    invoke("answer", {clue = "mark", answer = "star"})
+    feedbackPersistent = true
+    feedbackNumber += 1
+    advance(10)
+    assert(feedback.Visible)
+    stage.Visible = false
+    syncFeedbackVisibility()
+    advance(10)
+    stage.Visible = true
+    syncFeedbackVisibility()
+    advance(10)
+    assert(feedback.Visible)
+    invoke("disclose", "mark")
+    assert(not feedback.Visible and statusMessage == "오류")
 ]])

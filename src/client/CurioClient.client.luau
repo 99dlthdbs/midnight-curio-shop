@@ -118,7 +118,7 @@ recoveryNotice.Size = UDim2.new(1, -124, 0, 42)
 recoveryNotice.TextSize = 14
 recoveryNotice.ZIndex = 10
 recoveryNotice.Visible = false
-local feedback, syncFeedbackVisibility, resizeFeedback
+local feedback, feedbackText, syncFeedbackVisibility, resizeFeedback
 local function updateHeaderNotice()
 	if feedback and (not stage.Visible or pending or recovering) then feedback.Visible = false end
 	recoveryNotice.Visible = stage.Visible and recovering
@@ -292,6 +292,7 @@ local characterDescendantConnection
 local playerListWasEnabled
 local selectedClue
 local feedbackNumber = 0
+local feedbackPersistent = false
 local focusContent, focusInitial, focusMessage
 local scrollRevision, initialScrollRevision, viewScrollRevision, viewEpoch = 0, nil, nil, 0
 local function hideAvatarPart(item)
@@ -393,15 +394,32 @@ task.spawn(function()
 	inspectPrompt.Triggered:Connect(enterAppraisal)
 end)
 
-feedback = textLabel(gui, "DiscoveryFeedback", "")
+local viewportMeasure = Instance.new("Frame")
+viewportMeasure.Name = "ViewportMeasure"
+viewportMeasure.Size = UDim2.fromScale(1, 1)
+viewportMeasure.BackgroundTransparency = 1
+viewportMeasure.BorderSizePixel = 0
+viewportMeasure.Active = false
+viewportMeasure.Parent = gui
+feedback = Instance.new("ScrollingFrame")
+feedback.Name = "DiscoveryFeedback"
 feedback.Position = UDim2.fromOffset(110, 12)
 feedback.Size = UDim2.new(1, -124, 0, 42)
-feedback.TextSize = 14
-feedback.BackgroundTransparency = 0
 feedback.BackgroundColor3 = palette.teal
+feedback.BorderSizePixel = 0
+feedback.ScrollBarThickness = 4
+feedback.ScrollingDirection = Enum.ScrollingDirection.Y
+feedback.CanvasSize = UDim2.fromOffset(0, 0)
 feedback.Visible = false
 feedback.ZIndex = 10
+feedback.Parent = gui
 rounded(feedback)
+feedbackText = textLabel(feedback, "Text", "")
+feedbackText.Position = UDim2.fromOffset(4, 6)
+feedbackText.Size = UDim2.new(1, -12, 0, 0)
+feedbackText.TextSize = 14
+feedbackText.TextYAlignment = Enum.TextYAlignment.Top
+feedbackText.ZIndex = 11
 local found = textLabel(stage, "FoundClues", "")
 found.AnchorPoint = Vector2.new(1, 0)
 found.Position = UDim2.new(1, -14, 0, 60)
@@ -411,19 +429,27 @@ found.BackgroundColor3 = palette.cream
 found.Visible = false
 rounded(found)
 resizeFeedback = function()
-	local height = 42
+	local height, contentHeight = 42, 42
 	if feedback.Visible then
-		local width = feedback.AbsoluteSize.X
-		if width < 1 then return end
-		local measured = TextService:GetTextSize(feedback.Text, feedback.TextSize, feedback.Font, Vector2.new(math.max(1, width - 12), 10000)).Y
-		height = math.max(height, math.ceil(measured) + 12)
+		local width, viewportHeight = feedback.AbsoluteSize.X, viewportMeasure.AbsoluteSize.Y
+		if width < 1 or viewportHeight < 1 then return end
+		local measured = TextService:GetTextSize(feedbackText.Text, feedbackText.TextSize, feedbackText.Font, Vector2.new(math.max(1, width - 12), 10000)).Y
+		contentHeight = math.max(42, math.ceil(measured) + 12)
+		height = math.min(contentHeight, math.max(42, viewportHeight - 114))
+		feedbackText.Size = UDim2.new(1, -12, 0, math.ceil(measured))
+		if contentHeight > height and not feedbackPersistent then
+			feedbackPersistent = true
+			feedbackNumber += 1
+		end
 	end
+	feedback.CanvasSize = UDim2.fromOffset(0, contentHeight)
 	local headerHeight = math.max(Layout.headerHeight, height + 18)
 	if feedback.Size.Y.Offset ~= height then feedback.Size = UDim2.new(1, -124, 0, height) end
 	if stage.Position.Y.Offset ~= headerHeight then stage.Position = UDim2.fromOffset(0, headerHeight) end
 	if stage.Size.Y.Offset ~= -headerHeight then stage.Size = UDim2.new(1, 0, 1, -headerHeight) end
 end
 feedback:GetPropertyChangedSignal("AbsoluteSize"):Connect(resizeFeedback)
+viewportMeasure:GetPropertyChangedSignal("AbsoluteSize"):Connect(resizeFeedback)
 -- Stack the status row, message and clue controls so 320px-wide screens do not overlap.
 local positions, lastViewportHeight
 local function reflow()
@@ -577,6 +603,7 @@ local feedbackRemaining, feedbackStarted
 local function clearFeedback()
 	feedbackNumber += 1
 	feedbackRemaining, feedbackStarted = nil, nil
+	feedbackPersistent = false
 	feedback.Visible = false
 	updateHeaderNotice()
 end
@@ -584,7 +611,7 @@ syncFeedbackVisibility = function()
 	if not feedbackRemaining then return end
 	if not stage.Visible or pending or recovering then
 		if feedbackStarted then
-			feedbackRemaining = math.max(0, feedbackRemaining - (os.clock() - feedbackStarted))
+			if not feedbackPersistent then feedbackRemaining = math.max(0, feedbackRemaining - (os.clock() - feedbackStarted)) end
 			feedbackStarted = nil
 			feedbackNumber += 1
 		end
@@ -594,9 +621,11 @@ syncFeedbackVisibility = function()
 		feedback.Visible = true
 		feedbackNumber += 1
 		local thisFeedback = feedbackNumber
-		task.delay(feedbackRemaining, function()
-			if feedbackNumber == thisFeedback then clearFeedback() end
-		end)
+		if not feedbackPersistent then
+			task.delay(feedbackRemaining, function()
+				if feedbackNumber == thisFeedback then clearFeedback() end
+			end)
+		end
 	end
 	updateHeaderNotice()
 end
@@ -694,9 +723,10 @@ invoke = function(action, value)
 	if action == "answer" and result.ok and state then
 		correct = not wasFound and state.discovered[value.clue]
 		local watchReaction = correct and state.itemId == "pocketWatch" and value.clue == "mark"
-		feedback.Text = watchReaction and "★ 별 표시 발견!\n손님: 별 모양을 찾았네요!"
+		feedbackText.Text = watchReaction and "★ 별 표시 발견!\n손님: 별 모양을 찾았네요!"
 			or (correct and (value.clue == "mark" and "★ 표시 발견!" or "★ 고친 자국 발견!") or "다시 살펴봐요!")
 		feedback.BackgroundColor3 = correct and palette.teal or palette.gold
+		feedback.CanvasPosition = Vector2.zero
 		feedbackRemaining = watchReaction and 5 or 2.5
 		syncFeedbackVisibility()
 		if correct then selectedClue = nil end

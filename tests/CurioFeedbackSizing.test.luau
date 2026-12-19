@@ -3,10 +3,12 @@ local luau = require("@lune/luau")
 local source = fs.readFile("src/client/CurioClient.client.luau")
 local first = assert(string.find(source, "resizeFeedback = function()", 1, true))
 local last = assert(string.find(source, '\nfeedback:GetPropertyChangedSignal("AbsoluteSize")', first, true))
-local measuredHeight, measuredWidth = 55, nil
+local measuredHeight, measuredWidth = 99.2, nil
 local env = {
-    feedback = { Visible = true, Text = "★ 별 표시 발견!\n손님: 별 모양을 찾았네요!", TextSize = 14,
-        Font = "GothamBold", AbsoluteSize = { X = 196 }, Size = { Y = { Offset = 42 } } },
+    feedback = { Visible = true, AbsoluteSize = { X = 196 }, Size = { Y = { Offset = 42 } } },
+    feedbackText = { Text = "★ 별 표시 발견!\n손님: 별 모양을 찾았네요!", TextSize = 14, Font = "GothamBold" },
+    feedbackNumber = 0, feedbackPersistent = false,
+    viewportMeasure = { AbsoluteSize = { Y = 200 } },
     stage = { Position = { Y = { Offset = 60 } }, Size = { Y = { Offset = -60 } }, CanvasPosition = 178 },
     Layout = { headerHeight = 60 },
     Vector2 = { new = function(x, y) return { X = x, Y = y } end },
@@ -20,23 +22,39 @@ local env = {
         return { Y = measuredHeight }
     end },
 }
-local resize = luau.load(string.sub(source, first, last - 1) .. [[
-    resizeFeedback()
-    assert(feedback.Size.Y.Offset == 67)
-    assert(stage.Position.Y.Offset == 85 and stage.Size.Y.Offset == -85)
-    assert(stage.Position.Y.Offset >= 12 + feedback.Size.Y.Offset)
-    assert(stage.CanvasPosition == 178)
-    return resizeFeedback
+local resize, persistent = luau.load(string.sub(source, first, last - 1) .. [[
+    return resizeFeedback, function() return feedbackPersistent end
 ]], { environment = env })()
-assert(measuredWidth == 184)
-measuredHeight = 28
+local function check(viewportHeight, textHeight, expectedHeight)
+    env.viewportMeasure.AbsoluteSize.Y = viewportHeight
+    measuredHeight = textHeight
+    resize()
+    assert(env.feedback.Size.Y.Offset == expectedHeight)
+    assert(env.feedback.CanvasSize.Y.Offset >= math.ceil(textHeight) + 12)
+    assert(env.feedbackText.Size.Y.Offset == math.ceil(textHeight))
+    assert(viewportHeight + env.stage.Size.Y.Offset >= 96)
+    assert(env.stage.Position.Y.Offset >= 12 + expectedHeight)
+    assert(env.stage.CanvasPosition == 178)
+end
+check(200, 99.2, 86)
+assert(measuredWidth == 184 and persistent())
+check(200, 170, 86)
+check(260, 230, 146)
+local layout = require("../src/shared/CurioLayout")
+for _, screenHeight in { 200, 260 } do
+    env.viewportMeasure.AbsoluteSize.Y = screenHeight
+    measuredHeight = 230
+    resize()
+    local panelHeight = screenHeight + env.stage.Size.Y.Offset
+    local positions = layout.vertical(panelHeight, 42, 100, true, true, true)
+    local scroll = layout.ensureActionsVisible(positions, panelHeight, 0, true)
+    assert(positions.actionsTop >= scroll and positions.actionsTop + 72 <= scroll + panelHeight)
+end
+-- Rotation gives the text more space without changing the main scroll position.
 env.feedback.AbsoluteSize.X = 260
-resize()
-assert(measuredWidth == 248 and env.feedback.Size.Y.Offset == 42 and env.stage.Position.Y.Offset == 60)
-measuredHeight = 55
-env.feedback.AbsoluteSize.X = 196
-resize()
+check(600, 28, 42)
+assert(measuredWidth == 248)
 env.feedback.Visible = false
 resize()
 assert(env.feedback.Size.Y.Offset == 42 and env.stage.Position.Y.Offset == 60 and env.stage.CanvasPosition == 178)
-print("CurioFeedback: measured height, resize and reset passed with text service doubles")
+print("CurioFeedback: bounded header, complete scroll canvas and rotation passed with text service doubles")
