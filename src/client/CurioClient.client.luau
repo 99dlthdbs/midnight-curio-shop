@@ -412,7 +412,18 @@ rounded(found)
 -- Stack the status row, message and clue controls so 320px-wide screens do not overlap.
 local positions, lastViewportHeight
 local function positionFeedback()
-	feedback.Position = UDim2.new(0.5, 0, 0, stage.CanvasPosition.Y + math.min(60, stage.AbsoluteSize.Y / 2))
+	local scroll, height = stage.CanvasPosition.Y, stage.AbsoluteSize.Y
+	local center = scroll + math.min(60, height / 2)
+	local speechTop = speech.Position.Y.Offset
+	local speechBottom = speechTop + speech.Size.Y.Offset
+	if center - 36 < speechBottom and center + 36 > speechTop then
+		if speechBottom + 8 + 72 <= scroll + height then
+			center = speechBottom + 8 + 36
+		elseif speechTop - 8 - 72 >= scroll then
+			center = speechTop - 8 - 36
+		end
+	end
+	feedback.Position = UDim2.new(0.5, 0, 0, center)
 end
 local function reflow()
 	local width, height = stage.AbsoluteSize.X, stage.AbsoluteSize.Y

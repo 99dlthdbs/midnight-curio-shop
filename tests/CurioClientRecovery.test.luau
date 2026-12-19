@@ -541,15 +541,23 @@ end, [[
 local positionStart = assert(string.find(source, "local function positionFeedback()", 1, true))
 local positionEnd = assert(string.find(source, "\nlocal function reflow()", positionStart, true))
 local positionEnv = {
-    stage = { CanvasPosition = { Y = 225 }, AbsoluteSize = { Y = 260 } },
-    feedback = {}, UDim2 = { new = function(_, _, _, y) return { Y = y } end }, math = math,
+    stage = { CanvasPosition = { Y = 178 }, AbsoluteSize = { Y = 260 } },
+    feedback = {}, speech = { Position = { Y = { Offset = 62 } }, Size = { Y = { Offset = 46 } } },
+    UDim2 = { new = function(_, _, _, y) return { Y = y } end }, math = math,
 }
 luau.load(string.sub(source, positionStart, positionEnd - 1) .. [[
     positionFeedback()
-    assert(feedback.Position.Y == 285)
+    assert(feedback.Position.Y == 238)
     stage.CanvasPosition.Y = 350
     positionFeedback()
     assert(feedback.Position.Y == 410)
+    for _, height in { 508, 568 } do
+        stage.CanvasPosition.Y = 0
+        stage.AbsoluteSize.Y = height
+        positionFeedback()
+        assert(feedback.Position.Y - 36 >= 108 + 8)
+        assert(feedback.Position.Y + 36 <= height)
+    end
 ]], {environment = positionEnv})()
 
 scenario(function(action, count)
