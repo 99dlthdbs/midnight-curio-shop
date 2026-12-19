@@ -5,7 +5,7 @@ function Rules.itemId(state)
 end
 
 function Rules.itemName(state)
-	return Rules.itemId(state) == "pocketWatch" and "별무늬 회중시계" or "오르골"
+	return Rules.itemId(state) == "pocketWatch" and "오래된 회중시계" or "오르골"
 end
 
 function Rules.itemObject(state)

@@ -505,11 +505,16 @@ scenario(function(action, count)
     return {ok = true, state = watchAfter, message = "발견!"}
 end, [[
     invoke("get")
+    stage.Visible = true
+    stage.CanvasPosition = 225
+    selectedClue = "mark"
     invoke("answer", {clue = "mark", answer = "star"})
-    assert(feedback.Visible and feedback.Text == "★ 별 표시 발견!")
-    assert(speech.Text == "손님: 별 모양을 찾았네요!")
+    assert(feedback.Visible and feedback.Text == "★ 별 표시 발견!\n손님: 별 모양을 찾았네요!")
+    assert(contentFocusCalls() == 1 and stage.CanvasPosition == 225)
     advance(2.5)
-    assert(speech.Text == "찾은 단서를 살펴보세요.")
+    assert(feedback.Visible)
+    advance(2.5)
+    assert(not feedback.Visible)
 ]])
 scenario(function(action, count)
     if count == 1 then return {ok = true, state = watchBefore} end
@@ -531,3 +536,53 @@ end, [[
     invoke("answer", {clue = "mark", answer = "star"})
     assert(not feedback.Visible and not string.find(speech.Text, "별 모양을 찾았네요", 1, true))
 ]])
+
+-- The feedback follows the viewport while scrolled, including a 260px-high view.
+local positionStart = assert(string.find(source, "local function positionFeedback()", 1, true))
+local positionEnd = assert(string.find(source, "\nlocal function reflow()", positionStart, true))
+local positionEnv = {
+    stage = { CanvasPosition = { Y = 225 }, AbsoluteSize = { Y = 260 } },
+    feedback = {}, UDim2 = { new = function(_, _, _, y) return { Y = y } end }, math = math,
+}
+luau.load(string.sub(source, positionStart, positionEnd - 1) .. [[
+    positionFeedback()
+    assert(feedback.Position.Y == 285)
+    stage.CanvasPosition.Y = 350
+    positionFeedback()
+    assert(feedback.Position.Y == 410)
+]], {environment = positionEnv})()
+
+scenario(function(action, count)
+    if count == 1 then return {ok = true, state = watchBefore} end
+    if count == 2 then return {ok = true, state = watchAfter, message = "발견!"} end
+    return {ok = false, state = watchAfter, message = "저장에 실패했어요."}
+end, [[
+    invoke("get")
+    invoke("answer", {clue = "mark", answer = "star"})
+    assert(feedback.Visible)
+    invoke("disclose", "mark")
+    assert(not feedback.Visible and statusMessage == "저장에 실패했어요.")
+    advance(5)
+    assert(not feedback.Visible and statusMessage == "저장에 실패했어요.")
+]])
+
+scenario(function(action, count)
+    if count == 1 then return {ok = true, state = watchBefore} end
+    coroutine.yield()
+    return {ok = true, state = watchAfter, message = "발견!"}
+end, [[
+    invoke("get")
+    stage.Visible = true
+    stage.CanvasPosition = 225
+    selectedClue = "mark"
+    local request = coroutine.create(function() invoke("answer", {clue = "mark", answer = "star"}) end)
+    assert(coroutine.resume(request))
+    stage.CanvasPosition = 300
+    scrollRevision += 1
+    assert(coroutine.resume(request))
+    assert(stage.CanvasPosition == 300 and contentFocusCalls() == 0)
+    assert(feedback.Visible and string.find(feedback.Text, "별 모양을 찾았네요", 1, true))
+]])
+assert(string.find(source, "시계의 표시를 살펴보고 같은 모양을 골라 주세요", 1, true))
+assert(not string.find(source, "시계의 별 표시와 같은 모양", 1, true))
+assert(string.find(source, "item.LocalTransparencyModifier = 0", 1, true))

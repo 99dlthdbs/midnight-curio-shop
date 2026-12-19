@@ -392,14 +392,14 @@ end)
 local feedback = textLabel(stage, "DiscoveryFeedback", "")
 feedback.AnchorPoint = Vector2.new(0.5, 0.5)
 feedback.Position = UDim2.fromScale(0.5, 0.35)
-feedback.Size = UDim2.new(0.6, 0, 0, 54)
+feedback.Size = UDim2.new(0.9, 0, 0, 72)
 feedback.BackgroundTransparency = 0
 feedback.BackgroundColor3 = palette.teal
 feedback.Visible = false
 feedback.ZIndex = 5
 rounded(feedback)
 local feedbackLimit = Instance.new("UISizeConstraint")
-feedbackLimit.MaxSize = Vector2.new(390, 54)
+feedbackLimit.MaxSize = Vector2.new(390, 72)
 feedbackLimit.Parent = feedback
 local found = textLabel(stage, "FoundClues", "")
 found.AnchorPoint = Vector2.new(1, 0)
@@ -437,8 +437,8 @@ local function reflow()
 	tip.Position = UDim2.new(0.5, 0, 0, positions.tipTop)
 	tip.Size = UDim2.new(0.9, 0, 0, 40)
 	if selectedClue then
-		local clueTip = selectedClue == "mark" and (isWatch(state) and "시계의 별 표시와 같은 모양을 골라요" or "뚜껑의 표시와 같은 모양을 골라요") or "수선 자국은 몇 줄일까요?"
-		tip.Text = (isWatch(state) and "별무늬 회중시계 · " or "") .. (height < 280 and (clueTip .. "\n옆 여백을 밀어 보기를 봐요") or clueTip)
+		local clueTip = selectedClue == "mark" and (isWatch(state) and "시계의 표시를 살펴보고 같은 모양을 골라 주세요" or "뚜껑의 표시와 같은 모양을 골라요") or "수선 자국은 몇 줄일까요?"
+		tip.Text = (isWatch(state) and "오래된 회중시계 · " or "") .. (height < 280 and (clueTip .. "\n옆 여백을 밀어 보기를 봐요") or clueTip)
 	end
 	actions.AnchorPoint = Vector2.new(0.5, 0)
 	actions.Position = UDim2.new(0.5, 0, 0, positions.actionsTop)
@@ -533,6 +533,7 @@ task.spawn(function()
 	for _, item in displayModel:GetDescendants() do
 		if item:IsA("BasePart") then
 			item.Anchored = true
+			item.LocalTransparencyModifier = 0
 			item.CanCollide, item.CanTouch, item.CanQuery = false, false, false
 		else
 			item:Destroy()
@@ -564,7 +565,6 @@ end
 local offer = 320
 local render
 local requestNumber = 0
-local reactionSpeech, reactionNumber = nil, 0
 local initializationFinished, waitingExpired = false, false
 local recoveryNumber = 0
 local recoveryScrollRevision, recoveryView
@@ -597,13 +597,10 @@ local function startRecovery(requestScrollRevision, requestView)
 end
 invoke = function(action, value)
 	if waitingExpired or pending or (recovering and action ~= "get") then return end
-	if reactionSpeech then
-		if speech.Text == reactionSpeech then speech.Text = "찾은 단서를 살펴보세요." end
+	if feedback.Visible then
 		feedback.Visible = false
 		feedbackNumber += 1
 	end
-	reactionSpeech = nil
-	reactionNumber += 1
 	local initialRequest = action == "get" and state == nil
 	local previousPhase = state and state.phase
 	local previousExpected = state and (previousPhase == "negotiate" or previousPhase == "counter") and Rules.priceInfo(state).expected
@@ -664,11 +661,13 @@ invoke = function(action, value)
 		correct = not wasFound and state.discovered[value.clue]
 		feedbackNumber += 1
 		local thisFeedback = feedbackNumber
-		feedback.Text = correct and (value.clue == "mark" and (state.itemId == "pocketWatch" and "★ 별 표시 발견!" or "★ 표시 발견!") or "★ 고친 자국 발견!") or "다시 살펴봐요!"
+		local watchReaction = correct and state.itemId == "pocketWatch" and value.clue == "mark"
+		feedback.Text = watchReaction and "★ 별 표시 발견!\n손님: 별 모양을 찾았네요!"
+			or (correct and (value.clue == "mark" and "★ 표시 발견!" or "★ 고친 자국 발견!") or "다시 살펴봐요!")
 		feedback.BackgroundColor3 = correct and palette.teal or palette.gold
 		feedback.Visible = true
 		if correct then selectedClue = nil end
-		task.delay(2.5, function() if feedbackNumber == thisFeedback then feedback.Visible = false end end)
+		task.delay(watchReaction and 5 or 2.5, function() if feedbackNumber == thisFeedback then feedback.Visible = false end end)
 	end
 	local samePhase = state and previousPhase and state.phase == previousPhase
 	local changedPriceContext = samePhase and (state.phase == "negotiate" or state.phase == "counter")
@@ -683,26 +682,16 @@ invoke = function(action, value)
 		speech.Text = result.message or ""
 	end
 	if changedPriceContext or changedNightContext then speech.Text = result.message or "" end
-	if correct and state.itemId == "pocketWatch" and value.clue == "mark" then
-		reactionSpeech = "손님: 별 모양을 찾았네요!"
-		speech.Text = reactionSpeech
-		local thisReaction = reactionNumber
-		task.delay(2.5, function()
-			if reactionNumber ~= thisReaction then return end
-			if reactionSpeech and speech.Text == reactionSpeech then speech.Text = "찾은 단서를 살펴보세요." end
-			reactionSpeech = nil
-		end)
-	end
 	if result.ok and state then
 		local summary = Rules.saleSummary(state)
-		if summary then speech.Text = (state.itemId == "pocketWatch" and "별무늬 회중시계를" or "오르골을") .. " 팔았어요!\n" .. summary end
+		if summary then speech.Text = (state.itemId == "pocketWatch" and "오래된 회중시계를" or "오르골을") .. " 팔았어요!\n" .. summary end
 	end
 	if changedNightContext and action ~= "get" then
-		local item = state.itemId == "pocketWatch" and "별무늬 회중시계를" or "오르골을"
+		local item = state.itemId == "pocketWatch" and "오래된 회중시계를" or "오르골을"
 		speech.Text ..= state.observed and ("\n" .. item .. " 진열장에 넣어보세요.") or ("\n" .. item .. " 열어보세요.")
 	end
 	if (not samePhase or changedPriceContext) and action == "get" and result.ok and state
-		and (result.message == "손님의 오르골을 살펴보세요." or result.message == "손님의 별무늬 회중시계를 살펴보세요.") then
+		and (result.message == "손님의 오르골을 살펴보세요." or result.message == "손님의 오래된 회중시계를 살펴보세요.") then
 		if state.phase == "negotiate" then speech.Text = "손님에게 가격을 제안해 보세요."
 		elseif state.phase == "counter" then speech.Text = "손님의 역제안을 살펴보세요." end
 	end
@@ -801,7 +790,7 @@ render = function()
 				end
 			end
 		else
-			tip.Text = (watch and "별무늬 회중시계" or "오르골") .. " · 밀어서 돌려봐요 · 감정 점수는 가격에 영향이 없어요"
+			tip.Text = (watch and "오래된 회중시계" or "오르골") .. " · 밀어서 돌려봐요 · 감정 점수는 가격에 영향이 없어요"
 			local function clue(key, name, initial, share)
 				local discovered, shared = state.discovered[key], state.disclosed[key]
 				local caption = not discovered and initial or (shared and (share .. " ✓") or (share .. " 알리기"))
