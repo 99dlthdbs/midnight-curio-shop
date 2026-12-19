@@ -496,3 +496,38 @@ assert(clickEnv.speech.Text == "기존 안내" and clickEnv.stage.CanvasPosition
 clickHandler()
 assert(clickEnv.speech.Text == "다시 접속해 주세요." and clickEnv.stage.CanvasPosition == 0)
 print("CurioClient: initial and recovery deadlines passed")
+
+-- A watch reaction follows only the confirmed first answer, never a recovery snapshot.
+local watchBefore = {phase = "inspect", itemId = "pocketWatch", discovered = {mark = false, repair = false}}
+local watchAfter = {phase = "inspect", itemId = "pocketWatch", discovered = {mark = true, repair = false}}
+scenario(function(action, count)
+    if count == 1 then return {ok = true, state = watchBefore} end
+    return {ok = true, state = watchAfter, message = "발견!"}
+end, [[
+    invoke("get")
+    invoke("answer", {clue = "mark", answer = "star"})
+    assert(feedback.Visible and feedback.Text == "★ 별 표시 발견!")
+    assert(speech.Text == "손님: 별 모양을 찾았네요!")
+    advance(2.5)
+    assert(speech.Text == "찾은 단서를 살펴보세요.")
+]])
+scenario(function(action, count)
+    if count == 1 then return {ok = true, state = watchBefore} end
+    if count == 2 then error("answer committed but response lost") end
+    return {ok = true, state = watchAfter}
+end, [[
+    invoke("get")
+    invoke("answer", {clue = "mark", answer = "star"})
+    advance(2)
+    assert(state.discovered.mark and not recovering)
+    assert(not string.find(speech.Text, "별 모양을 찾았네요", 1, true))
+    assert(not feedback.Visible)
+]])
+scenario(function(action, count)
+    if count == 1 then return {ok = true, state = watchAfter} end
+    return {ok = false, state = watchAfter, message = "이미 찾은 단서예요."}
+end, [[
+    invoke("get")
+    invoke("answer", {clue = "mark", answer = "star"})
+    assert(not feedback.Visible and not string.find(speech.Text, "별 모양을 찾았네요", 1, true))
+]])

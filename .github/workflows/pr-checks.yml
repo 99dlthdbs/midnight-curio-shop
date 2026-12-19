@@ -64,5 +64,9 @@ jobs:
           echo "$RUNNER_TEMP/curio-tools" >> "$GITHUB_PATH"
       - name: Build Roblox place
         run: rojo build default.project.json -o "$RUNNER_TEMP/midnight-curio.rbxlx"
-      - name: Test trade rules
-        run: lune run tests/CurioRules.test.luau
+      - name: Test trade, persistence, recovery and layout
+        run: |
+          lune run tests/CurioRules.test.luau
+          lune run tests/CurioServer.mock.test.luau
+          lune run tests/CurioClientRecovery.test.luau
+          lune run tests/CurioLayout.test.luau

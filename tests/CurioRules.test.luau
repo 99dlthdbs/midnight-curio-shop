@@ -149,7 +149,7 @@ act(legacy, "display")
 legacy.displayed, legacy.purchasePrice = nil, nil
 assert(Rules.validState(legacy))
 act(legacy, "next")
-assert(legacy.displayed == 1)
+assert(legacy.displayed == nil)
 local declined = Rules.newState()
 declined.displayed = 2
 act(declined, "decline")
@@ -234,3 +234,57 @@ act(collection, "observe")
 act(collection, "store")
 act(collection, "sell", "collector")
 assert(collection.displayed == 2)
+
+-- Item identity is server state: each outcome alternates only at next.
+for _, outcome in { "decline", "display", "general" } do
+	local s = Rules.newState(true)
+	s.legacy = { nested = { keep = true } }
+	assert(s.itemId == "musicBox")
+	act(s, "start")
+	if outcome == "decline" then
+		act(s, "decline")
+	else
+		act(s, "negotiate")
+		act(s, "offer", 350)
+		act(s, "observe")
+		act(s, "store")
+		act(s, outcome == "display" and "display" or "sell", outcome == "general" and "general" or nil)
+	end
+	local balance, displayed = s.money, s.displayed
+	assert(s.itemId == "musicBox")
+	act(s, "next")
+	assert(s.itemId == "pocketWatch" and s.money == balance and s.displayed == displayed and s.legacy.nested.keep)
+	act(s, "start")
+	act(s, "answer", { clue = "mark", answer = "diamond" })
+	assert(not s.discovered.mark and s.appraisalMistakes == 1)
+	act(s, "answer", { clue = "mark", answer = "star" })
+	assert(s.discovered.mark and not Rules.apply(s, "answer", { clue = "mark", answer = "star" }))
+	if outcome == "decline" then
+		act(s, "decline")
+	else
+		act(s, "answer", { clue = "repair", answer = "3" })
+		act(s, "negotiate")
+		act(s, "offer", 350)
+		act(s, "observe")
+		act(s, "store")
+		act(s, outcome == "display" and "display" or "sell", outcome == "general" and "general" or nil)
+		balance = balance - 350 + (outcome == "general" and 350 or 0)
+		displayed += outcome == "display" and 1 or 0
+	end
+	assert(s.money == balance and s.displayed == displayed)
+	act(s, "next")
+	assert(s.itemId == "musicBox" and s.money == balance and s.displayed == displayed)
+end
+local badItem = Rules.newState()
+badItem.itemId = "unknown"
+assert(not Rules.validState(badItem))
+local oldItem = Rules.newState()
+oldItem.itemId, oldItem.displayed = nil, nil
+act(oldItem, "negotiate")
+act(oldItem, "offer", 350)
+act(oldItem, "observe")
+act(oldItem, "store")
+act(oldItem, "display")
+assert(oldItem.itemId == nil and oldItem.displayed == nil and Rules.validState(oldItem))
+act(oldItem, "next")
+assert(oldItem.itemId == "pocketWatch" and oldItem.displayed == nil)

@@ -67,15 +67,16 @@ remote.OnServerInvoke = function(player, action, value, expectedVersion)
 	session.tokens -= 1
 	if type(action) ~= "string" or #action > 32 then return { ok = false, message = "알 수 없는 요청이에요." } end
 	if action == "get" then
-		local messages = { general = "오르골을 팔았어요!", collector = "오르골을 팔았어요!", display = "오르골을 가게에 전시했어요!", declined = "이번에는 사지 않았어요." }
+		local object = Rules.itemObject(session.state)
+		local messages = { general = object .. " 팔았어요!", collector = object .. " 팔았어요!", display = object .. " 가게에 전시했어요!", declined = "이번에는 사지 않았어요." }
 		local message = session.state.phase == "waiting" and "손님: 안녕하세요! 이 물건 좀 봐 주실래요?" or messages[session.state.result]
 		if not message and session.state.phase == "night" then
-			local item = session.state.purchasePrice and (session.state.purchasePrice .. "코인에 산 오르골을") or "오르골을"
+			local item = session.state.purchasePrice and (session.state.purchasePrice .. "코인에 산 " .. object) or object
 			message = item .. (session.state.observed and " 진열장에 넣어보세요." or " 열어보세요.")
 		elseif not message and session.state.phase == "sell" then
-			message = "오르골을 팔거나 가게에 전시할지 골라보세요."
+			message = object .. " 팔거나 가게에 전시할지 골라보세요."
 		end
-		return { ok = true, state = copy(session.state), message = message or "손님의 오르골을 살펴보세요." }
+		return { ok = true, state = copy(session.state), message = message or ("손님의 " .. object .. " 살펴보세요.") }
 	end
 	if expectedVersion ~= session.state.version then
 		return { ok = false, state = copy(session.state), message = "상태가 변경되어 화면을 새로 고쳤습니다." }
