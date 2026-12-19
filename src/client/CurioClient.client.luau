@@ -118,7 +118,7 @@ recoveryNotice.Size = UDim2.new(1, -124, 0, 42)
 recoveryNotice.TextSize = 14
 recoveryNotice.ZIndex = 10
 recoveryNotice.Visible = false
-local feedback, syncFeedbackVisibility
+local feedback, syncFeedbackVisibility, resizeFeedback
 local function updateHeaderNotice()
 	if feedback and (not stage.Visible or pending or recovering) then feedback.Visible = false end
 	recoveryNotice.Visible = stage.Visible and recovering
@@ -126,6 +126,7 @@ local function updateHeaderNotice()
 		or (statusMessage ~= "" and statusMessage or "옆 여백을 밀어 더 봐요")
 	scrollHint.Visible = stage.Visible and not recovering and not (feedback and feedback.Visible)
 		and (pending or statusMessage ~= "" or stage.CanvasSize.Y.Offset > stage.AbsoluteSize.Y)
+	if resizeFeedback then resizeFeedback() end
 end
 local purse = textLabel(stage, "Money", "")
 purse.AnchorPoint = Vector2.new(1, 0)
@@ -409,6 +410,20 @@ found.BackgroundTransparency = 0
 found.BackgroundColor3 = palette.cream
 found.Visible = false
 rounded(found)
+resizeFeedback = function()
+	local height = 42
+	if feedback.Visible then
+		local width = feedback.AbsoluteSize.X
+		if width < 1 then return end
+		local measured = TextService:GetTextSize(feedback.Text, feedback.TextSize, feedback.Font, Vector2.new(math.max(1, width - 12), 10000)).Y
+		height = math.max(height, math.ceil(measured) + 12)
+	end
+	local headerHeight = math.max(Layout.headerHeight, height + 18)
+	if feedback.Size.Y.Offset ~= height then feedback.Size = UDim2.new(1, -124, 0, height) end
+	if stage.Position.Y.Offset ~= headerHeight then stage.Position = UDim2.fromOffset(0, headerHeight) end
+	if stage.Size.Y.Offset ~= -headerHeight then stage.Size = UDim2.new(1, 0, 1, -headerHeight) end
+end
+feedback:GetPropertyChangedSignal("AbsoluteSize"):Connect(resizeFeedback)
 -- Stack the status row, message and clue controls so 320px-wide screens do not overlap.
 local positions, lastViewportHeight
 local function reflow()
