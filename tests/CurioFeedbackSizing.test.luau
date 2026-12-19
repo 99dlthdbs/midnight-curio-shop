@@ -6,7 +6,7 @@ local last = assert(string.find(source, '\nfeedback:GetPropertyChangedSignal("Ab
 local measuredHeight, measuredWidth = 99.2, nil
 local env = {
     feedback = { Visible = true, AbsoluteSize = { X = 196 }, Size = { Y = { Offset = 42 } } },
-    feedbackText = { Text = "★ 별 표시 발견!\n손님: 별 모양을 찾았네요!", TextSize = 14, Font = "GothamBold" },
+    feedbackText = { Text = "자국, 다시 살펴봐요!\n★ 별 표시 발견!\n손님: 별 모양을 찾았네요!", TextSize = 14, Font = "GothamBold" },
     feedbackNumber = 0, feedbackPersistent = false, noticeGuide = {},
     viewportMeasure = { AbsoluteSize = { Y = 200 } },
     stage = { Position = { Y = { Offset = 60 } }, Size = { Y = { Offset = -60 } }, CanvasPosition = 178, CanvasSize = { Y = { Offset = 500 } }, AbsoluteSize = { Y = 96 } },
@@ -32,6 +32,7 @@ local function check(viewportHeight, textHeight, expectedHeight)
     assert(env.feedback.Size.Y.Offset == expectedHeight)
     assert(env.feedback.CanvasSize.Y.Offset >= math.ceil(textHeight) + 12)
     assert(env.feedbackText.Size.Y.Offset == math.ceil(textHeight))
+    assert(string.find(env.feedbackText.Text, "자국, 다시 살펴봐요!", 1, true) and string.find(env.feedbackText.Text, "별 모양을 찾았네요", 1, true))
     assert(viewportHeight + env.stage.Size.Y.Offset >= 96)
     assert(env.stage.Position.Y.Offset >= 12 + expectedHeight + 2 + 20)
     assert(env.noticeGuide.Position.Y.Offset + 20 <= env.stage.Position.Y.Offset)

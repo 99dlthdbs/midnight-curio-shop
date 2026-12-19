@@ -613,6 +613,7 @@ local function setInteractive()
 	updateHeaderNotice()
 end
 local offer = 320
+local watchReactionText = "★ 별 표시 발견!\n손님: 별 모양을 찾았네요!"
 local feedbackRemaining, feedbackStarted, feedbackIsReaction
 local function clearFeedback()
 	feedbackNumber += 1
@@ -706,7 +707,7 @@ invoke = function(action, value)
 	local success, result = pcall(function() return remote:InvokeServer(action, value, state and state.version) end)
 	if requestNumber ~= thisRequest then return end
 	pending = false
-	if not success or type(result) ~= "table" then
+	if not success or type(result) ~= "table" or (result.ok == true and type(result.state) ~= "table") then
 		clearFeedback()
 		startRecovery(requestScrollRevision, requestView)
 		recoveryDetail = "연결이 끊겼어요. 저장된 진행을 확인하고 있어요."
@@ -744,11 +745,18 @@ invoke = function(action, value)
 		local watchReaction = correct and state.itemId == "pocketWatch" and value.clue == "mark"
 		if not feedbackIsReaction then
 			feedbackIsReaction = watchReaction
-			feedbackText.Text = watchReaction and "★ 별 표시 발견!\n손님: 별 모양을 찾았네요!"
+			feedbackText.Text = watchReaction and watchReactionText
 				or (correct and (value.clue == "mark" and "★ 표시 발견!" or "★ 고친 자국 발견!") or "다시 살펴봐요!")
 			feedback.BackgroundColor3 = correct and palette.teal or palette.gold
 			feedback.CanvasPosition = Vector2.zero
 			feedbackRemaining = watchReaction and 5 or 2.5
+		else
+			local clueName = value.clue == "mark" and "표시" or "자국"
+			local resultText = correct and (clueName .. " 발견!") or (clueName .. ", 다시 살펴봐요!")
+			feedbackText.Text = resultText .. "\n" .. watchReactionText
+			feedback.BackgroundColor3 = correct and palette.teal or palette.gold
+			feedback.CanvasPosition = Vector2.zero
+			feedbackRemaining = 5
 		end
 		if correct then selectedClue = nil end
 	end

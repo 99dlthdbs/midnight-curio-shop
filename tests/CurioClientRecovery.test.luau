@@ -753,3 +753,111 @@ end, [[
     syncFeedbackVisibility()
     assert(feedback.Visible and feedback.CanvasPosition == 31)
 ]])
+
+-- The latest watch answer is first in the notice, with the confirmed reaction retained.
+local watchRepair = {phase = "inspect", itemId = "pocketWatch", discovered = {mark = true, repair = true}}
+scenario(function(action, count)
+    if count == 1 then return {ok = true, state = watchBefore} end
+    if count == 2 then return {ok = true, state = watchAfter, message = "발견!"} end
+    if count == 3 then return {ok = true, state = watchAfter, message = "다시 살펴봐요!"} end
+    if count == 4 then return {ok = true, state = watchRepair, message = "자국 발견!"} end
+    return {ok = false, state = watchRepair, message = "이미 찾은 단서예요."}
+end, [[
+    invoke("get")
+    stage.Visible, stage.CanvasPosition = true, 488
+    stage.AbsoluteSize = {Y = 96}
+    invoke("answer", {clue = "mark", answer = "star"})
+    feedbackPersistent = true
+    feedbackNumber += 1
+    feedback.CanvasPosition = 31
+    local focusBefore = contentFocusCalls()
+    invoke("answer", {clue = "repair", answer = "1"})
+    assert(feedback.Visible and feedback.CanvasPosition == 0 and stage.CanvasPosition == 488)
+    assert(contentFocusCalls() == focusBefore)
+    assert(feedbackText.Text == "자국, 다시 살펴봐요!\n★ 별 표시 발견!\n손님: 별 모양을 찾았네요!")
+    assert(feedback.BackgroundColor3 == palette.gold)
+    feedback.CanvasPosition = 23
+    invoke("answer", {clue = "repair", answer = "3"})
+    assert(feedback.Visible and feedback.CanvasPosition == 0 and state.discovered.repair)
+    assert(feedbackText.Text == "자국 발견!\n★ 별 표시 발견!\n손님: 별 모양을 찾았네요!")
+    assert(feedback.BackgroundColor3 == palette.teal)
+    invoke("answer", {clue = "repair", answer = "3"})
+    assert(not feedback.Visible and statusMessage == "이미 찾은 단서예요.")
+]])
+-- Other items keep their ordinary clue feedback.
+scenario(function(action, count)
+    local before = {phase = "inspect", itemId = "musicBox", discovered = {mark = false, repair = false}}
+    local after = {phase = "inspect", itemId = "musicBox", discovered = {mark = true, repair = false}}
+    return count == 1 and {ok = true, state = before} or {ok = true, state = after}
+end, [[
+    invoke("get")
+    stage.Visible = true
+    invoke("answer", {clue = "mark", answer = "dot-diamond-dot"})
+    assert(feedback.Visible and feedbackText.Text == "★ 표시 발견!")
+]])
+-- A later answer confirmed while closed appears after reopening without replay on recovery.
+scenario(function(action, count)
+    if count == 1 then return {ok = true, state = watchBefore} end
+    if count == 2 then return {ok = true, state = watchAfter} end
+    coroutine.yield()
+    return {ok = true, state = watchAfter, message = "다시 살펴봐요!"}
+end, [[
+    invoke("get")
+    stage.Visible = true
+    invoke("answer", {clue = "mark", answer = "star"})
+    local request = coroutine.create(function() invoke("answer", {clue = "repair", answer = "1"}) end)
+    assert(coroutine.resume(request))
+    stage.Visible = false
+    syncFeedbackVisibility()
+    assert(coroutine.resume(request) and not feedback.Visible)
+    advance(10)
+    stage.Visible = true
+    syncFeedbackVisibility()
+    assert(feedback.Visible and string.find(feedbackText.Text, "자국, 다시 살펴봐요!", 1, true))
+]])
+scenario(function(action, count)
+    if count == 1 then return {ok = true, state = watchBefore} end
+    if count == 2 then return {ok = true, state = watchAfter} end
+    if count == 3 then error("lost answer response") end
+    return {ok = true, state = watchAfter}
+end, [[
+    invoke("get")
+    stage.Visible = true
+    invoke("answer", {clue = "mark", answer = "star"})
+    invoke("answer", {clue = "repair", answer = "1"})
+    assert(recovering and not feedback.Visible)
+    advance(2)
+    assert(not recovering and not feedback.Visible)
+]])
+
+-- An apparent success without a confirmed snapshot cannot create a clue result.
+scenario(function(action, count)
+    if count == 1 then return {ok = true, state = watchBefore} end
+    if count == 2 then return {ok = true, state = watchAfter} end
+    if count == 3 then return {ok = true, message = "발견!"} end
+    return {ok = true, state = watchAfter}
+end, [[
+    invoke("get")
+    stage.Visible = true
+    invoke("answer", {clue = "mark", answer = "star"})
+    invoke("answer", {clue = "repair", answer = "3"})
+    assert(recovering and not feedback.Visible)
+    advance(2)
+    assert(not recovering and not feedback.Visible and not state.discovered.repair)
+]])
+
+-- A new result receives its own reading time even near the earlier deadline.
+scenario(function(action, count)
+    if count == 1 then return {ok = true, state = watchBefore} end
+    return {ok = true, state = watchAfter, message = "다시 살펴봐요!"}
+end, [[
+    invoke("get")
+    stage.Visible = true
+    invoke("answer", {clue = "mark", answer = "star"})
+    advance(4.9)
+    invoke("answer", {clue = "repair", answer = "1"})
+    advance(4.9)
+    assert(feedback.Visible and string.find(feedbackText.Text, "자국, 다시 살펴봐요!", 1, true))
+    advance(0.1)
+    assert(not feedback.Visible)
+]])
