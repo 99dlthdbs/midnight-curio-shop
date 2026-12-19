@@ -5,7 +5,7 @@ local rules = require("../src/shared/CurioRules")
 local source = fs.readFile("src/client/CurioClient.client.luau")
 local first = assert(string.find(source, "local offer = 320", 1, true))
 local last = assert(string.find(source, "decline.Activated:Connect", first, true))
-local snippet = "local state, invoke\n" .. string.sub(source, first, last - 1)
+local snippet = "local state, invoke, displayConfirmed\n" .. string.sub(source, first, last - 1)
 
 local function scenario(mode, checks)
     local now, queue, count = 0, {}, 0
@@ -13,7 +13,7 @@ local function scenario(mode, checks)
     local env = {
         task = { delay = function(delay, fn) table.insert(queue, { at = now + delay, fn = fn }) end },
         speech = { Text = "" }, stage = {}, Vector2 = { zero = 0 },
-        setInteractive = function() end,
+        setInteractive = function() end, setOpen = function() end,
         focusInitial = function() initialFocusCount += 1 end,
         focusContent = function() contentFocusCount += 1 end,
         focusMessage = function() messageFocusCount += 1 end,
@@ -371,6 +371,80 @@ for _, scrolled in { false, true } do
         assert(contentFocusCalls() == ]] .. (scrolled and '0' or '1') .. [[)
     ]])
 end
+-- Only a successful server snapshot may make the display count definite.
+scenario(function(action, count)
+    if count == 1 then return {ok = true, state = {phase = "sell", displayed = 0}} end
+    if count == 2 then error("response lost after display") end
+    if count == 3 then return {ok = true, state = {phase = "closed", result = "display", displayed = 1}} end
+    if count == 4 then return {ok = true, state = {phase = "waiting", displayed = 1}} end
+    return {ok = false, state = {phase = "waiting", displayed = 1}, message = "실패"}
+end, [[
+    invoke("get")
+    assert(displayConfirmed and state.displayed == 0)
+    invoke("display")
+    assert(recovering)
+    advance(2)
+    assert(displayConfirmed and not recovering and state.displayed == 1)
+    invoke("next")
+    assert(displayConfirmed and state.displayed == 1)
+    invoke("start")
+    assert(not displayConfirmed)
+]])
+scenario(function(action, count)
+    if count == 1 then return {ok = true, state = {phase = "sell", displayed = 0}} end
+    coroutine.yield()
+    return {ok = true, state = {phase = "closed", result = "display", displayed = 1}}
+end, [[
+    invoke("get")
+    local request = coroutine.create(function() invoke("display") end)
+    assert(coroutine.resume(request))
+    advance(15.1)
+    assert(recovering and waitingExpired)
+    assert(coroutine.resume(request))
+    assert(state.displayed == 0 and recovering)
+]])
+
+-- Exercise the actual display rendering decision with local instance doubles.
+local displayStart = assert(string.find(source, "local function displayCount()", 1, true))
+local displayEnd = assert(string.find(source, "\ntask.spawn(function()", displayStart, true))
+local displayCode = string.sub(source, displayStart, displayEnd - 1)
+local displayEnv = {
+    displayLabel = {}, displayBillboard = {}, displayModel = {}, displayFolder = {}, purse = {},
+    UDim2 = {fromOffset = function(x, y) return {x = x, y = y} end},
+}
+luau.load(displayCode .. [[
+    pending, recovering, displayConfirmed = false, false, false
+    updateDisplay()
+    assert(displayLabel.Text == "전시 기록 확인 안 됨" and displayModel.Parent == nil)
+    assert(displayBillboard.Size.y == 36)
+    state = {money = 900, displayed = 0}
+    displayConfirmed = true
+    updateDisplay()
+    assert(displayLabel.Text == "기록된 전시 수: 0" and displayModel.Parent == nil)
+    assert(displayBillboard.Size.y == 36 and purse.Text == "내 돈 900  ·  기록된 전시 수: 0  ·  감정 100점")
+    state.displayed = 1
+    updateDisplay()
+    assert(displayLabel.Text == "기록된 전시 수: 1\n전시품 모습은 예시예요" and displayModel.Parent == displayFolder)
+    assert(displayBillboard.Size.y == 56 and purse.Text == "내 돈 900  ·  기록된 전시 수: 1  ·  감정 100점")
+    state.displayed = 2
+    updateDisplay()
+    assert(displayLabel.Text == "기록된 전시 수: 2\n전시품 모습은 예시예요" and displayModel.Parent == displayFolder)
+    pending = true
+    updateDisplay()
+    assert(displayLabel.Text == "전시 기록 확인 안 됨" and displayModel.Parent == nil)
+    assert(displayBillboard.Size.y == 36)
+    pending, recovering = false, true
+    updateDisplay()
+    assert(displayLabel.Text == "전시 기록 확인 안 됨" and displayModel.Parent == nil)
+    recovering, displayConfirmed = false, false
+    updateDisplay()
+    assert(displayLabel.Text == "전시 기록 확인 안 됨" and displayModel.Parent == nil)
+    displayConfirmed, state.displayed = true, nil
+    state.phase, state.result = "closed", "display"
+    updateDisplay()
+    assert(displayLabel.Text == "전시 기록 확인 안 됨" and displayModel.Parent == nil)
+]], { environment = displayEnv })()
+
 local interactiveStart = assert(string.find(source, "local function setInteractive()", 1, true))
 local interactiveEnd = assert(string.find(source, "\nlocal offer = 320", interactiveStart, true))
 local unavailable = {IsA = function() return true end, GetAttribute = function() return true end}
@@ -378,7 +452,7 @@ local available = {IsA = function() return true end, GetAttribute = function() r
 local interactiveEnv = {
     pending = false, recovering = false, intro = {}, preview = {}, stage = {},
     gui = {GetDescendants = function() return {unavailable, available} end},
-    updateHeaderNotice = function() end,
+    updateHeaderNotice = function() end, updateDisplay = function() end,
 }
 luau.load(string.sub(source, interactiveStart, interactiveEnd - 1) .. "\nsetInteractive()", {environment = interactiveEnv})()
 assert(not unavailable.Active and not unavailable.Selectable and unavailable.TextTransparency == 0.45)

@@ -341,4 +341,34 @@ now += 3
 assert(remote.OnServerInvoke(other, "start", nil, 0).state.phase == "inspect")
 assert(not remote.OnServerInvoke(player, "start", nil, 0).ok)
 removing(other)
+-- Legacy missing counts remain unknown on read; existing writes normalize them.
+studio = false
+mode = "normal"
+stored = rules.newState()
+assert(rules.apply(stored, "negotiate"))
+assert(rules.apply(stored, "offer", 350))
+assert(rules.apply(stored, "observe"))
+assert(rules.apply(stored, "store"))
+stored.displayed = nil
+stored.legacy = { note = "retain" }
+added(player)
+assert(call("get").state.displayed == nil and stored.displayed == nil)
+mode = "uncertain"
+assert(not call("display", nil, 0).ok)
+assert(stored.displayed == 1 and stored.money == 650 and stored.legacy.note == "retain")
+assert(not call("display", nil, 0).ok)
+removing(player)
+mode = "normal"
+added(player)
+assert(call("get").state.displayed == 1)
+assert(call("next", nil, 1).state.displayed == 1)
+removing(player)
+
+stored = rules.newState()
+assert(rules.apply(stored, "decline"))
+stored.displayed = nil
+added(player)
+assert(call("get").state.displayed == nil)
+assert(call("next", nil, 0).state.displayed == 0) -- Existing normalization is not historical proof.
+removing(player)
 print("CurioServer: mocked persistence, replay, concurrency and rate limit passed")
