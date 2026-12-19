@@ -118,11 +118,13 @@ recoveryNotice.Size = UDim2.new(1, -124, 0, 42)
 recoveryNotice.TextSize = 14
 recoveryNotice.ZIndex = 10
 recoveryNotice.Visible = false
+local feedback, syncFeedbackVisibility
 local function updateHeaderNotice()
+	if feedback and (not stage.Visible or pending or recovering) then feedback.Visible = false end
 	recoveryNotice.Visible = stage.Visible and recovering
 	scrollHint.Text = pending and "처리하고 있어요. 잠시 기다려 주세요."
 		or (statusMessage ~= "" and statusMessage or "옆 여백을 밀어 더 봐요")
-	scrollHint.Visible = stage.Visible and not recovering
+	scrollHint.Visible = stage.Visible and not recovering and not (feedback and feedback.Visible)
 		and (pending or statusMessage ~= "" or stage.CanvasSize.Y.Offset > stage.AbsoluteSize.Y)
 end
 local purse = textLabel(stage, "Money", "")
@@ -311,6 +313,7 @@ local function setOpen(open)
 	initialScrollRevision = nil
 	viewScrollRevision = nil
 	stage.Visible = open
+	if syncFeedbackVisibility then syncFeedbackVisibility() end
 	if open then stage.CanvasPosition = Vector2.zero end
 	if open then
 		task.defer(function()
@@ -389,18 +392,15 @@ task.spawn(function()
 	inspectPrompt.Triggered:Connect(enterAppraisal)
 end)
 
-local feedback = textLabel(stage, "DiscoveryFeedback", "")
-feedback.AnchorPoint = Vector2.new(0.5, 0.5)
-feedback.Position = UDim2.fromScale(0.5, 0.35)
-feedback.Size = UDim2.new(0.9, 0, 0, 72)
+feedback = textLabel(gui, "DiscoveryFeedback", "")
+feedback.Position = UDim2.fromOffset(110, 12)
+feedback.Size = UDim2.new(1, -124, 0, 42)
+feedback.TextSize = 14
 feedback.BackgroundTransparency = 0
 feedback.BackgroundColor3 = palette.teal
 feedback.Visible = false
-feedback.ZIndex = 5
+feedback.ZIndex = 10
 rounded(feedback)
-local feedbackLimit = Instance.new("UISizeConstraint")
-feedbackLimit.MaxSize = Vector2.new(390, 72)
-feedbackLimit.Parent = feedback
 local found = textLabel(stage, "FoundClues", "")
 found.AnchorPoint = Vector2.new(1, 0)
 found.Position = UDim2.new(1, -14, 0, 60)
@@ -411,20 +411,6 @@ found.Visible = false
 rounded(found)
 -- Stack the status row, message and clue controls so 320px-wide screens do not overlap.
 local positions, lastViewportHeight
-local function positionFeedback()
-	local scroll, height = stage.CanvasPosition.Y, stage.AbsoluteSize.Y
-	local center = scroll + math.min(60, height / 2)
-	local speechTop = speech.Position.Y.Offset
-	local speechBottom = speechTop + speech.Size.Y.Offset
-	if center - 36 < speechBottom and center + 36 > speechTop then
-		if speechBottom + 8 + 72 <= scroll + height then
-			center = speechBottom + 8 + 36
-		elseif speechTop - 8 - 72 >= scroll then
-			center = speechTop - 8 - 36
-		end
-	end
-	feedback.Position = UDim2.new(0.5, 0, 0, center)
-end
 local function reflow()
 	local width, height = stage.AbsoluteSize.X, stage.AbsoluteSize.Y
 	if width < 1 or height < 1 then return end
@@ -443,7 +429,6 @@ local function reflow()
 	preview.AnchorPoint = Vector2.new(0.5, 0)
 	preview.Position = UDim2.new(0.5, 0, 0, previewTop)
 	preview.Size = UDim2.new(0.7, 0, 0, previewBottom - previewTop)
-	positionFeedback()
 	tip.AnchorPoint = Vector2.new(0.5, 0)
 	tip.Position = UDim2.new(0.5, 0, 0, positions.tipTop)
 	tip.Size = UDim2.new(0.9, 0, 0, 40)
@@ -493,7 +478,6 @@ stage:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
 end)
 stage:GetPropertyChangedSignal("CanvasPosition"):Connect(function()
 	scrollRevision += 1
-	positionFeedback()
 end)
 speech:GetPropertyChangedSignal("Text"):Connect(reflow)
 purse:GetPropertyChangedSignal("Text"):Connect(reflow)
@@ -574,6 +558,33 @@ local function setInteractive()
 	updateHeaderNotice()
 end
 local offer = 320
+local feedbackRemaining, feedbackStarted
+local function clearFeedback()
+	feedbackNumber += 1
+	feedbackRemaining, feedbackStarted = nil, nil
+	feedback.Visible = false
+	updateHeaderNotice()
+end
+syncFeedbackVisibility = function()
+	if not feedbackRemaining then return end
+	if not stage.Visible or pending or recovering then
+		if feedbackStarted then
+			feedbackRemaining = math.max(0, feedbackRemaining - (os.clock() - feedbackStarted))
+			feedbackStarted = nil
+			feedbackNumber += 1
+		end
+		feedback.Visible = false
+	elseif not feedbackStarted then
+		feedbackStarted = os.clock()
+		feedback.Visible = true
+		feedbackNumber += 1
+		local thisFeedback = feedbackNumber
+		task.delay(feedbackRemaining, function()
+			if feedbackNumber == thisFeedback then clearFeedback() end
+		end)
+	end
+	updateHeaderNotice()
+end
 local render
 local requestNumber = 0
 local initializationFinished, waitingExpired = false, false
@@ -608,10 +619,7 @@ local function startRecovery(requestScrollRevision, requestView)
 end
 invoke = function(action, value)
 	if waitingExpired or pending or (recovering and action ~= "get") then return end
-	if feedback.Visible then
-		feedback.Visible = false
-		feedbackNumber += 1
-	end
+	clearFeedback()
 	local initialRequest = action == "get" and state == nil
 	local previousPhase = state and state.phase
 	local previousExpected = state and (previousPhase == "negotiate" or previousPhase == "counter") and Rules.priceInfo(state).expected
@@ -670,15 +678,13 @@ invoke = function(action, value)
 	local correct = false
 	if action == "answer" and result.ok and state then
 		correct = not wasFound and state.discovered[value.clue]
-		feedbackNumber += 1
-		local thisFeedback = feedbackNumber
 		local watchReaction = correct and state.itemId == "pocketWatch" and value.clue == "mark"
 		feedback.Text = watchReaction and "★ 별 표시 발견!\n손님: 별 모양을 찾았네요!"
 			or (correct and (value.clue == "mark" and "★ 표시 발견!" or "★ 고친 자국 발견!") or "다시 살펴봐요!")
 		feedback.BackgroundColor3 = correct and palette.teal or palette.gold
-		feedback.Visible = true
+		feedbackRemaining = watchReaction and 5 or 2.5
+		syncFeedbackVisibility()
 		if correct then selectedClue = nil end
-		task.delay(watchReaction and 5 or 2.5, function() if feedbackNumber == thisFeedback then feedback.Visible = false end end)
 	end
 	local samePhase = state and previousPhase and state.phase == previousPhase
 	local changedPriceContext = samePhase and (state.phase == "negotiate" or state.phase == "counter")

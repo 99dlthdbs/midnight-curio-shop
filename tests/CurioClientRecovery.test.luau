@@ -14,6 +14,7 @@ local function scenario(mode, checks)
         task = { delay = function(delay, fn) table.insert(queue, { at = now + delay, fn = fn }) end },
         speech = { Text = "" }, stage = {}, Vector2 = { zero = 0 },
         setInteractive = function() end, setOpen = function() end,
+        updateHeaderNotice = function() end, os = { clock = function() return now end },
         focusInitial = function() initialFocusCount += 1 end,
         focusContent = function() contentFocusCount += 1 end,
         focusMessage = function() messageFocusCount += 1 end,
@@ -463,21 +464,23 @@ local noticeEnd = assert(string.find(source, "local purse =", noticeStart, true)
 local noticeCode = string.sub(source, noticeStart, noticeEnd - 1)
 local noticeEnv = {
     stage = { Visible = true, CanvasSize = { Y = { Offset = 600 } }, AbsoluteSize = { Y = 260 } },
-    recovering = false, pending = false, statusMessage = "", recoveryNotice = {}, scrollHint = {},
+    recovering = false, pending = false, statusMessage = "", recoveryNotice = {}, scrollHint = {}, feedback = {},
 }
 luau.load(noticeCode .. [[
     updateHeaderNotice()
     assert(scrollHint.Visible and not recoveryNotice.Visible)
     pending = true
+    feedback.Visible = true
     updateHeaderNotice()
-    assert(scrollHint.Visible and string.find(scrollHint.Text, "처리하고 있어요", 1, true))
+    assert(not feedback.Visible and scrollHint.Visible and string.find(scrollHint.Text, "처리하고 있어요", 1, true))
     pending = false
     statusMessage = "다시 제안해 봐요."
     updateHeaderNotice()
     assert(scrollHint.Visible and scrollHint.Text == statusMessage)
     recovering = true
+    feedback.Visible = true
     updateHeaderNotice()
-    assert(recoveryNotice.Visible and not scrollHint.Visible)
+    assert(not feedback.Visible and recoveryNotice.Visible and not scrollHint.Visible)
     stage.Visible = false
     updateHeaderNotice()
     assert(not recoveryNotice.Visible and not scrollHint.Visible)
@@ -537,28 +540,28 @@ end, [[
     assert(not feedback.Visible and not string.find(speech.Text, "별 모양을 찾았네요", 1, true))
 ]])
 
--- The feedback follows the viewport while scrolled, including a 260px-high view.
-local positionStart = assert(string.find(source, "local function positionFeedback()", 1, true))
-local positionEnd = assert(string.find(source, "\nlocal function reflow()", positionStart, true))
-local positionEnv = {
-    stage = { CanvasPosition = { Y = 178 }, AbsoluteSize = { Y = 260 } },
-    feedback = {}, speech = { Position = { Y = { Offset = 62 } }, Size = { Y = { Offset = 46 } } },
-    UDim2 = { new = function(_, _, _, y) return { Y = y } end }, math = math,
+-- The feedback occupies the header beside Close, outside the scrollable actions.
+local feedbackStart = assert(string.find(source, 'feedback = textLabel(gui, "DiscoveryFeedback", "")', 1, true))
+local feedbackEnd = assert(string.find(source, '\nlocal found =', feedbackStart, true))
+local headerGui = {}
+local feedbackEnv = {
+    gui = headerGui, palette = { teal = 1 }, rounded = function() end,
+    textLabel = function(parent) return { Parent = parent } end,
+    UDim2 = {
+        fromOffset = function(x, y) return { xScale = 0, x = x, y = y } end,
+        new = function(xs, x, _, y) return { xScale = xs, x = x, y = y } end,
+    },
 }
-luau.load(string.sub(source, positionStart, positionEnd - 1) .. [[
-    positionFeedback()
-    assert(feedback.Position.Y == 238)
-    stage.CanvasPosition.Y = 350
-    positionFeedback()
-    assert(feedback.Position.Y == 410)
-    for _, height in { 508, 568 } do
-        stage.CanvasPosition.Y = 0
-        stage.AbsoluteSize.Y = height
-        positionFeedback()
-        assert(feedback.Position.Y - 36 >= 108 + 8)
-        assert(feedback.Position.Y + 36 <= height)
+luau.load(string.sub(source, feedbackStart, feedbackEnd - 1) .. [[
+    assert(feedback.Parent == gui and feedback.Position.x == 110 and feedback.Position.y == 12)
+    for _, viewport in { {320, 200}, {320, 260}, {320, 508}, {320, 568} } do
+        local width = feedback.Size.xScale * viewport[1] + feedback.Size.x
+        assert(feedback.Position.x >= 14 + 88 + 8 and feedback.Position.x + width <= viewport[1])
+        assert(feedback.Position.y + feedback.Size.y <= 60)
+        local speechTop, speechBottom = 60 + 62, 60 + 162
+        assert(feedback.Position.y + feedback.Size.y < speechTop and speechBottom > speechTop)
     end
-]], {environment = positionEnv})()
+]], {environment = feedbackEnv})()
 
 scenario(function(action, count)
     if count == 1 then return {ok = true, state = watchBefore} end
@@ -566,6 +569,7 @@ scenario(function(action, count)
     return {ok = false, state = watchAfter, message = "저장에 실패했어요."}
 end, [[
     invoke("get")
+    stage.Visible = true
     invoke("answer", {clue = "mark", answer = "star"})
     assert(feedback.Visible)
     invoke("disclose", "mark")
@@ -594,3 +598,72 @@ end, [[
 assert(string.find(source, "시계의 표시를 살펴보고 같은 모양을 골라 주세요", 1, true))
 assert(not string.find(source, "시계의 별 표시와 같은 모양", 1, true))
 assert(string.find(source, "item.LocalTransparencyModifier = 0", 1, true))
+
+-- A confirmed response while closed keeps its full viewing time until reopening.
+scenario(function(action, count)
+    if count == 1 then return {ok = true, state = watchBefore} end
+    coroutine.yield()
+    return {ok = true, state = watchAfter, message = "발견!"}
+end, [[
+    invoke("get")
+    stage.Visible = true
+    selectedClue = "mark"
+    local request = coroutine.create(function() invoke("answer", {clue = "mark", answer = "star"}) end)
+    assert(coroutine.resume(request))
+    stage.Visible = false
+    syncFeedbackVisibility()
+    assert(coroutine.resume(request))
+    assert(not feedback.Visible and state.discovered.mark)
+    advance(10)
+    assert(not feedback.Visible)
+    stage.Visible = true
+    syncFeedbackVisibility()
+    assert(feedback.Visible and string.find(feedback.Text, "별 모양을 찾았네요", 1, true))
+    advance(2)
+    stage.Visible = false
+    syncFeedbackVisibility()
+    advance(10)
+    stage.Visible = true
+    syncFeedbackVisibility()
+    advance(2.9)
+    assert(feedback.Visible)
+    advance(0.1)
+    assert(not feedback.Visible)
+]])
+-- Recovery and a new request cannot replay a deferred reaction.
+scenario(function(action, count)
+    if count == 1 then return {ok = true, state = watchBefore} end
+    if count == 2 then coroutine.yield(); return {ok = true, state = watchAfter} end
+    return {ok = true, state = watchAfter}
+end, [[
+    invoke("get")
+    stage.Visible = true
+    local request = coroutine.create(function() invoke("answer", {clue = "mark", answer = "star"}) end)
+    assert(coroutine.resume(request))
+    stage.Visible = false
+    syncFeedbackVisibility()
+    assert(coroutine.resume(request))
+    invoke("get")
+    stage.Visible = true
+    syncFeedbackVisibility()
+    assert(not feedback.Visible)
+]])
+
+assert(string.find(source, "stage.Visible = open\n\tif syncFeedbackVisibility then syncFeedbackVisibility() end", 1, true))
+scenario(function(action, count)
+    if count == 1 then return {ok = true, state = watchBefore} end
+    if count == 2 then coroutine.yield(); return {ok = true, state = watchAfter} end
+    return {ok = true, state = {phase = "waiting", itemId = "musicBox", discovered = {mark = false, repair = false}}}
+end, [[
+    invoke("get")
+    stage.Visible = true
+    local request = coroutine.create(function() invoke("answer", {clue = "mark", answer = "star"}) end)
+    assert(coroutine.resume(request))
+    stage.Visible = false
+    syncFeedbackVisibility()
+    assert(coroutine.resume(request))
+    invoke("next")
+    stage.Visible = true
+    syncFeedbackVisibility()
+    assert(not feedback.Visible and state.itemId == "musicBox")
+]])
