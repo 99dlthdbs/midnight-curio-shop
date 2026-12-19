@@ -451,7 +451,7 @@ resizeFeedback = function()
 			feedbackNumber += 1
 		end
 	end
-	feedback.CanvasSize = UDim2.fromOffset(0, contentHeight)
+	if feedback.Visible then feedback.CanvasSize = UDim2.fromOffset(0, contentHeight) end
 	local noticeOverflow = feedback.Visible and contentHeight > height
 	local stageOverflow = feedback.Visible and stage.CanvasSize.Y.Offset > stage.AbsoluteSize.Y
 	noticeGuide.Text = noticeOverflow and (stageOverflow and "안내 안, 화면 옆 밀어 더 보기" or "안내 안을 밀어 더 보기") or "화면 옆을 밀어 더 보기"

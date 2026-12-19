@@ -71,8 +71,11 @@ measuredHeight = 28
 env.stage.CanvasSize.Y.Offset = 500
 resize()
 assert(env.noticeGuide.Visible and env.noticeGuide.Text == "화면 옆을 밀어 더 보기")
+local priorCanvasHeight = env.feedback.CanvasSize.Y.Offset
+env.feedback.CanvasPosition = 31
 env.feedback.Visible = false
 resize()
 assert(env.feedback.Size.Y.Offset == 42 and env.stage.Position.Y.Offset == 60 and env.stage.CanvasPosition == 178)
+assert(env.feedback.CanvasSize.Y.Offset == priorCanvasHeight and env.feedback.CanvasPosition == 31)
 assert(not env.noticeGuide.Visible)
 print("CurioFeedback: bounded header, complete scroll canvas and rotation passed with text service doubles")
