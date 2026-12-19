@@ -408,24 +408,31 @@ end, [[
 local displayStart = assert(string.find(source, "local function displayCount()", 1, true))
 local displayEnd = assert(string.find(source, "\ntask.spawn(function()", displayStart, true))
 local displayCode = string.sub(source, displayStart, displayEnd - 1)
-local displayEnv = { displayLabel = {}, displayModel = {}, displayFolder = {}, purse = {} }
+local displayEnv = {
+    displayLabel = {}, displayBillboard = {}, displayModel = {}, displayFolder = {}, purse = {},
+    UDim2 = {fromOffset = function(x, y) return {x = x, y = y} end},
+}
 luau.load(displayCode .. [[
     pending, recovering, displayConfirmed = false, false, false
     updateDisplay()
     assert(displayLabel.Text == "전시 기록 확인 안 됨" and displayModel.Parent == nil)
+    assert(displayBillboard.Size.y == 36)
     state = {money = 900, displayed = 0}
     displayConfirmed = true
     updateDisplay()
     assert(displayLabel.Text == "기록된 전시 수: 0" and displayModel.Parent == nil)
+    assert(displayBillboard.Size.y == 36 and purse.Text == "내 돈 900  ·  기록된 전시 수: 0  ·  감정 100점")
     state.displayed = 1
     updateDisplay()
-    assert(displayLabel.Text == "기록된 전시 수: 1" and displayModel.Parent == displayFolder)
+    assert(displayLabel.Text == "기록된 전시 수: 1\n전시품 모습은 예시예요" and displayModel.Parent == displayFolder)
+    assert(displayBillboard.Size.y == 56 and purse.Text == "내 돈 900  ·  기록된 전시 수: 1  ·  감정 100점")
     state.displayed = 2
     updateDisplay()
-    assert(displayLabel.Text == "기록된 전시 수: 2" and displayModel.Parent == displayFolder)
+    assert(displayLabel.Text == "기록된 전시 수: 2\n전시품 모습은 예시예요" and displayModel.Parent == displayFolder)
     pending = true
     updateDisplay()
     assert(displayLabel.Text == "전시 기록 확인 안 됨" and displayModel.Parent == nil)
+    assert(displayBillboard.Size.y == 36)
     pending, recovering = false, true
     updateDisplay()
     assert(displayLabel.Text == "전시 기록 확인 안 됨" and displayModel.Parent == nil)

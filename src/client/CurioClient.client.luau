@@ -472,10 +472,12 @@ local function displayCount()
 end
 local function updateDisplay()
 	local count = displayCount()
-	displayLabel.Text = count and ("기록된 전시 수: " .. count) or "전시 기록 확인 안 됨"
+	local countText = count and ("기록된 전시 수: " .. count) or "전시 기록 확인 안 됨"
+	displayLabel.Text = count and count > 0 and (countText .. "\n전시품 모습은 예시예요") or countText
+	displayBillboard.Size = UDim2.fromOffset(160, count and count > 0 and 56 or 36)
 	if displayModel then displayModel.Parent = count and count > 0 and displayFolder or nil end
 	if state then
-		purse.Text = "내 돈 " .. state.money .. "  ·  " .. displayLabel.Text .. "  ·  감정 " .. math.max(0, 100 - (state.appraisalMistakes or 0) * 10) .. "점"
+		purse.Text = "내 돈 " .. state.money .. "  ·  " .. countText .. "  ·  감정 " .. math.max(0, 100 - (state.appraisalMistakes or 0) * 10) .. "점"
 	end
 end
 task.spawn(function()
