@@ -209,3 +209,28 @@ assert(Rules.saleSummary({ phase = "sell", result = "" }) == nil)
 local invalidSale = Rules.newState()
 invalidSale.salePrice = 500
 assert(not Rules.validState(invalidSale) and Rules.saleSummary(invalidSale) == nil)
+
+-- Display count is a stored aggregate; repeated displays do not affect sale or decline.
+local collection = Rules.newState()
+collection.money = 2000
+for expected = 1, 2 do
+	act(collection, "negotiate")
+	act(collection, "offer", 350)
+	act(collection, "observe")
+	act(collection, "store")
+	act(collection, "display")
+	assert(collection.displayed == expected)
+	assert(not Rules.apply(collection, "display") and collection.displayed == expected)
+	act(collection, "next")
+	act(collection, "start")
+end
+act(collection, "decline")
+assert(collection.displayed == 2)
+act(collection, "next")
+act(collection, "start")
+act(collection, "negotiate")
+act(collection, "offer", 350)
+act(collection, "observe")
+act(collection, "store")
+act(collection, "sell", "collector")
+assert(collection.displayed == 2)
