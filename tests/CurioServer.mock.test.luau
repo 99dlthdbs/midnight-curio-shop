@@ -219,7 +219,7 @@ mode = "normal"
 added(player)
 assert(call("get").state.result == "declined")
 mode = "uncertain"
-assert(not call("next", nil, 1).ok and stored.phase == "waiting" and stored.version == 2)
+assert(not call("next", nil, 1).ok and stored.phase == "curio2:waiting" and stored.version == 2)
 removing(player)
 mode = "normal"
 added(player)
@@ -235,7 +235,7 @@ removing(player)
 added(player)
 assert(call("get").state.result == "declined")
 assert(call("next", nil, 7).state.displayed == 2)
-assert(stored.money == 1000 and stored.phase == "waiting" and stored.version == 8)
+assert(stored.money == 1000 and stored.phase == "curio2:waiting" and stored.version == 8)
 removing(player)
 stored = rules.newState()
 stored.displayed = 2
@@ -244,7 +244,7 @@ assert(call("negotiate", nil, 0).ok)
 assert(call("offer", 320, 1).state.counter == 333)
 mode = "uncertain"
 assert(not call("decline", nil, 2).ok)
-assert(stored.phase == "closed" and stored.result == "declined" and stored.counter == 0 and stored.money == 1000)
+assert(stored.phase == "curio2:closed" and stored.result == "declined" and stored.counter == 0 and stored.money == 1000)
 removing(player)
 mode = "normal"
 added(player)
@@ -320,7 +320,7 @@ assert(not call("get").ok)
 removing(player)
 mode = "uncertain"
 added(player)
-assert(not call("start", nil, 0).ok and stored.phase == "inspect" and stored.version == 1)
+assert(not call("start", nil, 0).ok and stored.phase == "curio2:inspect" and stored.version == 1)
 assert(not call("start", nil, 0).ok)
 removing(player)
 mode = "normal"

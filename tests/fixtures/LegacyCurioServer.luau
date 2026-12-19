@@ -1,0 +1,141 @@
+local DataStoreService = game:GetService("DataStoreService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+
+local Rules = require(ReplicatedStorage:WaitForChild("CurioRules"))
+local store
+if not RunService:IsStudio() then
+	store = DataStoreService:GetDataStore("CurioPrototypeV1")
+end
+local remote = Instance.new("RemoteFunction")
+remote.Name = "CurioAction"
+remote.Parent = ReplicatedStorage
+local sessions = {}
+
+local function copy(value)
+	if type(value) ~= "table" then return value end
+	local result = {}
+	for key, item in pairs(value) do result[key] = copy(item) end
+	return result
+end
+
+-- Compare the entire saved snapshot, including fields from older or newer versions.
+local function sameValue(a, b)
+	if type(a) ~= type(b) then return false end
+	if type(a) ~= "table" then return a == b end
+	for key, value in pairs(a) do
+		if not sameValue(value, b[key]) then return false end
+	end
+	for key in pairs(b) do
+		if a[key] == nil then return false end
+	end
+	return true
+end
+
+local function loadPlayer(player)
+	local session = { busy = true, state = nil, error = nil, tokens = 5, lastRequest = os.clock() }
+	sessions[player] = session
+	if RunService:IsStudio() then
+		session.state = Rules.newState(true)
+	else
+		local success, value = pcall(function()
+			return store:GetAsync("player_" .. player.UserId)
+		end)
+		if success and (value == nil or Rules.validState(value)) then
+			session.state = value or Rules.newState(true)
+			session.hadRecord = value ~= nil
+		else
+			session.error = "저장 데이터를 불러오지 못했습니다. 다시 접속해 주세요."
+		end
+	end
+	session.busy = false
+end
+
+Players.PlayerAdded:Connect(loadPlayer)
+Players.PlayerRemoving:Connect(function(player) sessions[player] = nil end)
+for _, player in Players:GetPlayers() do task.spawn(loadPlayer, player) end
+
+remote.OnServerInvoke = function(player, action, value, expectedVersion)
+	local session = sessions[player]
+	if not session or session.busy then return { ok = false, message = "잠시 후 다시 시도하세요." } end
+	if session.error then return { ok = false, message = session.error } end
+	local now = os.clock()
+	session.tokens = math.min(5, session.tokens + (now - session.lastRequest) * 0.5)
+	session.lastRequest = now
+	if session.tokens < 1 then return { ok = false, message = "요청이 너무 많아요. 잠시 후 다시 시도하세요." } end
+	session.tokens -= 1
+	if type(action) ~= "string" or #action > 32 then return { ok = false, message = "알 수 없는 요청이에요." } end
+	if action == "get" then
+		local messages = { general = "오르골을 팔았어요!", collector = "오르골을 팔았어요!", display = "오르골을 가게에 전시했어요!", declined = "이번에는 사지 않았어요." }
+		local message = session.state.phase == "waiting" and "손님: 안녕하세요! 이 물건 좀 봐 주실래요?" or messages[session.state.result]
+		if not message and session.state.phase == "night" then
+			local item = session.state.purchasePrice and (session.state.purchasePrice .. "코인에 산 오르골을") or "오르골을"
+			message = item .. (session.state.observed and " 진열장에 넣어보세요." or " 열어보세요.")
+		elseif not message and session.state.phase == "sell" then
+			message = "오르골을 팔거나 가게에 전시할지 골라보세요."
+		end
+		return { ok = true, state = copy(session.state), message = message or "손님의 오르골을 살펴보세요." }
+	end
+	if expectedVersion ~= session.state.version then
+		return { ok = false, state = copy(session.state), message = "상태가 변경되어 화면을 새로 고쳤습니다." }
+	end
+	if action == "start" and session.state.phase == "waiting" then
+		local customer = workspace:FindFirstChild("Customer")
+		local body = customer and customer:FindFirstChild("Body")
+		local character = player.Character
+		local root = character and character:FindFirstChild("HumanoidRootPart")
+		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+		if not body or not body:IsA("BasePart") then
+			return { ok = false, state = copy(session.state), message = "손님을 찾을 수 없어요. 잠시 후 다시 눌러 주세요." }
+		end
+		if not root or not root:IsA("BasePart") or not humanoid or humanoid.Health <= 0 then
+			return { ok = false, state = copy(session.state), message = "캐릭터가 준비되면 다시 눌러 주세요." }
+		end
+		if (root.Position - body.Position).Magnitude > 12 then
+			return { ok = false, state = copy(session.state), message = "손님에게 가까이 가서 다시 눌러 주세요." }
+		end
+	end
+
+	session.busy = true
+	local nextState = copy(session.state)
+	local called, ok, message = pcall(Rules.apply, nextState, action, value)
+	if not called then
+		session.busy = false
+		session.error = "처리 중 문제가 생겼어요. 다시 접속해 주세요."
+		return { ok = false, message = session.error }
+	end
+	if not ok then
+		session.busy = false
+		return { ok = false, state = copy(session.state), message = message }
+	end
+	nextState.version += 1
+	if not Rules.validState(nextState) then
+		session.busy = false
+		return { ok = false, state = copy(session.state), message = "이 행동을 처리할 수 없어요." }
+	end
+	if not RunService:IsStudio() then
+		local conflict = false
+		local success = pcall(function()
+			store:UpdateAsync("player_" .. player.UserId, function(old)
+				conflict = false
+				if (old ~= nil) ~= session.hadRecord or (old ~= nil and not Rules.validState(old))
+					or (old ~= nil and not sameValue(old, session.state)) then
+					conflict = true
+					return nil
+				end
+				return nextState
+			end)
+		end)
+		if not success or conflict then
+			session.busy = false
+			session.error = conflict and "저장 데이터가 변경되었거나 올바르지 않습니다. 다시 접속해 주세요."
+				or "저장 결과를 확인할 수 없어요. 다시 접속해 확인해 주세요."
+			return { ok = false, message = session.error }
+		end
+		session.hadRecord = true
+	end
+	session.state = nextState
+	session.busy = false
+	return { ok = true, state = copy(nextState), message = message }
+end

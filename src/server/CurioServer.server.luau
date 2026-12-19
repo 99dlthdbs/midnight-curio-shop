@@ -33,6 +33,23 @@ local function sameValue(a, b)
 	return true
 end
 
+-- The checked legacy server rejects tagged phases, untouched legacy records remain unprotected.
+local savedPhasePrefix = "curio2:"
+local function decodeSaved(value)
+	local state = copy(value)
+	if type(state) == "table" and type(state.phase) == "string" and string.sub(state.phase, 1, #savedPhasePrefix) == savedPhasePrefix then
+		state.phase = string.sub(state.phase, #savedPhasePrefix + 1)
+	end
+	if Rules.validState(state) then return state end
+	return nil
+end
+
+local function encodeSaved(state)
+	local value = copy(state)
+	value.phase = savedPhasePrefix .. state.phase
+	return value
+end
+
 local function loadPlayer(player)
 	local session = { busy = true, state = nil, error = nil, tokens = 5, lastRequest = os.clock() }
 	sessions[player] = session
@@ -42,9 +59,11 @@ local function loadPlayer(player)
 		local success, value = pcall(function()
 			return store:GetAsync("player_" .. player.UserId)
 		end)
-		if success and (value == nil or Rules.validState(value)) then
-			session.state = value or Rules.newState(true)
+		local decoded = success and value ~= nil and decodeSaved(value) or nil
+		if success and (value == nil or decoded ~= nil) then
+			session.state = decoded or Rules.newState(true)
 			session.hadRecord = value ~= nil
+			session.saved = copy(value)
 		else
 			session.error = "저장 데이터를 불러오지 못했습니다. 다시 접속해 주세요."
 		end
@@ -116,16 +135,17 @@ remote.OnServerInvoke = function(player, action, value, expectedVersion)
 		return { ok = false, state = copy(session.state), message = "이 행동을 처리할 수 없어요." }
 	end
 	if not RunService:IsStudio() then
+		-- Compare the exact encoded or legacy snapshot loaded for this session.
+		local savedNext = encodeSaved(nextState)
 		local conflict = false
 		local success = pcall(function()
 			store:UpdateAsync("player_" .. player.UserId, function(old)
 				conflict = false
-				if (old ~= nil) ~= session.hadRecord or (old ~= nil and not Rules.validState(old))
-					or (old ~= nil and not sameValue(old, session.state)) then
+				if (old ~= nil) ~= session.hadRecord or (old ~= nil and not sameValue(old, session.saved)) then
 					conflict = true
 					return nil
 				end
-				return nextState
+				return savedNext
 			end)
 		end)
 		if not success or conflict then
@@ -135,6 +155,7 @@ remote.OnServerInvoke = function(player, action, value, expectedVersion)
 			return { ok = false, message = session.error }
 		end
 		session.hadRecord = true
+		session.saved = savedNext
 	end
 	session.state = nextState
 	session.busy = false
