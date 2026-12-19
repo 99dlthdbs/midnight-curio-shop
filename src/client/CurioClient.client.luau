@@ -22,6 +22,7 @@ local palette = {
 }
 local pending, recovering = false, false
 local state, invoke
+local displayConfirmed = false
 local arrivalMessage = "손님: 안녕하세요! 이 물건 좀 봐 주실래요?"
 local statusMessage, recoveryDetail, retainedSpeech = "", "", nil
 local function rounded(node, radius)
@@ -439,7 +440,62 @@ stage:GetPropertyChangedSignal("CanvasPosition"):Connect(function()
 end)
 speech:GetPropertyChangedSignal("Text"):Connect(reflow)
 purse:GetPropertyChangedSignal("Text"):Connect(reflow)
+-- This folder and its contents are created by the local client only.
+local displayFolder = Instance.new("Folder")
+displayFolder.Name = "PersonalDisplay"
+displayFolder.Parent = workspace
+local displayAnchor = Instance.new("Part")
+displayAnchor.Name = "DisplayLabelAnchor"
+displayAnchor.Anchored = true
+displayAnchor.CanCollide = false
+displayAnchor.CanTouch = false
+displayAnchor.CanQuery = false
+displayAnchor.Transparency = 1
+displayAnchor.Position = Vector3.new(0, 9.2, -13)
+displayAnchor.Parent = displayFolder
+local displayBillboard = Instance.new("BillboardGui")
+displayBillboard.Name = "DisplayCount"
+displayBillboard.Size = UDim2.fromOffset(160, 36)
+displayBillboard.AlwaysOnTop = false
+displayBillboard.MaxDistance = 45
+displayBillboard.Parent = displayAnchor
+local displayLabel = textLabel(displayBillboard, "Count", "전시 기록 확인 안 됨")
+displayLabel.Size = UDim2.fromScale(1, 1)
+displayLabel.BackgroundTransparency = 0
+displayLabel.BackgroundColor3 = palette.cream
+displayLabel.TextSize = 14
+rounded(displayLabel)
+local displayModel
+local function displayCount()
+	if pending or recovering or not displayConfirmed or not state or type(state.displayed) ~= "number" then return nil end
+	return state.displayed
+end
+local function updateDisplay()
+	local count = displayCount()
+	displayLabel.Text = count and ("기록된 전시 수: " .. count) or "전시 기록 확인 안 됨"
+	if displayModel then displayModel.Parent = count and count > 0 and displayFolder or nil end
+	if state then
+		purse.Text = "내 돈 " .. state.money .. "  ·  " .. displayLabel.Text .. "  ·  감정 " .. math.max(0, 100 - (state.appraisalMistakes or 0) * 10) .. "점"
+	end
+end
+task.spawn(function()
+	local original = workspace:WaitForChild("MusicBox")
+	displayModel = original:Clone()
+	displayModel.Name = "RepresentativeMusicBox"
+	for _, item in displayModel:GetDescendants() do
+		if item:IsA("BasePart") then
+			item.Anchored = true
+			item.CanCollide, item.CanTouch, item.CanQuery = false, false, false
+		else
+			item:Destroy()
+		end
+	end
+	displayModel:PivotTo(CFrame.new(0, 7.5, -13))
+	updateDisplay()
+end)
+
 local function setInteractive()
+	updateDisplay()
 	local enabled = not pending and not recovering
 	intro.Text = pending and "처리하고 있어요. 잠시 기다려 주세요." or (recovering and recoveryDetail or (state and state.phase == "waiting" and arrivalMessage or "진행 중인 거래를 살펴보세요."))
 	if not enabled then dragInput = nil end
@@ -542,6 +598,7 @@ invoke = function(action, value)
 	recovering = not result.ok and type(result.message) == "string" and string.find(result.message, "다시 접속", 1, true) ~= nil
 	if recovering then recoveryDetail = result.message end
 	local wasFound = action == "answer" and state and state.discovered[value.clue]
+	displayConfirmed = result.ok == true and type(result.state) == "table"
 	if result.state then state = result.state end
 	local clueResolved = selectedClue and state and result.state
 		and (state.phase ~= "inspect" or state.discovered[selectedClue])
@@ -638,7 +695,7 @@ render = function()
 	for _, mark in repairMarks do mark.Transparency = (state.discovered.repair or selectedClue == "repair") and 0 or 1 end
 	found.Visible = state.discovered.mark or state.discovered.repair
 	found.Text = (state.discovered.mark and "★ 표시  " or "") .. (state.discovered.repair and "★ 자국" or "")
-	purse.Text = "내 돈 " .. state.money .. "  ·  전시 " .. (state.displayed or (state.result == "display" and 1 or 0)) .. "  ·  감정 " .. math.max(0, 100 - (state.appraisalMistakes or 0) * 10) .. "점"
+	updateDisplay()
 	preview.Visible = state.phase == "inspect"
 	tip.Visible = state.phase == "inspect"
 	if state.phase ~= "inspect" then feedback.Visible = false end
