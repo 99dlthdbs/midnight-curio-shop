@@ -44,7 +44,19 @@ local function scenario()
 	local tween = {Completed = signal()}
 	function tween:Play() self.playing = true end
 	function tween:Cancel() self.cancelled = true end
-	local delayed, deferred, updates = {}, {}, 0
+	local delayed, deferred, scheduled, updates, now = {}, {}, {}, 0, 0
+	local function advance(target)
+		while true do
+			local index, earliest
+			for i, item in scheduled do
+				if item.at <= target and (not earliest or item.at < earliest) then index, earliest = i, item.at end
+			end
+			if not index then break end
+			now = earliest
+			table.remove(scheduled, index).fn()
+		end
+		now = target
+	end
 	local world = {}
 	function world:FindFirstChild(name) assert(name == "Customer") return self.original end
 	world.original = original
@@ -53,12 +65,12 @@ local function scenario()
 		Instance = {new = function(class) assert(class == "CFrameValue") return driver end},
 		TweenInfo = {new = function(t) assert(t == 1.6) return t end},
 		TweenService = {Create = function(_, _, _, goal) assert(goal.Value == 4) return tween end},
-		task = {delay = function(_, fn) table.insert(delayed, fn) end, defer = function(fn) table.insert(deferred, fn) end},
+		task = {delay = function(seconds, fn) table.insert(delayed, fn) table.insert(scheduled, {at = now + seconds, fn = fn}) end, defer = function(fn) table.insert(deferred, fn) end},
 		changed = function() updates += 1 end,
 	}
 	local arrival = Arrival.new(env)
 	return {arrival = arrival, original = original, part = originalPart, late = late, clone = copy, copyPart = clonedPart,
-		prompt = prompt, tween = tween, driver = driver, delayed = delayed, deferred = deferred, world = world, env = env, updates = function() return updates end}
+		prompt = prompt, tween = tween, driver = driver, delayed = delayed, deferred = deferred, advance = advance, world = world, env = env, updates = function() return updates end}
 end
 local a, b = scenario(), scenario()
 assert(a.arrival:start() and a.arrival:isActive())
@@ -84,7 +96,7 @@ a.tween.Completed:fire()
 assert(a.updates() == 2 and a.part.LocalTransparencyModifier == 0.4)
 local c = scenario()
 assert(c.arrival:start())
-c.delayed[1]()
+c.delayed[2]()
 assert(not c.arrival:isActive() and c.part.LocalTransparencyModifier == 0.4 and c.updates() == 1)
 local d = scenario()
 assert(d.arrival:start())
@@ -94,7 +106,7 @@ d.original.AncestryChanged:fire()
 assert(d.arrival:isActive() and d.part.LocalTransparencyModifier == 0.4)
 local replacement = scenario()
 d.world.original = replacement.original
-d.delayed[2]()
+d.delayed[3]()
 assert(d.arrival:isActive() and replacement.part.LocalTransparencyModifier == 1)
 d.arrival:finish()
 assert(replacement.part.LocalTransparencyModifier == 0.4)
@@ -158,7 +170,54 @@ moving.clone.PivotTo = function() error("temporary pivot failure") end
 moving.driver.Changed:fire(10)
 assert(moving.arrival:isActive() and moving.part.LocalTransparencyModifier == 0.4)
 moving.clone.PivotTo = moveNormally
-moving.delayed[2]()
+moving.delayed[3]()
 assert(moving.arrival:isActive() and moving.part.LocalTransparencyModifier == 1)
 moving.arrival:finish()
+local lateReady = scenario()
+lateReady.world.original = nil
+assert(lateReady.arrival:start())
+lateReady.advance(3.49)
+lateReady.world.original = lateReady.original
+lateReady.advance(3.5)
+assert(lateReady.tween.playing and lateReady.part.LocalTransparencyModifier == 1)
+lateReady.advance(4.01)
+assert(lateReady.arrival:isActive() and not lateReady.tween.cancelled, "preparation deadline must not truncate an active tween")
+lateReady.advance(5.09)
+assert(lateReady.arrival:isActive())
+lateReady.tween.Completed:fire()
+assert(not lateReady.arrival:isActive() and lateReady.part.LocalTransparencyModifier == 0.4)
+local lateWatchdog = scenario()
+lateWatchdog.world.original = nil
+assert(lateWatchdog.arrival:start())
+lateWatchdog.advance(3.49)
+lateWatchdog.world.original = lateWatchdog.original
+lateWatchdog.advance(4.01)
+assert(lateWatchdog.arrival:isActive())
+lateWatchdog.advance(7.49)
+assert(lateWatchdog.arrival:isActive())
+lateWatchdog.advance(7.51)
+assert(not lateWatchdog.arrival:isActive() and lateWatchdog.part.LocalTransparencyModifier == 0.4)
+local replaceLate, newCustomer = scenario(), scenario()
+assert(replaceLate.arrival:start())
+replaceLate.advance(3)
+replaceLate.original.removed = true
+replaceLate.world.original = newCustomer.original
+replaceLate.original.AncestryChanged:fire()
+replaceLate.advance(3.5)
+assert(replaceLate.arrival:isActive() and newCustomer.part.LocalTransparencyModifier == 1)
+replaceLate.advance(4.01)
+assert(replaceLate.arrival:isActive() and newCustomer.part.LocalTransparencyModifier == 1)
+replaceLate.arrival:finish()
+replaceLate.advance(8)
+assert(not replaceLate.arrival:isActive() and newCustomer.part.LocalTransparencyModifier == 0.4)
+local expiredReplacement = scenario()
+expiredReplacement.world.original = nil
+assert(expiredReplacement.arrival:start())
+expiredReplacement.advance(0.99)
+expiredReplacement.world.original = expiredReplacement.original
+expiredReplacement.advance(4.01)
+assert(expiredReplacement.arrival:isActive())
+expiredReplacement.original.removed = true
+expiredReplacement.original.AncestryChanged:fire()
+assert(not expiredReplacement.arrival:isActive() and expiredReplacement.part.LocalTransparencyModifier == 0.4)
 print("CurioArrival: bounded retries, replacement, skip, timeout and isolation passed")

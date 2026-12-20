@@ -46,12 +46,13 @@ function Arrival.new(env)
 		if disposed then return false end
 		active = true
 		local thisGeneration = generation
-		local attempts, retryPending = 0, false
+		local attempts, retryPending, playing, preparationExpired = 0, false, false, false
 		local attempt
 		local function retry()
 			if not active or generation ~= thisGeneration or retryPending then return end
+			playing = false
 			clearVisual()
-			if attempts >= 8 then controller:finish() return end
+			if preparationExpired or attempts >= 8 then controller:finish() return end
 			retryPending = true
 			env.task.delay(0.5, function()
 				retryPending = false
@@ -107,11 +108,19 @@ function Arrival.new(env)
 				table.insert(connections, tween.Completed:Connect(function()
 					if generation == thisGeneration and visualGeneration == thisVisual then controller:finish() end
 				end))
+				playing = true
 				tween:Play()
+				env.task.delay(4, function()
+					if active and generation == thisGeneration and visualGeneration == thisVisual then controller:finish() end
+				end)
 			end)
 			if not ok then retry() end
 		end
-		env.task.delay(4, function() if generation == thisGeneration then controller:finish() end end)
+		env.task.delay(4, function()
+			if generation ~= thisGeneration then return end
+			preparationExpired = true
+			if not playing then controller:finish() end
+		end)
 		attempt()
 		return active
 	end
