@@ -42,8 +42,28 @@ class ShopLayoutTest(unittest.TestCase):
             self.assertLess(shelf['CFrame'][2], window['CFrame'][2])
             self.assertGreater(shelf['CFrame'][1], self.bounds('Front' + side + 'Sill', 1)[1])
         client = Path('src/client/CurioClient.client.luau').read_text()
-        self.assertIn('displayModel:PivotTo(CFrame.new(-9, 4.3, 13))', client)
+        self.assertIn('replacement:PivotTo(CFrame.new(-9, 4.3, 13))', client)
         self.assertIn('count and count > 0 and displayFolder or nil', client)
+
+    def test_entry_to_customer_has_clear_walking_corridor(self):
+        def check_part(name, node):
+            properties = node.get('$properties', {})
+            center, size = properties.get('CFrame'), properties.get('Size')
+            if center and size and properties.get('CanCollide', True):
+                left, right = center[0] - size[0] / 2, center[0] + size[0] / 2
+                bottom, top = center[1] - size[1] / 2, center[1] + size[1] / 2
+                back, front = center[2] - size[2] / 2, center[2] + size[2] / 2
+                intersects = left < 1.2 and right > -1.2 and bottom < 6 and top > 0.25 and back < 18 and front > -4.4
+                self.assertFalse(intersects, f'{name} blocks the entry corridor')
+            for child_name, child in node.items():
+                if not child_name.startswith('$') and isinstance(child, dict):
+                    check_part(name + '/' + child_name, child)
+
+        for name, node in self.world.items():
+            if name not in ('Customer', 'MusicBox') and isinstance(node, dict):
+                check_part(name, node)
+        self.assertGreater(self.world['Sidewalk']['$properties']['CFrame'][2], self.world['FrontHeader']['$properties']['CFrame'][2])
+        self.assertLess(self.world['Customer']['Body']['$properties']['CFrame'][2], self.world['FrontHeader']['$properties']['CFrame'][2])
 
     def test_inspection_targets_customer_and_watch_remains_on_counter(self):
         client = Path('src/client/CurioClient.client.luau').read_text()

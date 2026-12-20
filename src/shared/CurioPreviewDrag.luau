@@ -12,9 +12,8 @@ function Drag:begin(pointer, x, y)
 	return true
 end
 
-function Drag:move(pointer, x, y, inside)
+function Drag:move(pointer, x, y)
 	if self.pointer ~= pointer then return nil end
-	if not inside then self:cancel() return nil end
 	local dx, dy = x - self.x, y - self.y
 	self.x, self.y = x, y
 	return dx, dy

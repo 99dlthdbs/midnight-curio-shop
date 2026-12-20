@@ -33,6 +33,9 @@ local env = {PreviewDrag = Drag, preview = preview, stage = stage, UserInputServ
 local first = assert(source:find("local drag = PreviewDrag.new()", 1, true))
 local last = assert(source:find("\nlocal tip =", first, true))
 luau.load(source:sub(first, last - 1), {environment = env})()
+local outside = {UserInputType = types.Touch, Position = {X = 130, Y = 30}}
+began:fire(outside)
+assert(stage.ScrollingEnabled)
 local touch = {UserInputType = types.Touch, Position = {X = 30, Y = 30}}
 began:fire(touch)
 assert(not stage.ScrollingEnabled)
@@ -49,11 +52,13 @@ changed:fire(touch)
 assert(pivot ~= afterVertical)
 touch.Position = {X = 50, Y = 101} -- clipped by the scrolling viewport
 changed:fire(touch)
-assert(stage.ScrollingEnabled)
+assert(not stage.ScrollingEnabled)
 local afterExit = pivot
 touch.Position = {X = 60, Y = 60}
 changed:fire(touch)
-assert(pivot == afterExit)
+assert(pivot ~= afterExit)
+ended:fire(touch)
+assert(stage.ScrollingEnabled)
 began:fire(touch)
 touch.UserInputState = "cancel"
 changed:fire(touch)
@@ -66,6 +71,9 @@ local mouse = {UserInputType = types.MouseButton1, Position = {X = 30, Y = 30}}
 began:fire(mouse)
 changed:fire({UserInputType = types.MouseMovement, Position = {X = 45, Y = 45}})
 assert(not stage.ScrollingEnabled and pivot ~= afterExit)
+local beforeOutsideMouse = pivot
+changed:fire({UserInputType = types.MouseMovement, Position = {X = 190, Y = 150}})
+assert(not stage.ScrollingEnabled and pivot ~= beforeOutsideMouse)
 lost:fire()
 assert(stage.ScrollingEnabled)
 
@@ -111,7 +119,7 @@ local counterCalls = {}
 local character, avatarPart = {}, {Parent = true, LocalTransparencyModifier = 0.25}
 local openEnv = {
 	stopDrag = function() end, viewEpoch = 0, stage = openStage, close = {}, start = {}, intro = {},
-	updateCounter = function(watch, hidden) table.insert(counterCalls, {watch = watch, hidden = hidden}) end,
+	updateCounter = function(watch, hidden, finished) table.insert(counterCalls, {watch = watch, hidden = hidden, finished = finished}) end,
 	isWatch = function(state) return state and state.itemId == "pocketWatch" end,
 	state = {phase = "inspect", itemId = "musicBox"}, updateHeaderNotice = function() end,
 	Vector2 = {zero = {X = 0, Y = 0}}, Vector3 = roblox.Vector3, CFrame = roblox.CFrame,
@@ -151,5 +159,13 @@ assert(counterCalls[#counterCalls].watch == true and counterCalls[#counterCalls]
 openEnv.state.phase = "negotiate"
 setOpen(true)
 assert(counterCalls[#counterCalls].watch == true and counterCalls[#counterCalls].hidden == false)
+setOpen(false)
+openEnv.state.phase = "closed"
+setOpen(true)
+assert(counterCalls[#counterCalls].watch == true and counterCalls[#counterCalls].finished == true)
+setOpen(false)
+openEnv.state.phase = "waiting"
+setOpen(true)
+assert(counterCalls[#counterCalls].finished == false)
 setOpen(false)
 print("CurioPreview: input and open/close restoration passed")

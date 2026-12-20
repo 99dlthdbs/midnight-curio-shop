@@ -49,6 +49,7 @@ local function model()
 end
 local function client()
 	local deferred = {}
+	local refreshCalls = 0
 	local workspace = {ChildAdded = signal(), ChildRemoved = signal()}
 	function workspace:FindFirstChild(name) assert(name == "MusicBox") return self.current end
 	function workspace:add(object) self.current = object self.ChildAdded:fire(object) end
@@ -59,6 +60,7 @@ local function client()
 	local env = {
 		workspace = workspace, counterWatch = watch, gui = gui, script = script,
 		task = {defer = function(fn) table.insert(deferred, fn) end},
+		requestDisplayRefresh = function() refreshCalls += 1 end,
 	}
 	local update = luau.load(string.sub(source, first, last - 1) .. "\nreturn updateCounter", {environment = env})()
 	local function flush()
@@ -66,7 +68,8 @@ local function client()
 		deferred = {}
 		for _, fn in pending do fn() end
 	end
-	return {workspace = workspace, watch = watch, gui = gui, script = script, update = update, flush = flush}
+	return {workspace = workspace, watch = watch, gui = gui, script = script, update = update, flush = flush,
+		refreshCalls = function() return refreshCalls end}
 end
 
 local one, two = client(), client()
@@ -76,9 +79,11 @@ two.workspace:add(secondBox)
 one.update(false, true)
 local firstBox = model()
 one.workspace:add(firstBox)
+assert(one.refreshCalls() == 1)
 local firstPart, latePart = part(0.4), part(0.7)
 firstBox:add(firstPart)
 firstBox:add(latePart)
+assert(one.refreshCalls() == 3)
 assert(firstPart.LocalTransparencyModifier == 1 and latePart.LocalTransparencyModifier == 1)
 assert(secondPart.LocalTransparencyModifier == 0.8)
 firstBox:remove(latePart)
@@ -95,6 +100,14 @@ one.update(true, false)
 assert(firstPart.LocalTransparencyModifier == 1 and one.watch.Parent == one.workspace)
 one.update(false, false)
 assert(firstPart.LocalTransparencyModifier == 0.4 and one.watch.Parent == nil)
+one.update(false, false, true)
+assert(firstPart.LocalTransparencyModifier == 1 and one.watch.Parent == nil)
+one.update(true, false, true)
+assert(firstPart.LocalTransparencyModifier == 1 and one.watch.Parent == nil)
+one.update(true, false, false)
+assert(firstPart.LocalTransparencyModifier == 1 and one.watch.Parent == one.workspace)
+one.update(false, false, false)
+assert(firstPart.LocalTransparencyModifier == 0.4 and one.watch.Parent == nil)
 
 one.update(false, true)
 local staleAdded = firstBox.DescendantAdded:first()
@@ -105,6 +118,7 @@ local replacement, replacementPart = model(), part(0.25)
 replacement:add(replacementPart)
 one.workspace:add(replacement)
 assert(replacementPart.LocalTransparencyModifier == 1)
+assert(one.refreshCalls() >= 5)
 local stalePart = part(0.55)
 stalePart.owner = firstBox
 staleAdded(stalePart)
@@ -144,6 +158,6 @@ three.gui.AncestryChanged:fire()
 assert(thirdPart.LocalTransparencyModifier == 0.35 and three.watch.destroyed)
 assert(three.workspace.ChildAdded:count() == 0 and three.workspace.ChildRemoved:count() == 0)
 
-assert(string.find(source, 'updateCounter(isWatch(state), open and state and state.phase == "inspect")', 1, true))
-assert(string.find(source, 'updateCounter(watch, stage.Visible and state.phase == "inspect")', 1, true))
+assert(string.find(source, 'updateCounter(isWatch(state), open and state and state.phase == "inspect", state and state.phase == "closed")', 1, true))
+assert(string.find(source, 'updateCounter(watch, stage.Visible and state.phase == "inspect", state.phase == "closed")', 1, true))
 print("CurioCounter: restore, late creation, replacement, local isolation and cleanup passed")

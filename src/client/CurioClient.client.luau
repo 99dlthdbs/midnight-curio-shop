@@ -229,6 +229,7 @@ end
 local counterWatch = watchModel:Clone()
 counterWatch.Name = "PersonalPocketWatch"
 counterWatch:PivotTo(CFrame.new(0, 4.25, -9))
+local requestDisplayRefresh
 local counterMusicBox, counterAdded, counterRemoving
 local counterOriginal = {}
 local counterHidden, counterDisposed = false, false
@@ -256,14 +257,17 @@ local function refreshCounter()
 	if current ~= counterMusicBox then
 		releaseCounter()
 		counterMusicBox = current
+		if requestDisplayRefresh then requestDisplayRefresh() end
 		if current then
 			counterAdded = current.DescendantAdded:Connect(function(node)
 				if counterMusicBox == current and counterHidden and node:IsDescendantOf(current) then hideCounterPart(node) end
+				if counterMusicBox == current and requestDisplayRefresh then requestDisplayRefresh() end
 			end)
 			counterRemoving = current.DescendantRemoving:Connect(function(node)
 				task.defer(function()
 					if counterMusicBox and counterHidden and node:IsDescendantOf(counterMusicBox) then return end
 					restoreCounterPart(node)
+					if counterMusicBox == current and requestDisplayRefresh then requestDisplayRefresh() end
 				end)
 			end)
 		end
@@ -274,11 +278,11 @@ local function refreshCounter()
 		for node in pairs(counterOriginal) do restoreCounterPart(node) end
 	end
 end
-local function updateCounter(watch, hideForPreview)
+local function updateCounter(watch, hideForPreview, finished)
 	if counterDisposed then return end
-	counterHidden = not not (watch or hideForPreview)
+	counterHidden = not not (watch or hideForPreview or finished)
 	refreshCounter()
-	counterWatch.Parent = watch and not hideForPreview and workspace or nil
+	counterWatch.Parent = watch and not hideForPreview and not finished and workspace or nil
 end
 local counterChildAdded = workspace.ChildAdded:Connect(function(node)
 	if node.Name == "MusicBox" then refreshCounter() end
@@ -347,7 +351,7 @@ UserInputService.InputChanged:Connect(function(input)
 		stopDrag()
 		return
 	end
-	local dx, dy = drag:move(dragInput, input.Position.X, input.Position.Y, insidePreview(input.Position))
+	local dx, dy = drag:move(dragInput, input.Position.X, input.Position.Y)
 	if dx == nil then stopDrag() return end
 	local pivot = model:GetPivot()
 	local rotation = CFrame.fromAxisAngle(previewCamera.CFrame.UpVector, math.rad(dx * 0.5))
@@ -413,7 +417,7 @@ local function setOpen(open)
 	viewScrollRevision = nil
 	stage.Visible = open
 	if syncFeedbackVisibility then syncFeedbackVisibility() end
-	updateCounter(isWatch(state), open and state and state.phase == "inspect")
+	updateCounter(isWatch(state), open and state and state.phase == "inspect", state and state.phase == "closed")
 	if open then stage.CanvasPosition = Vector2.zero end
 	if open then
 		task.defer(function()
@@ -674,23 +678,34 @@ local function updateDisplay()
 		purse.Text = "내 돈 " .. state.money .. "  ·  " .. countText .. "  ·  감정 " .. math.max(0, 100 - (state.appraisalMistakes or 0) * 10) .. "점"
 	end
 end
-task.spawn(function()
-	local original = workspace:WaitForChild("MusicBox")
-	displayModel = original:Clone()
-	displayModel.Name = "RepresentativeMusicBox"
-	for _, item in displayModel:GetDescendants() do
-		if item:IsA("BasePart") then
-			item.Anchored = true
-			-- The source may currently be hidden during inspection.
-			item.LocalTransparencyModifier = 0
-			item.CanCollide, item.CanTouch, item.CanQuery = false, false, false
-		else
-			item:Destroy()
+local displayRefreshQueued = false
+requestDisplayRefresh = function()
+	if displayRefreshQueued or counterDisposed then return end
+	displayRefreshQueued = true
+	task.defer(function()
+		displayRefreshQueued = false
+		if counterDisposed then return end
+		local original = workspace:FindFirstChild("MusicBox")
+		local replacement = original and original:Clone()
+		if replacement then
+			replacement.Name = "RepresentativeMusicBox"
+			for _, item in replacement:GetDescendants() do
+				if item:IsA("BasePart") then
+					item.Anchored = true
+					item.LocalTransparencyModifier = 0
+					item.CanCollide, item.CanTouch, item.CanQuery = false, false, false
+				else
+					item:Destroy()
+				end
+			end
+			replacement:PivotTo(CFrame.new(-9, 4.3, 13))
 		end
-	end
-	displayModel:PivotTo(CFrame.new(-9, 4.3, 13))
-	updateDisplay()
-end)
+		if displayModel then displayModel:Destroy() end
+		displayModel = replacement
+		updateDisplay()
+	end)
+end
+requestDisplayRefresh()
 
 local function setInteractive()
 	updateDisplay()
@@ -943,7 +958,7 @@ render = function()
 		decline.Visible = state.phase == "inspect" or state.phase == "negotiate" or state.phase == "counter"
 	decline.Text = selectedClue and "← 도구" or "안 살래요"
 	local watch = isWatch(state)
-	updateCounter(watch, stage.Visible and state.phase == "inspect")
+	updateCounter(watch, stage.Visible and state.phase == "inspect", state.phase == "closed")
 	model = watch and watchModel or musicModel
 	if watch then
 		musicModel.Parent = nil

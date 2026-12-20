@@ -407,7 +407,7 @@ end, [[
 
 -- Exercise the actual display rendering decision with local instance doubles.
 local displayStart = assert(string.find(source, "local function displayCount()", 1, true))
-local displayEnd = assert(string.find(source, "\ntask.spawn(function()", displayStart, true))
+local displayEnd = assert(string.find(source, "\nlocal displayRefreshQueued =", displayStart, true))
 local displayCode = string.sub(source, displayStart, displayEnd - 1)
 local displayEnv = {
     displayLabel = {}, displayBillboard = {}, displayModel = {}, displayFolder = {}, purse = {},
