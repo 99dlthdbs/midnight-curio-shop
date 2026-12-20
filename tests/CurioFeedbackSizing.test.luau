@@ -101,4 +101,18 @@ assert(env.noticeGuide.Visible and env.noticeGuide.Text == "안내 안을 밀어
 measuredHeight = 28
 resize()
 assert(not env.noticeGuide.Visible and env.stage.Position.Y.Offset == 60)
+-- Injected extreme status, not a measurement of a real message or font.
+env.viewportMeasure.AbsoluteSize.Y = 402
+env.stage.CanvasSize.Y.Offset = 500
+env.stage.AbsoluteSize.Y = 342
+measuredHeight = 300
+resize()
+assert(env.scrollHint.Size.Y.Offset == 266 and env.scrollHint.CanvasSize.Y.Offset == 312)
+assert(402 + env.stage.Size.Y.Offset == 96)
+local p = layout.vertical(96, 42, 100, true, true, false, 80, true)
+local top = math.clamp(p.previewTop, 0, p.canvasHeight - 96)
+local bottom = math.clamp(p.previewBottom - 96, 0, p.canvasHeight - 96)
+assert(p.previewBottom - p.previewTop == 160 and p.previewBottom > top + 96)
+assert(p.previewTop < bottom and p.previewBottom <= bottom + 96)
+assert(env.noticeGuide.Visible and env.scrollHint.CanvasPosition == 7 and env.stage.CanvasPosition == 178)
 print("CurioFeedback: bounded header, complete scroll canvas and rotation passed with text service doubles")
