@@ -26,7 +26,7 @@ local palette = {
 	muted = Color3.fromRGB(221, 201, 163), teal = Color3.fromRGB(104, 163, 151),
 }
 local pending, recovering = false, false
-local state, invoke, stage, rotationControls, preview, keyboardEntry, updateHeaderNotice
+local state, invoke, stage, rotationControls, preview, keyboardEntry, updateHeaderNotice, recoveryNotice
 local displayConfirmed = false
 local arrivalMessage = "손님: 안녕하세요! 이 물건 좀 봐 주실래요?"
 local statusMessage, recoveryDetail, retainedSpeech = "", "", nil
@@ -131,13 +131,17 @@ close.Visible = false
 keyboardEntry = KeyboardEntry.new({
 	getSelected = function() return GuiService.SelectedObject end,
 	setSelected = function(node) GuiService.SelectedObject = node end,
-	isOwn = function(node) return node == close or node == stage or node:IsDescendantOf(stage) end,
+	isOwn = function(node) return node == close or node == recoveryNotice or node == stage or node:IsDescendantOf(stage) end,
 	canInteract = function()
 		return stage.Visible and state ~= nil
 			and GuiService.GuiNavigationEnabled and not GuiService.MenuIsOpen and UserInputService:GetFocusedTextBox() == nil
 	end,
-	canEnter = function() return not pending and not recovering end,
-	getTarget = function() return close end,
+	canEnter = function() return true end,
+	canRestore = function() return not pending and not recovering end,
+	getTarget = function()
+		if recovering and recoveryNotice and recoveryNotice.Visible and recoveryNotice.Active and recoveryNotice.Selectable and recoveryNotice.Parent ~= nil then return recoveryNotice end
+		return close
+	end,
 	canSelect = function(node) return node.Visible and node.Active and node.Selectable and node.Parent ~= nil end,
 })
 local keyboardConnections = {}
@@ -202,7 +206,7 @@ scrollHintText.Size = UDim2.new(1, -12, 0, 0)
 scrollHintText.TextSize = 14
 scrollHintText.ZIndex = 11
 scrollHintText.TextYAlignment = Enum.TextYAlignment.Top
-local recoveryNotice = makeButton(gui, "RecoveryNotice", "연결 안내 보기", function() end)
+recoveryNotice = makeButton(gui, "RecoveryNotice", "연결 안내 보기", function() end)
 recoveryNotice.Position = UDim2.fromOffset(110, 12)
 recoveryNotice.Size = UDim2.new(1, -124, 0, 42)
 recoveryNotice.TextSize = 14
@@ -226,7 +230,7 @@ updateHeaderNotice = function()
 			and "옆 여백을 밀어 물건과 도구를 봐요" or "옆 여백을 밀어 더 봐요"))
 	keyboardGuide.Visible = stage.Visible and state ~= nil
 	keyboardGuide.Text = not GuiService.GuiNavigationEnabled and ((pending or recovering) and "선택 불가, 처리 중" or "선택 불가, 터치/마우스")
-		or ((pending or recovering) and "F6: 시작한 선택만 해제" or "F6: 선택 시도/해제")
+		or (recovering and "F6: 안내/닫기 선택 시도/해제" or (pending and "F6: 닫기 선택 시도/해제" or "F6: 선택 시도/해제"))
 	if scrollHintText.Text ~= noticeText then
 		scrollHintText.Text = noticeText
 		scrollHint.CanvasPosition = Vector2.zero
@@ -563,7 +567,7 @@ local function setOpen(open)
 	deferredResize = nil
 	stage.Visible = open
 	if syncFeedbackVisibility then syncFeedbackVisibility() end
-	if not open and GuiService.SelectedObject and (GuiService.SelectedObject == close or GuiService.SelectedObject:IsDescendantOf(stage)) then
+	if not open and GuiService.SelectedObject and (GuiService.SelectedObject == close or GuiService.SelectedObject == recoveryNotice or GuiService.SelectedObject:IsDescendantOf(stage)) then
 		GuiService.SelectedObject = nil
 	end
 	updateCounter(isWatch(state), open and state and state.phase == "inspect", state and state.phase == "closed")
@@ -946,6 +950,15 @@ setInteractive = function()
 	end
 	if inspectPrompt then inspectPrompt.Enabled = enabled and not stage.Visible and not arrival:isActive() end
 	updateHeaderNotice()
+	selected = GuiService.SelectedObject
+	if selected and selected == recoveryNotice and not recoveryNotice.Visible then
+		if stage.Visible and close.Visible and close.Active and close.Selectable then
+			if keyboardEntry then keyboardEntry:transfer(selected, close) end
+			GuiService.SelectedObject = close
+		else
+			GuiService.SelectedObject = nil
+		end
+	end
 end
 local offer = 320
 local watchReactionText = "★ 별 표시 발견!\n손님: 별 모양을 찾았네요!"
@@ -1173,6 +1186,11 @@ invoke = function(action, value)
 	if result.ok and state and state.phase == "waiting" and (initialRequest or action == "next" or (action == "get" and previousPhase == "closed")) then
 		if stage.Visible then setOpen(false) end
 		arrival:start()
+	end
+	if not recovering and stage.Visible and recoveryNotice and GuiService.SelectedObject == recoveryNotice
+		and close.Visible and close.Active and close.Selectable then
+		if keyboardEntry then keyboardEntry:transfer(recoveryNotice, close) end
+		GuiService.SelectedObject = close
 	end
 	if state then render() end
 	if result.ok and feedbackRemaining then syncFeedbackVisibility() end

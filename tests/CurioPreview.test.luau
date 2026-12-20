@@ -357,8 +357,9 @@ local openStage = {Visible = false}
 local playerList = true
 local counterCalls = {}
 local character, avatarPart = {}, {Parent = true, LocalTransparencyModifier = 0.25}
+local recoverySelection = {}
 local openEnv = {
-	stopDrag = function() end, viewEpoch = 0, stage = openStage, close = {}, start = {}, intro = {}, GuiService = {},
+	stopDrag = function() end, viewEpoch = 0, stage = openStage, close = {}, start = {}, intro = {}, GuiService = {}, recoveryNotice = recoverySelection,
 	arrival = {isActive = function() return false end},
 	updateCounter = function(watch, hidden, finished) table.insert(counterCalls, {watch = watch, hidden = hidden, finished = finished}) end,
 	isWatch = function(state) return state and state.itemId == "pocketWatch" end,
@@ -409,6 +410,15 @@ openEnv.state.phase = "waiting"
 setOpen(true)
 assert(counterCalls[#counterCalls].finished == false)
 setOpen(false)
+setOpen(true)
+openEnv.GuiService.SelectedObject = recoverySelection
+setOpen(false)
+assert(openEnv.GuiService.SelectedObject == nil, "closing the panel clears a hidden recovery notice")
+local externalSelection = {IsDescendantOf = function() return false end}
+setOpen(true)
+openEnv.GuiService.SelectedObject = externalSelection
+setOpen(false)
+assert(openEnv.GuiService.SelectedObject == externalSelection, "closing the panel preserves external selection")
 -- Skip reaches the customer without sending a transaction; the next activation uses the server.
 local entryStart = assert(source:find("local function enterAppraisal()", 1, true))
 local entryEnd = assert(source:find("\nstart.Activated:Connect", entryStart, true))

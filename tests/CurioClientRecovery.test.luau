@@ -54,6 +54,42 @@ local function scenario(mode, checks)
 end
 local waitingState = {phase = "waiting", itemId = "musicBox", discovered = {mark = false, repair = false}}
 local inspectState = {phase = "inspect", itemId = "musicBox", discovered = {mark = false, repair = false}}
+scenario(function(action, count)
+    if count == 1 then return {ok = true, state = inspectState} end
+    if action ~= "get" then error("response lost") end
+    return {ok = true, state = inspectState}
+end, [[
+    invoke("get")
+    stage.Visible = true
+    invoke("answer", {clue = "mark", answer = "diamond"})
+    assert(recovering)
+    recoveryNotice = {IsDescendantOf = function() return false end}
+    close = {Visible = true, Active = true, Selectable = true}
+    GuiService.SelectedObject = recoveryNotice
+    local transfers = 0
+    keyboardEntry = {transfer = function(_, from, to) assert(from == recoveryNotice and to == close) transfers += 1 end}
+    advance(2)
+    assert(not recovering and GuiService.SelectedObject == close and transfers == 1)
+]])
+scenario(function(action, count)
+    if count == 1 then return {ok = true, state = inspectState} end
+    coroutine.yield()
+    return {ok = true, state = inspectState}
+end, [[
+    invoke("get")
+    stage.Visible = true
+    local request = coroutine.create(function() invoke("answer", {clue = "mark", answer = "diamond"}) end)
+    assert(coroutine.resume(request) and pending)
+    advance(15)
+    assert(recovering and waitingExpired)
+    recoveryNotice = {IsDescendantOf = function() return false end}
+    close = {Visible = true, Active = true, Selectable = true}
+    GuiService.SelectedObject = recoveryNotice
+    local transfers = 0
+    keyboardEntry = {transfer = function() transfers += 1 end}
+    assert(coroutine.resume(request))
+    assert(GuiService.SelectedObject == recoveryNotice and transfers == 0, "late responses must not steal safe recovery focus")
+]])
 for _, change in {"none", "moved", "moved-back", "scroll", "reopen", "phase", "item", "day", "clue", "resolved", "disabled", "reject", "lost", "timeout"} do
     scenario(function(action, count)
         if count == 1 then return {ok = true, state = {phase = "inspect", itemId = "musicBox", day = 1, discovered = {mark = false, repair = false}}} end
@@ -558,6 +594,19 @@ local busySelectionEnv = {
 }
 luau.load(string.sub(source, interactiveStart, interactiveEnd - 1) .. "\nsetInteractive()", {environment = busySelectionEnv})()
 assert(not selectedButton.Active and not selectedButton.Selectable and selectionService.SelectedObject == selectedClose)
+local safeClose = {Visible = true, IsA = function() return true end, GetAttribute = function() return false end}
+local recoveryChoice = {Visible = true, IsA = function() return true end, GetAttribute = function() return false end, IsDescendantOf = function() return true end}
+local recoveredService = {SelectedObject = recoveryChoice}
+local transferCount = 0
+local recoveredEnv = {
+    pending = false, recovering = false, intro = {}, preview = {}, stage = {Visible = true}, start = {}, close = safeClose, recoveryNotice = recoveryChoice,
+    GuiService = recoveredService, arrival = {isActive = function() return false end},
+    gui = {GetDescendants = function() return {safeClose, recoveryChoice} end},
+    keyboardEntry = {transfer = function(_, from, to) assert(from == recoveryChoice and to == safeClose) transferCount += 1 end},
+    updateHeaderNotice = function() recoveryChoice.Visible = false end, updateDisplay = function() end,
+}
+luau.load(string.sub(source, interactiveStart, interactiveEnd - 1) .. "\nsetInteractive()", {environment = recoveredEnv})()
+assert(not recoveryChoice.Visible and recoveredService.SelectedObject == safeClose and transferCount == 1)
 assert(string.find(source, 'accept:SetAttribute("Unavailable", state.money < state.counter)', 1, true))
 local activeArrival = true
 local startButton = {IsA = function(_, name) return name == "TextButton" end, GetAttribute = function() return false end}
@@ -606,7 +655,7 @@ luau.load(noticeCode .. [[
     feedback.Visible = true
     updateHeaderNotice()
     assert(not feedback.Visible and scrollHint.Visible and string.find(scrollHintText.Text, "처리하고 있어요", 1, true))
-    assert(keyboardGuide.Visible and keyboardGuide.Text == "F6: 시작한 선택만 해제")
+    assert(keyboardGuide.Visible and keyboardGuide.Text == "F6: 닫기 선택 시도/해제")
     GuiService.GuiNavigationEnabled = false
     updateHeaderNotice()
     assert(keyboardGuide.Text == "선택 불가, 처리 중" and string.find(scrollHintText.Text, "처리하고 있어요", 1, true))
@@ -634,7 +683,7 @@ luau.load(noticeCode .. [[
     assert(keyboardGuide.Visible and keyboardGuide.Text == "선택 불가, 처리 중")
     GuiService.GuiNavigationEnabled = true
     updateHeaderNotice()
-    assert(keyboardGuide.Visible and keyboardGuide.Text == "F6: 시작한 선택만 해제")
+    assert(keyboardGuide.Visible and keyboardGuide.Text == "F6: 안내/닫기 선택 시도/해제")
     stage.Visible = false
     updateHeaderNotice()
     assert(not recoveryNotice.Visible and not scrollHint.Visible and not keyboardGuide.Visible)

@@ -32,7 +32,7 @@ function KeyboardEntry.new(env)
 	function controller:resume(token, target)
 		if not token or token ~= suspended then return end
 		suspended = nil
-		if env.getSelected() == nil and env.canInteract() and env.canEnter() and env.isOwn(target) and env.canSelect(target) then owner = target end
+		if env.getSelected() == nil and env.canInteract() and env.canRestore() and env.isOwn(target) and env.canSelect(target) then owner = target end
 	end
 	function controller:begin(processed)
 		if held then return end
