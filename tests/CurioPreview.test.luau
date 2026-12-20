@@ -4,6 +4,36 @@ local luau = require("@lune/luau")
 local roblox = require("@lune/roblox")
 local Drag = require("../src/shared/CurioPreviewDrag")
 local source = fs.readFile("src/client/CurioClient.client.luau")
+-- Exercise the real button's activation guard with signal doubles, not engine input.
+local buttonStart = assert(source:find("local function makeButton(", 1, true))
+local buttonEnd = assert(source:find("\nlocal start =", buttonStart, true))
+local activationCallback
+local buttonNode = {
+	Active = true,
+	Activated = {Connect = function(_, fn) activationCallback = fn end},
+	SelectionGained = {Connect = function() end},
+}
+local buttonEnv = {
+	Instance = {new = function(class) assert(class == "TextButton") return buttonNode end},
+	palette = {cream = 1, ink = 2}, Enum = {Font = {GothamBold = 1}}, rounded = function() end,
+}
+local makeButton, setButtonBusy = luau.load(source:sub(buttonStart, buttonEnd - 1)
+	.. "\nreturn makeButton, function(p, r) pending = p recovering = r end", {environment = buttonEnv})()
+local activations = 0
+makeButton({}, "RotateUp", "위로 돌리기", function() activations += 1 end)
+activationCallback()
+assert(activations == 1)
+buttonNode.Active = false
+activationCallback()
+buttonNode.Active = true
+setButtonBusy(true, false)
+activationCallback()
+setButtonBusy(false, true)
+activationCallback()
+assert(activations == 1)
+setButtonBusy(false, false)
+activationCallback()
+assert(activations == 2)
 local optionsStart = assert(source:find("local options = selectedClue", 1, true))
 local optionsEnd = assert(source:find("\n\t\t\tfor index, option in options do", optionsStart, true))
 local getOptions = luau.load("return function(selectedClue, watch) " .. source:sub(optionsStart, optionsEnd - 1) .. " return options end")()
