@@ -5,6 +5,7 @@ local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 local StarterGui = game:GetService("StarterGui")
 local TextService = game:GetService("TextService")
+local GuiService = game:GetService("GuiService")
 
 local player = Players.LocalPlayer
 local remote = ReplicatedStorage:WaitForChild("CurioAction")
@@ -24,7 +25,7 @@ local palette = {
 	muted = Color3.fromRGB(221, 201, 163), teal = Color3.fromRGB(104, 163, 151),
 }
 local pending, recovering = false, false
-local state, invoke
+local state, invoke, stage
 local displayConfirmed = false
 local arrivalMessage = "손님: 안녕하세요! 이 물건 좀 봐 주실래요?"
 local statusMessage, recoveryDetail, retainedSpeech = "", "", nil
@@ -60,10 +61,23 @@ local function makeButton(parent, name, text, callback)
 	node.Activated:Connect(function()
 		if node.Active and not pending and not recovering then callback() end
 	end)
+	node.SelectionGained:Connect(function()
+		if not stage or not stage.Visible or not node:IsDescendantOf(stage) then return end
+		local top = node.AbsolutePosition.Y - stage.AbsolutePosition.Y + stage.CanvasPosition.Y
+		local bottom = top + node.AbsoluteSize.Y
+		local scroll = stage.CanvasPosition.Y
+		if top < scroll then scroll = top elseif bottom > scroll + stage.AbsoluteSize.Y then scroll = bottom - stage.AbsoluteSize.Y end
+		stage.CanvasPosition = Vector2.new(0, math.clamp(scroll, 0, math.max(0, stage.CanvasSize.Y.Offset - stage.AbsoluteSize.Y)))
+	end)
 	return node
 end
 
 local start = makeButton(gui, "OpenAppraisal", "물건 살펴보기", function() end)
+start.Active = false
+start.Selectable = false
+start.AutoButtonColor = false
+start.BackgroundTransparency = 0.5
+start.TextTransparency = 0.45
 start.AnchorPoint = Vector2.new(0.5, 0)
 start.Position = UDim2.new(0.5, 0, 0, 14)
 start.Size = UDim2.new(0.65, 0, 0, 48)
@@ -90,7 +104,7 @@ intro:GetPropertyChangedSignal("Text"):Connect(resizeIntro)
 intro:GetPropertyChangedSignal("AbsoluteSize"):Connect(resizeIntro)
 
 -- The shop remains visible: these controls occupy only the edges of the screen.
-local stage = Instance.new("ScrollingFrame")
+stage = Instance.new("ScrollingFrame")
 stage.Name = "AppraisalPanel"
 stage.Position = UDim2.fromOffset(0, Layout.headerHeight)
 stage.Size = UDim2.new(1, 0, 1, -Layout.headerHeight)
@@ -381,6 +395,30 @@ UserInputService.InputEnded:Connect(function(input)
 end)
 UserInputService.WindowFocusReleased:Connect(stopDrag)
 
+local rotationControls = Instance.new("Frame")
+rotationControls.Name = "RotationControls"
+rotationControls.BackgroundTransparency = 1
+rotationControls.Visible = false
+rotationControls.Parent = stage
+local directions = {
+	{ "RotateUp", "↑ 위로 돌리기", 0, -30 },
+	{ "RotateDown", "↓ 아래로 돌리기", 0, 30 },
+	{ "RotateLeft", "← 왼쪽으로 돌리기", -30, 0 },
+	{ "RotateRight", "→ 오른쪽으로 돌리기", 30, 0 },
+}
+for index, direction in directions do
+	local control = makeButton(rotationControls, direction[1], direction[2], function()
+		if not stage.Visible or not rotationControls.Visible or not preview.Visible or pending or recovering then return end
+		local pivot = model:GetPivot()
+		local rotation = CFrame.fromAxisAngle(previewCamera.CFrame.UpVector, math.rad(direction[3] * 0.5))
+			* CFrame.fromAxisAngle(previewCamera.CFrame.RightVector, math.rad(direction[4] * 0.5))
+		model:PivotTo(CFrame.new(pivot.Position) * rotation * (pivot - pivot.Position))
+	end)
+	control.Position = UDim2.new((index - 1) % 2 * 0.5, 4, 0, math.floor((index - 1) / 2) * 52)
+	control.Size = UDim2.new(0.5, -8, 0, 44)
+	control.TextSize = 14
+end
+
 local tip = textLabel(stage, "Tip", "상하좌우로 밀어서 돌려봐요")
 tip.AnchorPoint = Vector2.new(0.5, 1)
 tip.Position = UDim2.new(0.5, 0, 0.76, 0)
@@ -450,6 +488,9 @@ local function setOpen(open)
 	deferredResize = nil
 	stage.Visible = open
 	if syncFeedbackVisibility then syncFeedbackVisibility() end
+	if not open and GuiService.SelectedObject and (GuiService.SelectedObject == close or GuiService.SelectedObject:IsDescendantOf(stage)) then
+		GuiService.SelectedObject = nil
+	end
 	updateCounter(isWatch(state), open and state and state.phase == "inspect", state and state.phase == "closed")
 	if open then stage.CanvasPosition = Vector2.zero end
 	if open then
@@ -619,7 +660,7 @@ local function actionsFitWidth(width)
 	for _, node in actions:GetChildren() do
 		if node:IsA("TextButton") and node.Text ~= "" then
 			local measured = TextService:GetTextSize(node.Text, node.TextSize, node.Font, Vector2.new(buttonWidth, 10000))
-			if measured.Y + 12 > 72 then return false end
+			if measured.Y + (node:GetAttribute("HasSymbols") and 28 or 12) > 72 then return false end
 		end
 	end
 	return true
@@ -639,6 +680,13 @@ local function reflow()
 	local tipWidth = math.max(1, width * tipScale - 12)
 	local tipHeight = math.max(40, math.ceil(TextService:GetTextSize(tip.Text, tip.TextSize, tip.Font, Vector2.new(tipWidth, 10000)).Y) + 8)
 	positions = Layout.vertical(height, purseHeight, speechHeight, preview.Visible, decline.Visible or found.Visible, selectedClue ~= nil, tipHeight, sideBySide)
+	if preview.Visible then
+		positions.rotationTop = math.max(positions.previewBottom, positions.actionsTop + 72, positions.tipTop + tipHeight) + 12
+		positions.canvasHeight = math.max(positions.canvasHeight, positions.rotationTop + 108)
+		rotationControls.Position = UDim2.new(0.5, 0, 0, positions.rotationTop)
+		rotationControls.AnchorPoint = Vector2.new(0.5, 0)
+		rotationControls.Size = UDim2.new(0.96, 0, 0, 96)
+	end
 	speech.Position = UDim2.new(0.5, 0, 0, positions.speechTop)
 	speech.Size = UDim2.fromOffset(speechWidth, speechHeight)
 	decline.Position = UDim2.fromOffset(14, positions.controlsTop)
@@ -784,7 +832,7 @@ setInteractive = function()
 	if not enabled then stopDrag() end
 	for _, node in gui:GetDescendants() do
 		if node:IsA("TextButton") then
-			local canUse = (enabled or node == close or node == start or node == recoveryNotice) and not node:GetAttribute("Unavailable")
+			local canUse = (enabled or node == close or (node == recoveryNotice and recovering)) and not node:GetAttribute("Unavailable")
 			node.Active = canUse
 			node.Selectable = canUse
 			node.AutoButtonColor = canUse
@@ -793,6 +841,10 @@ setInteractive = function()
 		end
 	end
 	preview.Active = enabled
+	local selected = GuiService.SelectedObject
+	if selected and selected:IsDescendantOf(gui) and not selected.Selectable then
+		GuiService.SelectedObject = stage.Visible and close or nil
+	end
 	if inspectPrompt then inspectPrompt.Enabled = enabled and not stage.Visible and not arrival:isActive() end
 	updateHeaderNotice()
 end
@@ -1039,6 +1091,10 @@ local function button(name, text, callback, accent)
 	return node
 end
 render = function()
+	local selected = GuiService.SelectedObject
+	if selected and (selected:IsDescendantOf(actions) or (state.phase ~= "inspect" and selected:IsDescendantOf(rotationControls))) then
+		GuiService.SelectedObject = stage.Visible and close or nil
+	end
 	for _, node in actions:GetChildren() do if node:IsA("GuiObject") then node:Destroy() end end
 		decline.Visible = state.phase == "inspect" or state.phase == "negotiate" or state.phase == "counter"
 	decline.Text = selectedClue and "← 도구" or "안 살래요"
@@ -1057,23 +1113,27 @@ render = function()
 	found.Text = (state.discovered.mark and "★ 표시  " or "") .. (state.discovered.repair and "★ 자국" or "")
 	updateDisplay()
 	preview.Visible = state.phase == "inspect"
+	rotationControls.Visible = preview.Visible
 	if not preview.Visible then stopDrag() end
 	tip.Visible = state.phase == "inspect"
 	if state.phase == "inspect" then
 		if selectedClue then
-			local options = selectedClue == "mark" and (watch and { { "★", "star" }, { "◆", "diamond" }, { "●", "circle" } } or {
-				{ "● ◆ ●", "dot-diamond-dot" }, { "◆ ● ◆", "diamond-dot-diamond" }, { "● ● ◆", "dot-dot-diamond" },
+			local options = selectedClue == "mark" and (watch and { { "★\n별", "star" }, { "◆\n마름모", "diamond" }, { "●\n원", "circle" } } or {
+				{ "점, 마름모, 점", "dot-diamond-dot" }, { "마름모, 점, 마름모", "diamond-dot-diamond" }, { "점, 점, 마름모", "dot-dot-diamond" },
 			}) or { { "한 줄", "1" }, { "두 줄", "2" }, { "세 줄", "3" } }
 			for index, option in options do
 				local choice = button("Answer" .. index, option[1], function() invoke("answer", { clue = selectedClue, answer = option[2] }) end)
+				choice.LayoutOrder = index
 				if selectedClue == "mark" and not watch then
-					choice.Text = ""
+					choice:SetAttribute("HasSymbols", true)
+					choice.TextSize = 14
+					choice.TextYAlignment = Enum.TextYAlignment.Bottom
 					local patterns = { { false, true, false }, { true, false, true }, { false, false, true } }
 					for shapeIndex, diamond in patterns[index] do
 						local shape = Instance.new("Frame")
 						shape.Name = "Symbol" .. shapeIndex
 						shape.AnchorPoint = Vector2.new(0.5, 0.5)
-						shape.Position = UDim2.new(0.5, (shapeIndex - 2) * 25, 0.5, 0)
+						shape.Position = UDim2.new(0.5, (shapeIndex - 2) * 25, 0, 15)
 						shape.Size = UDim2.fromOffset(14, 14)
 						shape.BackgroundColor3 = palette.ink
 						shape.BorderSizePixel = 0

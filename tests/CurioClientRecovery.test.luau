@@ -496,7 +496,7 @@ local interactiveEnd = assert(string.find(source, "\nlocal offer = 320", interac
 local unavailable = {IsA = function() return true end, GetAttribute = function() return true end}
 local available = {IsA = function() return true end, GetAttribute = function() return false end}
 local interactiveEnv = {
-    pending = false, recovering = false, intro = {}, preview = {}, stage = {}, start = {},
+    pending = false, recovering = false, intro = {}, preview = {}, stage = {}, start = {}, GuiService = {},
     arrival = {isActive = function() return false end},
     gui = {GetDescendants = function() return {unavailable, available} end},
     updateHeaderNotice = function() end, updateDisplay = function() end,
@@ -504,11 +504,22 @@ local interactiveEnv = {
 luau.load(string.sub(source, interactiveStart, interactiveEnd - 1) .. "\nsetInteractive()", {environment = interactiveEnv})()
 assert(not unavailable.Active and not unavailable.Selectable and unavailable.TextTransparency == 0.45)
 assert(available.Active and available.Selectable)
+local selectedClose = {}
+local selectedButton = {IsA = function() return true end, GetAttribute = function() return false end, IsDescendantOf = function() return true end}
+local selectionService = {SelectedObject = selectedButton}
+local busySelectionEnv = {
+    pending = true, recovering = false, intro = {}, preview = {}, stage = {Visible = true}, start = {}, close = selectedClose,
+    GuiService = selectionService, arrival = {isActive = function() return false end},
+    gui = {GetDescendants = function() return {selectedButton} end},
+    stopDrag = function() end, updateHeaderNotice = function() end, updateDisplay = function() end,
+}
+luau.load(string.sub(source, interactiveStart, interactiveEnd - 1) .. "\nsetInteractive()", {environment = busySelectionEnv})()
+assert(not selectedButton.Active and not selectedButton.Selectable and selectionService.SelectedObject == selectedClose)
 assert(string.find(source, 'accept:SetAttribute("Unavailable", state.money < state.counter)', 1, true))
 local activeArrival = true
 local startButton = {IsA = function(_, name) return name == "TextButton" end, GetAttribute = function() return false end}
 local arrivalEnv = {
-    pending = false, recovering = false, state = {phase = "waiting"}, arrivalMessage = "도착 인사",
+    pending = false, recovering = false, state = {phase = "waiting"}, arrivalMessage = "도착 인사", GuiService = {},
     recoveryDetail = "연결 복구", intro = {}, preview = {}, stage = {Visible = false}, start = startButton,
     inspectPrompt = {}, gui = {GetDescendants = function() return {startButton} end},
     arrival = {isActive = function() return activeArrival end, finish = function() activeArrival = false end},
@@ -520,12 +531,14 @@ luau.load(string.sub(source, interactiveStart, interactiveEnd - 1) .. [[
     pending = true
     setInteractive()
     assert(start.Text == "물건 살펴보기" and intro.Text == "처리하고 있어요. 잠시 기다려 주세요." and not inspectPrompt.Enabled)
+    assert(not start.Active and not start.Selectable)
     pending, recovering = false, true
     setInteractive()
     assert(intro.Text == "연결 복구" and not inspectPrompt.Enabled)
+    assert(not start.Active and not start.Selectable)
     recovering = false
     setInteractive()
-    assert(intro.Text == "도착 인사" and inspectPrompt.Enabled)
+    assert(intro.Text == "도착 인사" and inspectPrompt.Enabled and start.Active and start.Selectable)
 ]], {environment = arrivalEnv})()
 local noticeStart = assert(string.find(source, "local function updateHeaderNotice()", 1, true))
 local noticeEnd = assert(string.find(source, "local purse =", noticeStart, true))

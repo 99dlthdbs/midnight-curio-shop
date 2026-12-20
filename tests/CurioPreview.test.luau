@@ -4,6 +4,41 @@ local luau = require("@lune/luau")
 local roblox = require("@lune/roblox")
 local Drag = require("../src/shared/CurioPreviewDrag")
 local source = fs.readFile("src/client/CurioClient.client.luau")
+local optionsStart = assert(source:find("local options = selectedClue", 1, true))
+local optionsEnd = assert(source:find("\n\t\t\tfor index, option in options do", optionsStart, true))
+local getOptions = luau.load("return function(selectedClue, watch) " .. source:sub(optionsStart, optionsEnd - 1) .. " return options end")()
+local watchOptions = getOptions("mark", true)
+assert(watchOptions[1][1] == "★\n별" and watchOptions[1][2] == "star")
+assert(watchOptions[2][1] == "◆\n마름모" and watchOptions[2][2] == "diamond")
+assert(watchOptions[3][1] == "●\n원" and watchOptions[3][2] == "circle")
+local musicOptions = getOptions("mark", false)
+assert(source:find("choice.LayoutOrder = index", optionsEnd, true))
+local patternsStart = assert(source:find("local patterns = ", optionsEnd, true))
+local patternsEnd = assert(source:find("\n", patternsStart, true))
+local patterns = luau.load(source:sub(patternsStart, patternsEnd - 1) .. " return patterns")()
+for index, option in musicOptions do
+	local words, ids = {}, {}
+	for _, diamond in patterns[index] do
+		table.insert(words, diamond and "마름모" or "점")
+		table.insert(ids, diamond and "diamond" or "dot")
+	end
+	assert(option[1] == table.concat(words, ", ") and option[2] == table.concat(ids, "-"))
+end
+local rules = require("../src/shared/CurioRules")
+for _, item in { {"musicBox", musicOptions, "dot-diamond-dot"}, {"pocketWatch", watchOptions, "star"} } do
+	for _, option in item[2] do
+		local state = rules.newState(false)
+		state.itemId = item[1]
+		assert(rules.apply(state, "answer", {clue = "mark", answer = option[2]}))
+		assert(state.discovered.mark == (option[2] == item[3]))
+	end
+end
+for index, option in getOptions("repair", false) do
+	local state = rules.newState(false)
+	assert(option[2] == tostring(index))
+	assert(rules.apply(state, "answer", {clue = "repair", answer = option[2]}))
+	assert(state.discovered.repair == (index == 3))
+end
 local tipLine = assert(source:match('(tip%.Text = %(watch and [^\n]+)'))
 local tipEnv = {tip = {}}
 local renderTip = luau.load("return function(watch) " .. tipLine .. " end", {environment = tipEnv})()
@@ -30,7 +65,7 @@ local fitLast = assert(source:find("\nlocal function reflow()", fitFirst, true))
 local measuredWidth, injectedHeight = 0, 59
 local nodes = {}
 for _, label in { "표시 찾기", "자국 찾기", "가격 정하기 →", "● ◆ ●", "세 줄" } do
-	table.insert(nodes, {Text = label, TextSize = 16, Font = "GothamBold", IsA = function(_, class) return class == "TextButton" end})
+	table.insert(nodes, {Text = label, TextSize = 16, Font = "GothamBold", IsA = function(_, class) return class == "TextButton" end, GetAttribute = function() return false end})
 end
 local fitEnv = {
 	actions = {GetChildren = function() return nodes end},
@@ -103,7 +138,7 @@ local env = {PreviewDrag = Drag, preview = preview, stage = stage, UserInputServ
 	Enum = {UserInputType = types, UserInputState = {Cancel = "cancel"}},
 	model = model, previewCamera = {CFrame = roblox.CFrame.new()}, CFrame = roblox.CFrame}
 local first = assert(source:find("local drag = PreviewDrag.new()", 1, true))
-local last = assert(source:find("\nlocal tip =", first, true))
+local last = assert(source:find("\nlocal rotationControls =", first, true))
 luau.load(source:sub(first, last - 1), {environment = env})()
 local outside = {UserInputType = types.Touch, Position = {X = 130, Y = 30}}
 began:fire(outside)
@@ -178,6 +213,69 @@ for _ = 1, 8 do
 	assert(drag:finish(touch))
 end
 
+-- Run the real rotation button callbacks without binding any navigation keys.
+local rotationStart = assert(source:find("local rotationControls =", 1, true))
+local rotationEnd = assert(source:find("\nlocal tip =", rotationStart, true))
+local buttons, rotationFrame = {}, {}
+local rotationPivot = roblox.CFrame.new(2, 3, 4)
+local rotationEnv = {
+	Instance = {new = function() return rotationFrame end},
+	makeButton = function(_, name, _, callback)
+		local button = {activate = callback}
+		buttons[name] = button
+		return button
+	end,
+	stage = {Visible = true}, preview = {Visible = true},
+	model = {GetPivot = function() return rotationPivot end, PivotTo = function(_, value) rotationPivot = value end},
+	previewCamera = {CFrame = roblox.CFrame.new()}, CFrame = roblox.CFrame,
+	UDim2 = {new = function(...) return {...} end},
+}
+local setRotationBusy = luau.load(source:sub(rotationStart, rotationEnd - 1) .. "\nreturn function(p, r) pending = p recovering = r end", {environment = rotationEnv})()
+rotationFrame.Visible = true
+local initialPivot = rotationPivot
+for _, spec in { {"RotateUp", roblox.Vector3.xAxis, -15}, {"RotateDown", roblox.Vector3.xAxis, 15}, {"RotateLeft", roblox.Vector3.yAxis, -15}, {"RotateRight", roblox.Vector3.yAxis, 15} } do
+	rotationPivot = initialPivot
+	buttons[spec[1]].activate()
+	local expected = roblox.CFrame.fromAxisAngle(spec[2], math.rad(spec[3])) * initialPivot.LookVector
+	assert((rotationPivot.LookVector - expected).Magnitude < 0.00001)
+end
+rotationPivot = initialPivot
+for _, pair in { {"RotateUp", "RotateDown"}, {"RotateLeft", "RotateRight"} } do
+	buttons[pair[1]].activate()
+	assert(rotationPivot ~= initialPivot and rotationPivot.Position == initialPivot.Position)
+	buttons[pair[2]].activate()
+	assert((rotationPivot.LookVector - initialPivot.LookVector).Magnitude < 0.00001)
+end
+for _ = 1, 24 do buttons.RotateRight.activate() end
+assert((rotationPivot.LookVector - initialPivot.LookVector).Magnitude < 0.00001)
+for _, busy in { {true, false}, {false, true} } do
+	setRotationBusy(busy[1], busy[2])
+	local before = rotationPivot
+	buttons.RotateUp.activate()
+	assert(rotationPivot == before)
+	setRotationBusy(false, false)
+end
+for _, hidden in {rotationEnv.stage, rotationEnv.preview, rotationFrame} do
+	hidden.Visible = false
+	local before = rotationPivot
+	buttons.RotateUp.activate()
+	assert(rotationPivot == before)
+	hidden.Visible = true
+end
+
+local selectionStart = assert(source:find("node.SelectionGained:Connect(function()", 1, true))
+local selectionEnd = assert(source:find("\n\treturn node", selectionStart, true))
+local selectedCallback
+local scrollStage = {Visible = true, AbsolutePosition = {Y = 60}, AbsoluteSize = {Y = 260}, CanvasPosition = {Y = 0}, CanvasSize = {Y = {Offset = 800}}}
+local selectedNode = {AbsolutePosition = {Y = 460}, AbsoluteSize = {Y = 44}, SelectionGained = {Connect = function(_, fn) selectedCallback = fn end}, IsDescendantOf = function() return true end}
+luau.load(source:sub(selectionStart, selectionEnd - 1), {environment = {node = selectedNode, stage = scrollStage, Vector2 = {new = function(x, y) return {X = x, Y = y} end}}})()
+selectedCallback()
+assert(scrollStage.CanvasPosition.Y == 184)
+scrollStage.Visible = false
+selectedNode.AbsolutePosition.Y = 760
+selectedCallback()
+assert(scrollStage.CanvasPosition.Y == 184)
+
 -- Exercise the actual open/close function with a reversible camera and controls.
 local camera = {CameraType = "custom", CameraSubject = "subject", CFrame = roblox.CFrame.new(5, 6, 7)}
 local oldFrame = camera.CFrame
@@ -190,7 +288,7 @@ local playerList = true
 local counterCalls = {}
 local character, avatarPart = {}, {Parent = true, LocalTransparencyModifier = 0.25}
 local openEnv = {
-	stopDrag = function() end, viewEpoch = 0, stage = openStage, close = {}, start = {}, intro = {},
+	stopDrag = function() end, viewEpoch = 0, stage = openStage, close = {}, start = {}, intro = {}, GuiService = {},
 	arrival = {isActive = function() return false end},
 	updateCounter = function(watch, hidden, finished) table.insert(counterCalls, {watch = watch, hidden = hidden, finished = finished}) end,
 	isWatch = function(state) return state and state.itemId == "pocketWatch" end,
