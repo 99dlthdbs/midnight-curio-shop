@@ -1,22 +1,25 @@
 local KeyboardEntry = require("../src/shared/CurioKeyboardEntry")
 
 local function scenario()
-	local selected, allowed, selectable = nil, true, true
+	local selected, allowed, enterable, selectable = nil, true, true, true
 	local writes = {}
-	local close, rotate, external = {}, {}, {}
+	local close, stage, decline, mark, repair, negotiate, rotate, external = {}, {}, {}, {}, {}, {}, {}, {}
+	local own = {[close] = true, [stage] = true, [decline] = true, [mark] = true, [repair] = true, [negotiate] = true, [rotate] = true}
 	local entry = KeyboardEntry.new({
 		getSelected = function() return selected end,
 		setSelected = function(node) selected = node table.insert(writes, node or "nil") end,
-		isOwn = function(node) return node == close or node == rotate end,
-		canUse = function() return allowed end,
+		isOwn = function(node) return own[node] == true end,
+		canInteract = function() return allowed end,
+		canEnter = function() return enterable end,
 		getTarget = function() return close end,
 		canSelect = function(node) return (node == close or node == rotate) and selectable end,
 	})
 	return {
-		entry = entry, close = close, rotate = rotate, external = external, writes = writes,
+		entry = entry, close = close, stage = stage, decline = decline, mark = mark, repair = repair, negotiate = negotiate, rotate = rotate, external = external, writes = writes,
 		selected = function() return selected end,
 		select = function(node) selected = node end,
 		allow = function(value) allowed = value end,
+		enterable = function(value) enterable = value end,
 		selectable = function(value) selectable = value end,
 	}
 end
@@ -27,6 +30,17 @@ assert(s.selected() == s.close and #s.writes == 1)
 s.entry:begin(false)
 assert(s.selected() == s.close and #s.writes == 1, "a held key must not repeat")
 s.entry:release()
+
+local route = scenario()
+route.entry:begin(false) route.entry:release()
+for _, node in {route.stage, route.decline, route.mark, route.repair, route.negotiate, route.rotate} do
+	route.select(node)
+	route.entry:selectionChanged()
+	route.entry:selectionGained(node, true)
+end
+route.entry:begin(false)
+assert(route.selected() == nil, "F6 exits after navigation through the scrolling panel")
+route.entry:release()
 s.select(s.rotate)
 s.entry:selectionGained(s.rotate, true)
 s.entry:begin(false)
@@ -53,6 +67,31 @@ for _, selected in {"external", "own"} do
 	t.entry:begin(false)
 	assert(#t.writes == 0, "existing selection must never be taken over")
 end
+
+for _, busy in {"pending", "recovering"} do
+	local t = scenario()
+	t.enterable(false)
+	t.entry:begin(false)
+	assert(t.selected() == nil and #t.writes == 0, busy .. " cannot enter")
+	t.entry:release() t.enterable(true) t.entry:begin(false) t.entry:release()
+	t.enterable(false) t.entry:begin(false)
+	assert(t.selected() == nil and #t.writes == 2, busy .. " can exit an owned selection")
+end
+
+local blockedExit = scenario()
+blockedExit.entry:begin(false) blockedExit.entry:release()
+blockedExit.enterable(false)
+blockedExit.entry:begin(true)
+assert(blockedExit.selected() == blockedExit.close, "processed input must not exit")
+blockedExit.entry:release() blockedExit.allow(false) blockedExit.entry:begin(false)
+assert(blockedExit.selected() == blockedExit.close, "menu and text focus must not be overridden")
+
+local staleBusy = scenario()
+staleBusy.entry:begin(false) staleBusy.entry:release()
+staleBusy.enterable(false)
+staleBusy.select(staleBusy.external)
+staleBusy.entry:begin(false)
+assert(staleBusy.selected() == staleBusy.external, "stale ownership cannot clear an external selection while busy")
 
 for _, change in {"external", "nil", "programmatic"} do
 	local t = scenario()
@@ -142,7 +181,7 @@ local function signal()
 		end,
 	}
 end
-local began, ended, lost, device, textFocus, menuOpen, selectedChanged, navigationChanged = signal(), signal(), signal(), signal(), signal(), signal(), signal(), signal()
+local began, ended, lost, device, textFocus, menuOpen, selectedChanged, navigationChanged, stageGained = signal(), signal(), signal(), signal(), signal(), signal(), signal(), signal(), signal()
 local guiDestroyed, scriptDestroyed = signal(), signal()
 local close = {Visible = true, Active = true, Selectable = true, Parent = {}}
 local guiService = {GuiNavigationEnabled = true, MenuIsOpen = false, SelectedObject = nil, MenuOpened = menuOpen,
@@ -153,8 +192,8 @@ local key = {UserInputType = "keyboard", KeyCode = "F6"}
 local keyCodes = {F6 = "F6"}
 for _, name in {"LeftShift", "RightShift", "LeftControl", "RightControl", "LeftAlt", "RightAlt", "LeftMeta", "RightMeta", "LeftSuper", "RightSuper"} do keyCodes[name] = name end
 local env = {KeyboardEntry = KeyboardEntry, GuiService = guiService, UserInputService = inputService,
-	stage = {Visible = true}, state = {phase = "inspect"}, close = close, gui = {Destroying = guiDestroyed}, script = {Destroying = scriptDestroyed},
-	Enum = {UserInputType = {Keyboard = "keyboard"}, KeyCode = keyCodes}}
+	stage = {Visible = true, SelectionGained = stageGained}, state = {phase = "inspect"}, close = close, gui = {Destroying = guiDestroyed}, script = {Destroying = scriptDestroyed},
+	Enum = {UserInputType = {Keyboard = "keyboard"}, KeyCode = keyCodes, GuiNavigationDirection = {None = "none"}}}
 local setBusy = luau.load(source:sub(first, last - 1) .. "\nreturn function(p, r) pending = p recovering = r end", {environment = env})()
 began:fire(key, false)
 assert(guiService.SelectedObject == close)
@@ -162,6 +201,40 @@ ended:fire(key)
 began:fire(key, false)
 assert(guiService.SelectedObject == nil)
 ended:fire(key)
+began:fire(key, false) ended:fire(key)
+guiService.SelectedObject = env.stage
+selectedChanged:fire()
+stageGained:fire("down")
+began:fire(key, false)
+assert(guiService.SelectedObject == nil, "selection ownership follows navigation to the panel")
+ended:fire(key)
+began:fire(key, false) ended:fire(key)
+guiService.SelectedObject = env.stage
+selectedChanged:fire()
+stageGained:fire("none")
+began:fire(key, false)
+assert(guiService.SelectedObject == env.stage, "a manual panel selection must not be claimed")
+ended:fire(key)
+guiService.SelectedObject = nil
+selectedChanged:fire()
+for _, busy in {"pending", "recovering"} do
+	began:fire(key, false) ended:fire(key)
+	assert(guiService.SelectedObject == close)
+	setBusy(busy == "pending", busy == "recovering")
+	guiService.MenuIsOpen = true
+	began:fire(key, false) ended:fire(key)
+	assert(guiService.SelectedObject == close, "menu focus blocks F6 exit")
+	guiService.MenuIsOpen = false inputService.textbox = {}
+	began:fire(key, false) ended:fire(key)
+	assert(guiService.SelectedObject == close, "text focus blocks F6 exit")
+	inputService.textbox = nil
+	began:fire(key, true) ended:fire(key)
+	assert(guiService.SelectedObject == close, "processed F6 cannot exit")
+	began:fire(key, false)
+	assert(guiService.SelectedObject == nil, busy .. " must allow safe F6 exit")
+	ended:fire(key)
+	setBusy(false, false)
+end
 for _, condition in {"pending", "recovering", "menu", "text", "hidden", "disabled", "navigation", "processed"} do
 	setBusy(condition == "pending", condition == "recovering")
 	guiService.GuiNavigationEnabled = condition ~= "navigation"
@@ -201,6 +274,7 @@ navigationChanged:fire()
 assert(guiService.SelectedObject == nil)
 guiService.GuiNavigationEnabled = true
 guiDestroyed:fire()
+scriptDestroyed:fire()
 began:fire(key, false)
 assert(guiService.SelectedObject == nil, "destroyed GUI must disconnect input handlers")
 

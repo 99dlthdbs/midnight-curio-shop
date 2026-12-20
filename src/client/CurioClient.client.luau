@@ -131,11 +131,12 @@ close.Visible = false
 keyboardEntry = KeyboardEntry.new({
 	getSelected = function() return GuiService.SelectedObject end,
 	setSelected = function(node) GuiService.SelectedObject = node end,
-	isOwn = function(node) return node == close or node:IsDescendantOf(stage) end,
-	canUse = function()
-		return stage.Visible and state ~= nil and not pending and not recovering
+	isOwn = function(node) return node == close or node == stage or node:IsDescendantOf(stage) end,
+	canInteract = function()
+		return stage.Visible and state ~= nil
 			and GuiService.GuiNavigationEnabled and not GuiService.MenuIsOpen and UserInputService:GetFocusedTextBox() == nil
 	end,
+	canEnter = function() return not pending and not recovering end,
 	getTarget = function() return close end,
 	canSelect = function(node) return node.Visible and node.Active and node.Selectable and node.Parent ~= nil end,
 })
@@ -143,6 +144,9 @@ local keyboardConnections = {}
 local function connectKeyboard(signal, callback)
 	table.insert(keyboardConnections, signal:Connect(callback))
 end
+connectKeyboard(stage.SelectionGained, function(direction)
+	keyboardEntry:selectionGained(stage, direction ~= nil and direction ~= Enum.GuiNavigationDirection.None)
+end)
 local function keyboardModifierDown()
 	for _, key in {Enum.KeyCode.LeftShift, Enum.KeyCode.RightShift, Enum.KeyCode.LeftControl, Enum.KeyCode.RightControl,
 		Enum.KeyCode.LeftAlt, Enum.KeyCode.RightAlt, Enum.KeyCode.LeftMeta, Enum.KeyCode.RightMeta,
@@ -210,7 +214,7 @@ updateHeaderNotice = function()
 	recoveryNotice.Visible = stage.Visible and recovering
 	local noticeText = pending and "처리하고 있어요. 잠시 기다려 주세요."
 		or (statusMessage ~= "" and statusMessage or (state and state.phase == "inspect"
-			and (GuiService.GuiNavigationEnabled and "F6: 버튼 탐색 시작/종료, 옆 여백을 밀어 더 봐요" or "버튼 탐색을 사용할 수 없어요, 옆 여백을 밀어 더 봐요")
+			and (GuiService.GuiNavigationEnabled and "F6: 버튼 선택 시도/해제, 옆 여백을 밀어 더 봐요" or "버튼 선택을 사용할 수 없어요, 옆 여백을 밀어 더 봐요")
 			or "옆 여백을 밀어 더 봐요"))
 	if scrollHintText.Text ~= noticeText then
 		scrollHintText.Text = noticeText
@@ -713,7 +717,7 @@ viewportMeasure:GetPropertyChangedSignal("AbsoluteSize"):Connect(resizeFeedback)
 local positions, lastViewportHeight
 local function clueInstruction(s, clue, height)
 	local clueTip = clue == "mark" and (isWatch(s) and "시계의 표시를 살펴보고 같은 모양을 골라 주세요" or "뚜껑의 표시와 같은 모양을 골라요") or "수선 자국은 몇 줄일까요?"
-	return (isWatch(s) and "오래된 회중시계 · " or "") .. clueTip .. "\n상하좌우로 밀어서 돌려봐요" .. (height < 280 and "\n옆 여백을 밀어 보기를 봐요" or "")
+	return (isWatch(s) and "오래된 회중시계 · " or "") .. clueTip .. "\n상하좌우로 밀어서 돌려봐요" .. (height < 280 and "\n옆 여백을 밀어 보기를 봐요" or "") .. "\nF6: 버튼 선택 시도/해제"
 end
 local function actionsFitWidth(width)
 	local buttonWidth = math.max(1, width * 0.44 * 0.31 - 14)
@@ -1263,7 +1267,7 @@ render = function()
 				end
 			end
 		else
-			tip.Text = (watch and "오래된 회중시계" or "오르골") .. " · 상하좌우로 밀어서 돌려봐요 · 감정 점수는 가격에 영향이 없어요"
+			tip.Text = (watch and "오래된 회중시계" or "오르골") .. " · 상하좌우로 밀어서 돌려봐요 · 감정 점수는 가격에 영향이 없어요\nF6: 버튼 선택 시도/해제"
 			local function clue(key, name, initial, share)
 				local discovered, shared = state.discovered[key], state.disclosed[key]
 				local caption = not discovered and initial or (shared and (share .. " ✓") or (share .. " 알리기"))
