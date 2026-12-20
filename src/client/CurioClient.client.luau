@@ -12,6 +12,7 @@ local Rules = require(ReplicatedStorage:WaitForChild("CurioRules"))
 local Layout = require(ReplicatedStorage:WaitForChild("CurioLayout"))
 local PreviewDrag = require(ReplicatedStorage:WaitForChild("CurioPreviewDrag"))
 local Arrival = require(ReplicatedStorage:WaitForChild("CurioArrival"))
+local PromptBinding = require(ReplicatedStorage:WaitForChild("CurioPromptBinding"))
 local gui = Instance.new("ScreenGui")
 gui.Name = "CurioPrototype"
 gui.ResetOnSpawn = false
@@ -523,11 +524,15 @@ task.spawn(function()
 	local ok, result = pcall(require, module)
 	if ok then controls = result:GetControls() if stage.Visible then controls:Disable() end end
 end)
-task.spawn(function()
-	inspectPrompt = workspace:WaitForChild("Customer"):WaitForChild("Body"):WaitForChild("InspectPrompt")
-	inspectPrompt.Enabled = not stage.Visible and not pending and not recovering and not arrival:isActive()
-	inspectPrompt.Triggered:Connect(enterAppraisal)
-end)
+local promptBinding = PromptBinding.new({
+	workspace = workspace, task = task, triggered = enterAppraisal,
+	changed = function(prompt)
+		inspectPrompt = prompt
+		if prompt then prompt.Enabled = not stage.Visible and not pending and not recovering and not arrival:isActive() end
+	end,
+})
+gui.Destroying:Connect(function() promptBinding:destroy() end)
+script.Destroying:Connect(function() promptBinding:destroy() end)
 
 local viewportMeasure = Instance.new("Frame")
 viewportMeasure.Name = "ViewportMeasure"
