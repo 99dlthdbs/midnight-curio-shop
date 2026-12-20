@@ -83,6 +83,7 @@ jobs:
           lune run tests/CurioServer.mock.test.luau
           lune run tests/CurioMixedVersion.test.luau
           lune run tests/CurioClientRecovery.test.luau
+          lune run tests/CurioDeferredResize.test.luau
           lune run tests/CurioCounterVisibility.test.luau
           lune run tests/CurioRepresentativeRefresh.test.luau
           lune run tests/CurioRepresentativeNested.test.luau

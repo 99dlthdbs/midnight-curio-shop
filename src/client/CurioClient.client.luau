@@ -411,6 +411,7 @@ local feedbackNumber = 0
 local feedbackPersistent = false
 local focusContent, focusInitial, focusMessage
 local scrollRevision, initialScrollRevision, viewScrollRevision, viewEpoch = 0, nil, nil, 0
+local deferredResize
 local function hideAvatarPart(item)
 	if item:IsA("BasePart") and avatarTransparency[item] == nil then
 		avatarTransparency[item] = item.LocalTransparencyModifier
@@ -431,6 +432,7 @@ local function setOpen(open)
 	local thisView = viewEpoch
 	initialScrollRevision = nil
 	viewScrollRevision = nil
+	deferredResize = nil
 	stage.Visible = open
 	if syncFeedbackVisibility then syncFeedbackVisibility() end
 	updateCounter(isWatch(state), open and state and state.phase == "inspect", state and state.phase == "closed")
@@ -664,11 +666,15 @@ stage:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
 		and Layout.actionsIntersectViewport(positions, lastViewportHeight, oldScroll)
 	reflow()
 	local userScrolled = viewScrollRevision == nil or scrollRevision ~= viewScrollRevision
-	if stage.Visible and positions and not pending and not recovering and Layout.shouldRefocusOnResize(rowWasVisible, selectedClue ~= nil, userScrolled) then
+	if stage.Visible and positions and (pending or recovering) then
+		if not deferredResize and Layout.shouldRefocusOnResize(rowWasVisible, selectedClue ~= nil, userScrolled) then
+			deferredResize = {revision = scrollRevision, view = viewEpoch}
+		end
+	elseif stage.Visible and positions and Layout.shouldRefocusOnResize(rowWasVisible, selectedClue ~= nil, userScrolled) then
 		local offset = Layout.ensureActionsVisible(positions, stage.AbsoluteSize.Y, stage.CanvasPosition.Y, selectedClue ~= nil)
 		stage.CanvasPosition = Vector2.new(0, offset)
 		viewScrollRevision = scrollRevision
-	elseif stage.Visible and positions and userScrolled and not pending and not recovering then
+	elseif stage.Visible and positions and userScrolled then
 		local lineHeight = math.ceil(TextService:GetTextSize("가", speech.TextSize, speech.Font, Vector2.new(10000, 10000)).Y)
 		local offset = Layout.revealClippedFirstLine(positions, stage.CanvasPosition.Y, lineHeight)
 		if offset ~= stage.CanvasPosition.Y then stage.CanvasPosition = Vector2.new(0, offset) end
@@ -973,15 +979,26 @@ invoke = function(action, value)
 	end
 	if state then render() end
 	if result.ok and feedbackRemaining then syncFeedbackVisibility() end
+	local focused = false
 	if stage.Visible then
 		if initialRequest and initialScrollRevision ~= nil and scrollRevision == initialScrollRevision then
 			focusInitial()
+			focused = true
 		elseif state and previousPhase and (state.phase ~= previousPhase or changedPriceContext or changedNightContext)
 			and viewEpoch == requestView and scrollRevision == requestScrollRevision then
 			focusMessage()
+			focused = true
 		elseif (correct or clueResolved) and viewEpoch == requestView and scrollRevision == requestScrollRevision then
 			focusContent()
+			focused = true
 		end
+	end
+	if not recovering then
+		if result.ok and not focused and deferredResize and stage.Visible
+			and deferredResize.view == viewEpoch and deferredResize.revision == scrollRevision then
+			focusContent()
+		end
+		deferredResize = nil
 	end
 	setInteractive()
 end
