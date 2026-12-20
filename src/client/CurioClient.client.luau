@@ -105,14 +105,25 @@ close.Position = UDim2.new(0, 14, 0, 12)
 close.Size = UDim2.fromOffset(88, 42)
 close.ZIndex = 10
 close.Visible = false
-local scrollHint = textLabel(gui, "ScrollHint", "옆 여백을 밀어 더 봐요")
+local scrollHint = Instance.new("ScrollingFrame")
+scrollHint.Name = "ScrollHint"
 scrollHint.Position = UDim2.fromOffset(110, 12)
 scrollHint.Size = UDim2.new(1, -124, 0, 42)
-scrollHint.TextSize = 14
-scrollHint.BackgroundTransparency = 0
 scrollHint.BackgroundColor3 = palette.cream
+scrollHint.BorderSizePixel = 0
+scrollHint.ScrollBarThickness = 4
+scrollHint.ScrollingDirection = Enum.ScrollingDirection.Y
+scrollHint.CanvasSize = UDim2.fromOffset(0, 0)
 scrollHint.Visible = false
+scrollHint.ZIndex = 10
+scrollHint.Parent = gui
 rounded(scrollHint)
+local scrollHintText = textLabel(scrollHint, "Text", "옆 여백을 밀어 더 봐요")
+scrollHintText.Position = UDim2.fromOffset(4, 6)
+scrollHintText.Size = UDim2.new(1, -12, 0, 0)
+scrollHintText.TextSize = 14
+scrollHintText.ZIndex = 11
+scrollHintText.TextYAlignment = Enum.TextYAlignment.Top
 local recoveryNotice = makeButton(gui, "RecoveryNotice", "연결 안내 보기", function() end)
 recoveryNotice.Position = UDim2.fromOffset(110, 12)
 recoveryNotice.Size = UDim2.new(1, -124, 0, 42)
@@ -123,9 +134,13 @@ local feedback, feedbackText, syncFeedbackVisibility, resizeFeedback
 local function updateHeaderNotice()
 	if feedback and (not stage.Visible or pending or recovering) then feedback.Visible = false end
 	recoveryNotice.Visible = stage.Visible and recovering
-	scrollHint.Text = pending and "처리하고 있어요. 잠시 기다려 주세요."
+	local noticeText = pending and "처리하고 있어요. 잠시 기다려 주세요."
 		or (statusMessage ~= "" and statusMessage or (state and state.phase == "inspect"
 			and "옆 여백을 밀어 물건과 도구를 봐요" or "옆 여백을 밀어 더 봐요"))
+	if scrollHintText.Text ~= noticeText then
+		scrollHintText.Text = noticeText
+		scrollHint.CanvasPosition = Vector2.zero
+	end
 	scrollHint.Visible = stage.Visible and not recovering and not (feedback and feedback.Visible)
 		and (pending or statusMessage ~= "" or stage.CanvasSize.Y.Offset > stage.AbsoluteSize.Y)
 	if resizeFeedback then resizeFeedback() end
@@ -542,30 +557,34 @@ found.Visible = false
 rounded(found)
 resizeFeedback = function()
 	local height, contentHeight = 42, 42
-	if feedback.Visible then
-		local width, viewportHeight = feedback.AbsoluteSize.X, viewportMeasure.AbsoluteSize.Y
+	local activeNotice = feedback.Visible and feedback or (scrollHint.Visible and scrollHint or nil)
+	local activeText = feedback.Visible and feedbackText or scrollHintText
+	if activeNotice then
+		local width, viewportHeight = activeNotice.AbsoluteSize.X, viewportMeasure.AbsoluteSize.Y
 		if width < 1 or viewportHeight < 1 then return end
-		local measured = TextService:GetTextSize(feedbackText.Text, feedbackText.TextSize, feedbackText.Font, Vector2.new(math.max(1, width - 12), 10000)).Y
+		local measured = TextService:GetTextSize(activeText.Text, activeText.TextSize, activeText.Font, Vector2.new(math.max(1, width - 12), 10000)).Y
 		contentHeight = math.max(42, math.ceil(measured) + 12)
 		height = math.min(contentHeight, math.max(42, viewportHeight - 136))
-		feedbackText.Size = UDim2.new(1, -12, 0, math.ceil(measured))
-		if contentHeight > height and not feedbackPersistent then
+		activeText.Size = UDim2.new(1, -12, 0, math.ceil(measured))
+		activeNotice.CanvasSize = UDim2.fromOffset(0, contentHeight)
+		if feedback.Visible and contentHeight > height and not feedbackPersistent then
 			feedbackPersistent = true
 			feedbackNumber += 1
 		end
 	end
-	if feedback.Visible then feedback.CanvasSize = UDim2.fromOffset(0, contentHeight) end
-	local noticeOverflow = feedback.Visible and contentHeight > height
-	local stageOverflow = feedback.Visible and stage.CanvasSize.Y.Offset > stage.AbsoluteSize.Y
+	local noticeOverflow = activeNotice ~= nil and contentHeight > height
+	local stageOverflow = activeNotice ~= nil and stage.CanvasSize.Y.Offset > stage.AbsoluteSize.Y
+	local statusGuide = scrollHint.Visible and (pending or statusMessage ~= "")
 	noticeGuide.Text = noticeOverflow and (stageOverflow and "안내 안, 화면 옆 밀어 더 보기" or "안내 안을 밀어 더 보기") or "화면 옆을 밀어 더 보기"
-	noticeGuide.Visible = noticeOverflow or stageOverflow
+	noticeGuide.Visible = noticeOverflow or (stageOverflow and (feedback.Visible or statusGuide))
 	noticeGuide.Position = UDim2.fromOffset(110, 12 + height + 2)
-	local headerHeight = feedback.Visible and math.max(Layout.headerHeight, height + 40) or Layout.headerHeight
-	if feedback.Size.Y.Offset ~= height then feedback.Size = UDim2.new(1, -124, 0, height) end
+	local headerHeight = activeNotice and math.max(Layout.headerHeight, height + (noticeGuide.Visible and 40 or 18)) or Layout.headerHeight
+	if activeNotice and activeNotice.Size.Y.Offset ~= height then activeNotice.Size = UDim2.new(1, -124, 0, height) end
 	if stage.Position.Y.Offset ~= headerHeight then stage.Position = UDim2.fromOffset(0, headerHeight) end
 	if stage.Size.Y.Offset ~= -headerHeight then stage.Size = UDim2.new(1, 0, 1, -headerHeight) end
 end
 feedback:GetPropertyChangedSignal("AbsoluteSize"):Connect(resizeFeedback)
+scrollHint:GetPropertyChangedSignal("AbsoluteSize"):Connect(resizeFeedback)
 viewportMeasure:GetPropertyChangedSignal("AbsoluteSize"):Connect(resizeFeedback)
 -- Stack the status row, message and clue controls so 320px-wide screens do not overlap.
 local positions, lastViewportHeight
