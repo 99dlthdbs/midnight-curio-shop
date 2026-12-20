@@ -6,7 +6,7 @@ local resizeStart = assert(source:find('stage:GetPropertyChangedSignal("Absolute
 local resizeEnd = assert(source:find('\nstage:GetPropertyChangedSignal("CanvasPosition")', resizeStart, true))
 local invokeStart = assert(source:find("local offer = 320", 1, true))
 local invokeEnd = assert(source:find("decline.Activated:Connect", invokeStart, true))
-local noticeStart = assert(source:find("local function updateHeaderNotice()", 1, true))
+local noticeStart = assert(source:find("updateHeaderNotice = function()", 1, true))
 local noticeEnd = assert(source:find("\nlocal purse =", noticeStart, true))
 local sizingStart = assert(source:find("resizeFeedback = function()", 1, true))
 local sizingEnd = assert(source:find('\nfeedback:GetPropertyChangedSignal("AbsoluteSize")', sizingStart, true))
@@ -27,13 +27,14 @@ end
 local positions = layout.vertical(342, 42, 80, true, true, false, 40, true)
 local stateSnapshot = {phase = "inspect", itemId = "musicBox", version = 1, discovered = {mark = false, repair = false}}
 local env = {
-    stage = stage, Layout = layout, positions = positions, lastViewportHeight = 342,
+    stage = stage, Layout = layout, positions = positions, lastViewportHeight = 342, GuiService = {GuiNavigationEnabled = true},
+    keyboardGuide = {Visible = false, AbsoluteSize = {X = 196}, Size = {Y = {Offset = 24}}, TextSize = 12, Font = "GothamBold"},
     selectedClue = nil, viewScrollRevision = 0, scrollRevision = 0, viewEpoch = 1,
     pending = false, recovering = false, statusMessage = "", recoveryDetail = "", retainedSpeech = nil,
     arrival = {start = function() end},
     speech = {Text = "원래 안내", TextSize = 16, Font = "GothamBold"},
     Vector2 = {zero = {X = 0, Y = 0}, new = function(x, y) return {X = x, Y = y} end},
-    TextService = {GetTextSize = function(_, text) return {Y = text == longError and 300 or 32} end},
+    TextService = {GetTextSize = function(_, text) return {Y = (text:find("F6:", 1, true) or text:find("선택 불가", 1, true)) and 16 or (text == longError and 300 or 32)} end},
     UDim2 = {new = function(_, _, _, y) return {Y = {Offset = y}} end,
         fromOffset = function(_, y) return {Y = {Offset = y}} end},
     viewportMeasure = {AbsoluteSize = {Y = 360}}, noticeGuide = {},
@@ -82,8 +83,8 @@ return function(kind, change)
         assert(scrollHint.Visible and scrollHintText.Text == statusMessage)
         local measured = kind == "error-long" and 300 or 32
         assert(scrollHintText.Size.Y.Offset == measured)
-        assert(scrollHint.CanvasSize.Y.Offset == measured + 12)
-        assert(scrollHint.Size.Y.Offset == (kind == "error-long" and 224 or 44))
+        assert(scrollHint.CanvasSize.Y.Offset == measured + 12, "canvas=" .. tostring(scrollHint.CanvasSize.Y.Offset))
+        assert(scrollHint.Size.Y.Offset == (kind == "error-long" and 200 or 44))
         assert(noticeGuide.Visible and noticeGuide.Text == (kind == "error-long" and "안내 안, 화면 옆 밀어 더 보기" or "화면 옆을 밀어 더 보기"))
         assert(stage.Position.Y.Offset >= noticeGuide.Position.Y.Offset + 20)
         local beforeRetry = stage.CanvasPosition.Y

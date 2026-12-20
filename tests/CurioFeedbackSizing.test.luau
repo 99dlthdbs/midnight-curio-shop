@@ -3,11 +3,12 @@ local luau = require("@lune/luau")
 local source = fs.readFile("src/client/CurioClient.client.luau")
 local first = assert(string.find(source, "resizeFeedback = function()", 1, true))
 local last = assert(string.find(source, '\nfeedback:GetPropertyChangedSignal("AbsoluteSize")', first, true))
-local measuredHeight, measuredWidth = 99.2, nil
+local measuredHeight, measuredWidth, keyboardMeasuredHeight = 99.2, nil, 16
 local env = {
     feedback = { Visible = true, AbsoluteSize = { X = 196 }, Size = { Y = { Offset = 42 } } },
     feedbackText = { Text = "자국, 다시 살펴봐요!\n★ 별 표시 발견!\n손님: 별 모양을 찾았네요!", TextSize = 14, Font = "GothamBold" },
     feedbackNumber = 0, feedbackPersistent = false, noticeGuide = {},
+    keyboardGuide = {Visible = false, Text = "F6: 선택 시도/해제", TextSize = 12, Font = "GothamBold", AbsoluteSize = {X = 196}, Size = {Y = {Offset = 24}}},
     scrollHint = { Visible = false, AbsoluteSize = { X = 196 }, Size = { Y = { Offset = 42 } } },
     scrollHintText = { Text = "복구 상태", TextSize = 14, Font = "GothamBold" },
     pending = false, statusMessage = "복구 상태",
@@ -17,9 +18,10 @@ local env = {
     Vector2 = { new = function(x, y) return { X = x, Y = y } end },
     UDim2 = {
         new = function(_, _, _, y) return { Y = { Offset = y } } end,
-        fromOffset = function(_, y) return { Y = { Offset = y } } end,
+        fromOffset = function(x, y) return { X = { Offset = x }, Y = { Offset = y } } end,
     },
     TextService = { GetTextSize = function(_, text, size, font, bounds)
+        if size == 12 then return {Y = keyboardMeasuredHeight} end
         assert((string.find(text, "별 모양을 찾았네요", 1, true) or text == "복구 상태") and size == 14 and font == "GothamBold")
         measuredWidth = bounds.X
         return { Y = measuredHeight }
@@ -115,4 +117,39 @@ local bottom = math.clamp(p.previewBottom - 96, 0, p.canvasHeight - 96)
 assert(p.previewBottom - p.previewTop == 160 and p.previewBottom > top + 96)
 assert(p.previewTop < bottom and p.previewBottom <= bottom + 96)
 assert(env.noticeGuide.Visible and env.scrollHint.CanvasPosition == 7 and env.stage.CanvasPosition == 178)
-print("CurioFeedback: bounded header, complete scroll canvas and rotation passed with text service doubles")
+-- The fixed keyboard guide remains outside the scrolling panel and below each notice.
+for _, screenHeight in {200, 320} do
+  for _, kind in {"feedback", "status"} do
+    env.viewportMeasure.AbsoluteSize.Y = screenHeight
+    env.keyboardGuide.Visible = true
+    env.feedback.Visible = kind == "feedback"
+    env.scrollHint.Visible = kind == "status"
+    env.stage.CanvasSize.Y.Offset = 600
+    env.stage.AbsoluteSize.Y = 100
+    measuredHeight = 230
+    resize()
+    local notice = kind == "feedback" and env.feedback or env.scrollHint
+    assert(env.keyboardGuide.Position.X.Offset == 110)
+    assert(env.keyboardGuide.Position.Y.Offset >= 12 + notice.Size.Y.Offset)
+    assert(env.noticeGuide.Visible and env.keyboardGuide.Position.Y.Offset >= env.noticeGuide.Position.Y.Offset + 20)
+    assert(env.stage.Position.Y.Offset >= env.keyboardGuide.Position.Y.Offset + 24)
+    assert(screenHeight + env.stage.Size.Y.Offset >= 96)
+    assert(notice.CanvasSize.Y.Offset == 242, "long notices remain scrollable")
+  end
+end
+env.viewportMeasure.AbsoluteSize.Y = 320
+env.feedback.Visible = true
+env.scrollHint.Visible = false
+keyboardMeasuredHeight = 34
+resize()
+assert(env.keyboardGuide.Size.Y.Offset == 42, "wrapped keyboard guidance must fit its measured text")
+assert(env.stage.Position.Y.Offset >= env.keyboardGuide.Position.Y.Offset + 42)
+assert(320 + env.stage.Size.Y.Offset >= 96)
+assert(env.feedback.CanvasSize.Y.Offset == 242)
+keyboardMeasuredHeight = 16
+env.feedback.Visible = false
+env.scrollHint.Visible = false
+env.viewportMeasure.AbsoluteSize.Y = 320
+resize()
+assert(env.keyboardGuide.Position.Y.Offset == 56 and env.stage.Position.Y.Offset >= 80)
+print("CurioFeedback: bounded header, keyboard guide and scroll canvas passed with text service doubles")

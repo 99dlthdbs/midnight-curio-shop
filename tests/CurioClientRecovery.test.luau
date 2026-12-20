@@ -6,13 +6,16 @@ local source = fs.readFile("src/client/CurioClient.client.luau")
 local first = assert(string.find(source, "local offer = 320", 1, true))
 local last = assert(string.find(source, "decline.Activated:Connect", first, true))
 local snippet = "local state, invoke, displayConfirmed\n" .. string.sub(source, first, last - 1)
+local restoreStart = assert(source:find("restoredAction = function(", 1, true))
+local restoreEnd = assert(source:find("\nrender = function()", restoreStart, true))
+local testedRestoreAction = luau.load(source:sub(restoreStart, restoreEnd - 1) .. "\nreturn restoredAction")()
 
 local function scenario(mode, checks)
     local now, queue, count = 0, {}, 0
     local initialFocusCount, contentFocusCount, messageFocusCount, arrivalCount = 0, 0, 0, 0
     local env = {
         task = { delay = function(delay, fn) table.insert(queue, { at = now + delay, fn = fn }) end },
-        speech = { Text = "" }, stage = {}, Vector2 = { zero = 0 },
+        speech = { Text = "" }, stage = {}, Vector2 = { zero = 0 }, GuiService = {}, testedRestoreAction = testedRestoreAction,
         setInteractive = function() end, setOpen = function() end,
         updateHeaderNotice = function() end, os = { clock = function() return now end },
         focusInitial = function() initialFocusCount += 1 end,
@@ -51,6 +54,82 @@ local function scenario(mode, checks)
 end
 local waitingState = {phase = "waiting", itemId = "musicBox", discovered = {mark = false, repair = false}}
 local inspectState = {phase = "inspect", itemId = "musicBox", discovered = {mark = false, repair = false}}
+scenario(function(action, count)
+    if count == 1 then return {ok = true, state = inspectState} end
+    if action ~= "get" then error("response lost") end
+    return {ok = true, state = inspectState}
+end, [[
+    invoke("get")
+    stage.Visible = true
+    invoke("answer", {clue = "mark", answer = "diamond"})
+    assert(recovering)
+    recoveryNotice = {IsDescendantOf = function() return false end}
+    close = {Visible = true, Active = true, Selectable = true}
+    GuiService.SelectedObject = recoveryNotice
+    local transfers = 0
+    keyboardEntry = {transfer = function(_, from, to) assert(from == recoveryNotice and to == close) transfers += 1 end}
+    advance(2)
+    assert(not recovering and GuiService.SelectedObject == close and transfers == 1)
+]])
+scenario(function(action, count)
+    if count == 1 then return {ok = true, state = inspectState} end
+    coroutine.yield()
+    return {ok = true, state = inspectState}
+end, [[
+    invoke("get")
+    stage.Visible = true
+    local request = coroutine.create(function() invoke("answer", {clue = "mark", answer = "diamond"}) end)
+    assert(coroutine.resume(request) and pending)
+    advance(15)
+    assert(recovering and waitingExpired)
+    recoveryNotice = {IsDescendantOf = function() return false end}
+    close = {Visible = true, Active = true, Selectable = true}
+    GuiService.SelectedObject = recoveryNotice
+    local transfers = 0
+    keyboardEntry = {transfer = function() transfers += 1 end}
+    assert(coroutine.resume(request))
+    assert(GuiService.SelectedObject == recoveryNotice and transfers == 0, "late responses must not steal safe recovery focus")
+]])
+for _, change in {"none", "moved", "moved-back", "scroll", "reopen", "phase", "item", "day", "clue", "resolved", "disabled", "reject", "lost", "timeout"} do
+    scenario(function(action, count)
+        if count == 1 then return {ok = true, state = {phase = "inspect", itemId = "musicBox", day = 1, discovered = {mark = false, repair = false}}} end
+        coroutine.yield()
+        if change == "lost" then error("response lost") end
+        return {ok = change ~= "reject", state = {phase = change == "phase" and "negotiate" or "inspect", itemId = change == "item" and "pocketWatch" or "musicBox", day = change == "day" and 2 or 1, discovered = {mark = change == "resolved", repair = false}, disclosed = {mark = false, repair = false}, money = 1000}, message = "다시 살펴봐요."}
+    end, [[
+        invoke("get")
+        stage.Visible = true
+        selectedClue = "mark"
+        local changed = ]] .. string.format("%q", change) .. [[
+        local listener, connected
+        local original = {Name = "Answer2", Active = true, Selectable = true, IsDescendantOf = function() return true end, GetAttribute = function() return "mark" end}
+        local replacement = {Name = "Answer2", Active = true, Selectable = changed ~= "disabled", GetAttribute = function() return false end}
+        actions = {FindFirstChild = function(_, name) return name == "Answer2" and replacement or nil end}
+        close = {}
+        GuiService = {SelectedObject = original, GetPropertyChangedSignal = function()
+            return {Connect = function(_, fn) listener = fn connected = true return {Disconnect = function() connected = false end} end}
+        end}
+        local transfers = 0
+        keyboardEntry = {transfer = function(_, from, to) assert(from == close and to == replacement) transfers += 1 end}
+        restoredAction = testedRestoreAction
+        render = function() end
+        setInteractive = function() if pending then GuiService.SelectedObject = close end end
+        local request = coroutine.create(function() invoke("answer", {clue = "mark", answer = "diamond"}) end)
+        assert(coroutine.resume(request) and pending and GuiService.SelectedObject == close and connected)
+        if changed == "moved" or changed == "moved-back" then
+            GuiService.SelectedObject = {} listener()
+            if changed == "moved-back" then GuiService.SelectedObject = close listener() end
+        elseif changed == "scroll" then scrollRevision += 1
+        elseif changed == "reopen" then
+            stage.Visible = false viewEpoch += 1 stage.Visible = true viewEpoch += 1 GuiService.SelectedObject = close
+        elseif changed == "clue" then selectedClue = "repair"
+        elseif changed == "timeout" then advance(15) assert(not connected) end
+        assert(coroutine.resume(request))
+        assert(not connected)
+        if changed == "none" then assert(GuiService.SelectedObject == replacement and transfers == 1)
+        else assert(GuiService.SelectedObject ~= replacement and transfers == 0) end
+    ]])
+end
 scenario(function(action)
     return {ok = true, state = action == "start" and inspectState or waitingState}
 end, [[
@@ -496,7 +575,7 @@ local interactiveEnd = assert(string.find(source, "\nlocal offer = 320", interac
 local unavailable = {IsA = function() return true end, GetAttribute = function() return true end}
 local available = {IsA = function() return true end, GetAttribute = function() return false end}
 local interactiveEnv = {
-    pending = false, recovering = false, intro = {}, preview = {}, stage = {}, start = {},
+    pending = false, recovering = false, intro = {}, preview = {}, stage = {}, start = {}, GuiService = {},
     arrival = {isActive = function() return false end},
     gui = {GetDescendants = function() return {unavailable, available} end},
     updateHeaderNotice = function() end, updateDisplay = function() end,
@@ -504,11 +583,35 @@ local interactiveEnv = {
 luau.load(string.sub(source, interactiveStart, interactiveEnd - 1) .. "\nsetInteractive()", {environment = interactiveEnv})()
 assert(not unavailable.Active and not unavailable.Selectable and unavailable.TextTransparency == 0.45)
 assert(available.Active and available.Selectable)
+local selectedClose = {}
+local selectedButton = {IsA = function() return true end, GetAttribute = function() return false end, IsDescendantOf = function() return true end}
+local selectionService = {SelectedObject = selectedButton}
+local busySelectionEnv = {
+    pending = true, recovering = false, intro = {}, preview = {}, stage = {Visible = true}, start = {}, close = selectedClose,
+    GuiService = selectionService, arrival = {isActive = function() return false end},
+    gui = {GetDescendants = function() return {selectedButton} end},
+    stopDrag = function() end, updateHeaderNotice = function() end, updateDisplay = function() end,
+}
+luau.load(string.sub(source, interactiveStart, interactiveEnd - 1) .. "\nsetInteractive()", {environment = busySelectionEnv})()
+assert(not selectedButton.Active and not selectedButton.Selectable and selectionService.SelectedObject == selectedClose)
+local safeClose = {Visible = true, IsA = function() return true end, GetAttribute = function() return false end}
+local recoveryChoice = {Visible = true, IsA = function() return true end, GetAttribute = function() return false end, IsDescendantOf = function() return true end}
+local recoveredService = {SelectedObject = recoveryChoice}
+local transferCount = 0
+local recoveredEnv = {
+    pending = false, recovering = false, intro = {}, preview = {}, stage = {Visible = true}, start = {}, close = safeClose, recoveryNotice = recoveryChoice,
+    GuiService = recoveredService, arrival = {isActive = function() return false end},
+    gui = {GetDescendants = function() return {safeClose, recoveryChoice} end},
+    keyboardEntry = {transfer = function(_, from, to) assert(from == recoveryChoice and to == safeClose) transferCount += 1 end},
+    updateHeaderNotice = function() recoveryChoice.Visible = false end, updateDisplay = function() end,
+}
+luau.load(string.sub(source, interactiveStart, interactiveEnd - 1) .. "\nsetInteractive()", {environment = recoveredEnv})()
+assert(not recoveryChoice.Visible and recoveredService.SelectedObject == safeClose and transferCount == 1)
 assert(string.find(source, 'accept:SetAttribute("Unavailable", state.money < state.counter)', 1, true))
 local activeArrival = true
 local startButton = {IsA = function(_, name) return name == "TextButton" end, GetAttribute = function() return false end}
 local arrivalEnv = {
-    pending = false, recovering = false, state = {phase = "waiting"}, arrivalMessage = "도착 인사",
+    pending = false, recovering = false, state = {phase = "waiting"}, arrivalMessage = "도착 인사", GuiService = {},
     recoveryDetail = "연결 복구", intro = {}, preview = {}, stage = {Visible = false}, start = startButton,
     inspectPrompt = {}, gui = {GetDescendants = function() return {startButton} end},
     arrival = {isActive = function() return activeArrival end, finish = function() activeArrival = false end},
@@ -520,19 +623,21 @@ luau.load(string.sub(source, interactiveStart, interactiveEnd - 1) .. [[
     pending = true
     setInteractive()
     assert(start.Text == "물건 살펴보기" and intro.Text == "처리하고 있어요. 잠시 기다려 주세요." and not inspectPrompt.Enabled)
+    assert(not start.Active and not start.Selectable)
     pending, recovering = false, true
     setInteractive()
     assert(intro.Text == "연결 복구" and not inspectPrompt.Enabled)
+    assert(not start.Active and not start.Selectable)
     recovering = false
     setInteractive()
-    assert(intro.Text == "도착 인사" and inspectPrompt.Enabled)
+    assert(intro.Text == "도착 인사" and inspectPrompt.Enabled and start.Active and start.Selectable)
 ]], {environment = arrivalEnv})()
-local noticeStart = assert(string.find(source, "local function updateHeaderNotice()", 1, true))
+local noticeStart = assert(string.find(source, "updateHeaderNotice = function()", 1, true))
 local noticeEnd = assert(string.find(source, "local purse =", noticeStart, true))
 local noticeCode = string.sub(source, noticeStart, noticeEnd - 1)
 local noticeEnv = {
     stage = { Visible = true, CanvasSize = { Y = { Offset = 600 } }, AbsoluteSize = { Y = 260 } },
-    recovering = false, pending = false, statusMessage = "", recoveryNotice = {}, scrollHint = {}, scrollHintText = {}, feedback = {},
+    recovering = false, pending = false, statusMessage = "", recoveryNotice = {}, scrollHint = {}, scrollHintText = {}, feedback = {}, keyboardGuide = {}, GuiService = {GuiNavigationEnabled = true},
     Vector2 = {zero = 0},
 }
 luau.load(noticeCode .. [[
@@ -541,10 +646,20 @@ luau.load(noticeCode .. [[
     state = {phase = "inspect"}
     updateHeaderNotice()
     assert(scrollHintText.Text == "옆 여백을 밀어 물건과 도구를 봐요")
+    assert(keyboardGuide.Visible and keyboardGuide.Text == "F6: 선택 시도/해제")
+    GuiService.GuiNavigationEnabled = false
+    updateHeaderNotice()
+    assert(keyboardGuide.Text == "선택 불가, 터치/마우스")
+    GuiService.GuiNavigationEnabled = true
     pending = true
     feedback.Visible = true
     updateHeaderNotice()
     assert(not feedback.Visible and scrollHint.Visible and string.find(scrollHintText.Text, "처리하고 있어요", 1, true))
+    assert(keyboardGuide.Visible and keyboardGuide.Text == "F6: 닫기 선택 시도/해제")
+    GuiService.GuiNavigationEnabled = false
+    updateHeaderNotice()
+    assert(keyboardGuide.Text == "선택 불가, 처리 중" and string.find(scrollHintText.Text, "처리하고 있어요", 1, true))
+    GuiService.GuiNavigationEnabled = true
     pending = false
     statusMessage = "다시 제안해 봐요."
     updateHeaderNotice()
@@ -555,16 +670,26 @@ luau.load(noticeCode .. [[
     statusMessage = "진행을 확인했어요."
     updateHeaderNotice()
     assert(scrollHintText.Text == statusMessage and scrollHint.CanvasPosition == 0)
+    feedback.Visible = true
+    updateHeaderNotice()
+    assert(feedback.Visible and not scrollHint.Visible and keyboardGuide.Visible and keyboardGuide.Text == "F6: 선택 시도/해제")
+    GuiService.GuiNavigationEnabled = false
+    updateHeaderNotice()
+    assert(feedback.Visible and keyboardGuide.Text == "선택 불가, 터치/마우스")
     recovering = true
     feedback.Visible = true
     updateHeaderNotice()
     assert(not feedback.Visible and recoveryNotice.Visible and not scrollHint.Visible)
+    assert(keyboardGuide.Visible and keyboardGuide.Text == "선택 불가, 처리 중")
+    GuiService.GuiNavigationEnabled = true
+    updateHeaderNotice()
+    assert(keyboardGuide.Visible and keyboardGuide.Text == "F6: 안내/닫기 선택 시도/해제")
     stage.Visible = false
     updateHeaderNotice()
-    assert(not recoveryNotice.Visible and not scrollHint.Visible)
+    assert(not recoveryNotice.Visible and not scrollHint.Visible and not keyboardGuide.Visible)
 ]], {environment = noticeEnv})()
 local clickStart = assert(string.find(source, "recoveryNotice.Activated:Connect(function()", 1, true))
-local clickEnd = assert(string.find(source, "\nlocal preview =", clickStart, true))
+local clickEnd = assert(string.find(source, "\npreview =", clickStart, true))
 local clickCode = string.sub(source, clickStart, clickEnd - 1)
 local clickHandler
 local clickEnv = {
