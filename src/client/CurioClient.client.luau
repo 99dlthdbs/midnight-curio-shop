@@ -735,6 +735,10 @@ focusMessage = function()
 end
 stage:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
 	local oldScroll = stage.CanvasPosition.Y
+	local selected = GuiService.SelectedObject
+	local rotationWasVisible = selected and rotationControls and selected:IsDescendantOf(rotationControls)
+		and lastViewportHeight and selected.AbsolutePosition.Y >= stage.AbsolutePosition.Y
+		and selected.AbsolutePosition.Y + selected.AbsoluteSize.Y <= stage.AbsolutePosition.Y + lastViewportHeight
 	local rowWasVisible = positions and lastViewportHeight
 		and Layout.actionsIntersectViewport(positions, lastViewportHeight, oldScroll)
 	reflow()
@@ -750,6 +754,10 @@ stage:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
 	elseif stage.Visible and positions and userScrolled then
 		local lineHeight = math.ceil(TextService:GetTextSize("가", speech.TextSize, speech.Font, Vector2.new(10000, 10000)).Y)
 		local offset = Layout.revealClippedFirstLine(positions, stage.CanvasPosition.Y, lineHeight)
+		if offset ~= stage.CanvasPosition.Y then stage.CanvasPosition = Vector2.new(0, offset) end
+	end
+	if stage.Visible and positions and rotationWasVisible and not pending and not recovering then
+		local offset = Layout.ensureRotationVisible(positions, stage.AbsoluteSize.Y, stage.CanvasPosition.Y, selected.Position.Y.Offset, selected.AbsoluteSize.Y)
 		if offset ~= stage.CanvasPosition.Y then stage.CanvasPosition = Vector2.new(0, offset) end
 	end
 end)
@@ -885,12 +893,14 @@ syncFeedbackVisibility = function()
 	end
 	updateHeaderNotice()
 end
-local render
+local render, restoredAction
 local requestNumber = 0
 local initializationFinished, waitingExpired = false, false
 local recoveryNumber = 0
 local recoveryScrollRevision, recoveryView
+local activeFocusWatch
 local function stopWaiting(initial)
+	if activeFocusWatch then activeFocusWatch:Disconnect() activeFocusWatch = nil end
 	clearFeedback()
 	requestNumber += 1
 	waitingExpired = true
@@ -924,6 +934,7 @@ invoke = function(action, value)
 	local priorReaction = feedbackIsReaction
 	local initialRequest = action == "get" and state == nil
 	local previousPhase = state and state.phase
+	local previousItemId, previousDay = state and state.itemId, state and state.day
 	local previousExpected = state and (previousPhase == "negotiate" or previousPhase == "counter") and Rules.priceInfo(state).expected
 	local previousCounter = state and state.counter
 	local previousMoney = state and state.money
@@ -931,6 +942,13 @@ invoke = function(action, value)
 	local previousMark = state and state.disclosed and state.disclosed.mark
 	local previousRepair = state and state.disclosed and state.disclosed.repair
 	local requestScrollRevision, requestView = scrollRevision, viewEpoch
+	local requestFocus, focusWatch, focusChanged
+	if stage.Visible and state then
+		local selected = GuiService.SelectedObject
+		if selected and selected:IsDescendantOf(actions) and selected.Active and selected.Selectable then
+			requestFocus = {name = selected.Name, clue = selected:GetAttribute("AnswerClue"), selectedClue = selectedClue}
+		end
+	end
 	if action == "get" and recovering and recoveryScrollRevision ~= nil then
 		requestScrollRevision, requestView = recoveryScrollRevision, recoveryView
 	end
@@ -939,6 +957,12 @@ invoke = function(action, value)
 	requestNumber += 1
 	local thisRequest = requestNumber
 	setInteractive()
+	if requestFocus and GuiService.SelectedObject == close then
+		focusWatch = GuiService:GetPropertyChangedSignal("SelectedObject"):Connect(function() focusChanged = true end)
+		activeFocusWatch = focusWatch
+	else
+		requestFocus = nil
+	end
 	if not state then speech.Text = recovering and "연결을 확인하고 있어요." or "처리하고 있어요. 잠시 기다려 주세요." end
 	task.delay(15, function()
 		if pending and requestNumber == thisRequest then
@@ -946,6 +970,10 @@ invoke = function(action, value)
 		end
 	end)
 	local success, result = pcall(function() return remote:InvokeServer(action, value, state and state.version) end)
+	if focusWatch then
+		focusWatch:Disconnect()
+		if activeFocusWatch == focusWatch then activeFocusWatch = nil end
+	end
 	if requestNumber ~= thisRequest then return end
 	pending = false
 	if not success or type(result) ~= "table" or (result.ok == true and type(result.state) ~= "table") then
@@ -1084,6 +1112,14 @@ invoke = function(action, value)
 		deferredResize = nil
 	end
 	setInteractive()
+	if requestFocus and not focusChanged and result.ok and samePhase and not recovering
+		and stage.Visible and viewEpoch == requestView and selectedClue == requestFocus.selectedClue
+		and scrollRevision == requestScrollRevision
+		and state.itemId == previousItemId and state.day == previousDay
+		and GuiService.SelectedObject == close then
+		local target = restoredAction(actions, requestFocus.name, requestFocus.clue, selectedClue)
+		if target then GuiService.SelectedObject = target end
+	end
 end
 decline.Activated:Connect(function()
 	if pending or recovering then return end
@@ -1095,7 +1131,7 @@ local function button(name, text, callback, accent)
 	node.BackgroundColor3 = accent and palette.gold or palette.cream
 	return node
 end
-local function restoredAction(actionsFrame, selectedName, selectedAnswerClue, clue)
+restoredAction = function(actionsFrame, selectedName, selectedAnswerClue, clue)
 	if not selectedName then return nil end
 	local name = selectedName
 	if (name == "MarkTool" and clue == "mark") or (name == "RepairTool" and clue == "repair") then

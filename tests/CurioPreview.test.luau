@@ -89,7 +89,7 @@ function resizeStage:GetPropertyChangedSignal(name)
 	return {Connect = function(_, fn) resizeCallback = fn end}
 end
 local resizeEnv = {
-	stage = resizeStage, Layout = layoutModule,
+	stage = resizeStage, Layout = layoutModule, GuiService = {},
 	positions = layoutModule.vertical(342, 42, 80, true, true, false, 40, true), lastViewportHeight = 342,
 	viewScrollRevision = 0, scrollRevision = 1, pending = false, recovering = false,
 	speech = {TextSize = 16, Font = "GothamBold"},
@@ -119,6 +119,24 @@ end
 setResizeBusy(false, false, false)
 resizeCallback()
 assert(resizeStage.CanvasPosition.Y ~= 74, "automatic refocus resumes after waiting")
+local function rotationResize(height, scroll, wasVisible)
+	local callback
+	local stage = {Visible = true, AbsolutePosition = {Y = 60}, AbsoluteSize = {Y = height}, CanvasPosition = {Y = scroll}}
+	function stage:GetPropertyChangedSignal() return {Connect = function(_, fn) callback = fn end} end
+	local group = {}
+	local selected = {AbsolutePosition = {Y = 60 + 170 + 156 - scroll + (wasVisible and 0 or 300)}, AbsoluteSize = {Y = 44}, Position = {Y = {Offset = 156}}, IsDescendantOf = function(_, node) return node == group end}
+	local p = {previewTop = 170, previewBottom = 330, canvasHeight = 600, actionsTop = 400, speechTop = 62}
+	local env = {stage = stage, GuiService = {SelectedObject = selected}, rotationControls = group, Layout = layoutModule,
+		positions = p, lastViewportHeight = 260, pending = false, recovering = false, viewScrollRevision = 0, scrollRevision = 1,
+		speech = {TextSize = 16, Font = "GothamBold"}, reflow = function() end,
+		TextService = {GetTextSize = function() return {Y = 20} end}, Vector2 = {new = function(x, y) return {X = x, Y = y} end}}
+	luau.load(source:sub(resizeStart, resizeEnd - 1), {environment = env})()
+	callback()
+	return stage.CanvasPosition.Y
+end
+assert(rotationResize(180, 160, true) == 190)
+assert(rotationResize(220, 130, true) == 150)
+assert(rotationResize(180, 160, false) == 160)
 local function signal()
 	local result = {}
 	function result:Connect(fn) self.fn = fn end
@@ -285,7 +303,7 @@ selectedCallback()
 assert(groupStage.CanvasPosition.Y == 110)
 assert(170 >= groupStage.CanvasPosition.Y and 370 <= groupStage.CanvasPosition.Y + groupStage.AbsoluteSize.Y)
 
-local focusStart = assert(source:find("local function restoredAction(", 1, true))
+local focusStart = assert(source:find("restoredAction = function(", 1, true))
 local focusEnd = assert(source:find("\nrender = function()", focusStart, true))
 local restoredAction = luau.load(source:sub(focusStart, focusEnd - 1) .. "\nreturn restoredAction")()
 local offerUp = {Active = true, Selectable = true, GetAttribute = function() return false end}

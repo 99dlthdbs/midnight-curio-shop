@@ -6,13 +6,16 @@ local source = fs.readFile("src/client/CurioClient.client.luau")
 local first = assert(string.find(source, "local offer = 320", 1, true))
 local last = assert(string.find(source, "decline.Activated:Connect", first, true))
 local snippet = "local state, invoke, displayConfirmed\n" .. string.sub(source, first, last - 1)
+local restoreStart = assert(source:find("restoredAction = function(", 1, true))
+local restoreEnd = assert(source:find("\nrender = function()", restoreStart, true))
+local testedRestoreAction = luau.load(source:sub(restoreStart, restoreEnd - 1) .. "\nreturn restoredAction")()
 
 local function scenario(mode, checks)
     local now, queue, count = 0, {}, 0
     local initialFocusCount, contentFocusCount, messageFocusCount, arrivalCount = 0, 0, 0, 0
     local env = {
         task = { delay = function(delay, fn) table.insert(queue, { at = now + delay, fn = fn }) end },
-        speech = { Text = "" }, stage = {}, Vector2 = { zero = 0 },
+        speech = { Text = "" }, stage = {}, Vector2 = { zero = 0 }, GuiService = {}, testedRestoreAction = testedRestoreAction,
         setInteractive = function() end, setOpen = function() end,
         updateHeaderNotice = function() end, os = { clock = function() return now end },
         focusInitial = function() initialFocusCount += 1 end,
@@ -51,6 +54,44 @@ local function scenario(mode, checks)
 end
 local waitingState = {phase = "waiting", itemId = "musicBox", discovered = {mark = false, repair = false}}
 local inspectState = {phase = "inspect", itemId = "musicBox", discovered = {mark = false, repair = false}}
+for _, change in {"none", "moved", "moved-back", "scroll", "reopen", "phase", "item", "day", "clue", "resolved", "disabled", "reject", "lost", "timeout"} do
+    scenario(function(action, count)
+        if count == 1 then return {ok = true, state = {phase = "inspect", itemId = "musicBox", day = 1, discovered = {mark = false, repair = false}}} end
+        coroutine.yield()
+        if change == "lost" then error("response lost") end
+        return {ok = change ~= "reject", state = {phase = change == "phase" and "negotiate" or "inspect", itemId = change == "item" and "pocketWatch" or "musicBox", day = change == "day" and 2 or 1, discovered = {mark = change == "resolved", repair = false}, disclosed = {mark = false, repair = false}, money = 1000}, message = "다시 살펴봐요."}
+    end, [[
+        invoke("get")
+        stage.Visible = true
+        selectedClue = "mark"
+        local changed = ]] .. string.format("%q", change) .. [[
+        local listener, connected
+        local original = {Name = "Answer2", Active = true, Selectable = true, IsDescendantOf = function() return true end, GetAttribute = function() return "mark" end}
+        local replacement = {Name = "Answer2", Active = true, Selectable = changed ~= "disabled", GetAttribute = function() return false end}
+        actions = {FindFirstChild = function(_, name) return name == "Answer2" and replacement or nil end}
+        close = {}
+        GuiService = {SelectedObject = original, GetPropertyChangedSignal = function()
+            return {Connect = function(_, fn) listener = fn connected = true return {Disconnect = function() connected = false end} end}
+        end}
+        restoredAction = testedRestoreAction
+        render = function() end
+        setInteractive = function() if pending then GuiService.SelectedObject = close end end
+        local request = coroutine.create(function() invoke("answer", {clue = "mark", answer = "diamond"}) end)
+        assert(coroutine.resume(request) and pending and GuiService.SelectedObject == close and connected)
+        if changed == "moved" or changed == "moved-back" then
+            GuiService.SelectedObject = {} listener()
+            if changed == "moved-back" then GuiService.SelectedObject = close listener() end
+        elseif changed == "scroll" then scrollRevision += 1
+        elseif changed == "reopen" then
+            stage.Visible = false viewEpoch += 1 stage.Visible = true viewEpoch += 1 GuiService.SelectedObject = close
+        elseif changed == "clue" then selectedClue = "repair"
+        elseif changed == "timeout" then advance(15) assert(not connected) end
+        assert(coroutine.resume(request))
+        assert(not connected)
+        if changed == "none" then assert(GuiService.SelectedObject == replacement)
+        else assert(GuiService.SelectedObject ~= replacement) end
+    ]])
+end
 scenario(function(action)
     return {ok = true, state = action == "start" and inspectState or waitingState}
 end, [[

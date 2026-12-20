@@ -27,7 +27,7 @@ end
 local positions = layout.vertical(342, 42, 80, true, true, false, 40, true)
 local stateSnapshot = {phase = "inspect", itemId = "musicBox", version = 1, discovered = {mark = false, repair = false}}
 local env = {
-    stage = stage, Layout = layout, positions = positions, lastViewportHeight = 342,
+    stage = stage, Layout = layout, positions = positions, lastViewportHeight = 342, GuiService = {},
     selectedClue = nil, viewScrollRevision = 0, scrollRevision = 0, viewEpoch = 1,
     pending = false, recovering = false, statusMessage = "", recoveryDetail = "", retainedSpeech = nil,
     arrival = {start = function() end},

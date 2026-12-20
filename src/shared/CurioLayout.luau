@@ -24,6 +24,21 @@ function Layout.rotationPlacement(positions, sideBySide, tipHeight)
 	return 0.34, 0.60, 0.82, 0.32
 end
 
+function Layout.ensureRotationVisible(positions, viewportHeight, currentScroll, buttonOffset, buttonHeight)
+	local maxScroll = math.max(0, positions.canvasHeight - viewportHeight)
+	local current = math.clamp(currentScroll, 0, maxScroll)
+	local buttonTop = positions.previewTop + buttonOffset
+	local buttonBottom = buttonTop + buttonHeight
+	if buttonTop >= current and buttonBottom <= current + viewportHeight then return current end
+	local groupBottom = math.max(positions.previewBottom, positions.previewTop + 200)
+	if groupBottom - positions.previewTop <= viewportHeight then
+		if positions.previewTop < current then return math.clamp(positions.previewTop, 0, maxScroll) end
+		return math.clamp(groupBottom - viewportHeight, 0, maxScroll)
+	end
+	if buttonTop < current then return math.clamp(buttonTop, 0, maxScroll) end
+	return math.clamp(buttonBottom - viewportHeight, 0, maxScroll)
+end
+
 -- Heights here are measured text boxes, including padding.
 function Layout.vertical(viewportHeight, purseHeight, speechHeight, showPreview, showControls, showingClue, tipHeight, sideBySide)
 	tipHeight = tipHeight or 40
