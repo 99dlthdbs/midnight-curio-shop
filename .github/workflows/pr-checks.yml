@@ -66,3 +66,5 @@ jobs:
         run: rojo build default.project.json -o "$RUNNER_TEMP/midnight-curio.rbxlx"
       - name: Test trade rules
         run: lune run tests/CurioRules.test.luau
+      - name: Test preview interaction
+        run: lune run tests/CurioPreview.test.luau

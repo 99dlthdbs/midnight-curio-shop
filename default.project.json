@@ -744,6 +744,9 @@
       },
       "CurioLayout": {
         "$path": "src/shared/CurioLayout.luau"
+      },
+      "CurioPreviewDrag": {
+        "$path": "src/shared/CurioPreviewDrag.luau"
       }
     },
     "ServerScriptService": {

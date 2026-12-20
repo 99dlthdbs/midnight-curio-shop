@@ -10,6 +10,7 @@ local player = Players.LocalPlayer
 local remote = ReplicatedStorage:WaitForChild("CurioAction")
 local Rules = require(ReplicatedStorage:WaitForChild("CurioRules"))
 local Layout = require(ReplicatedStorage:WaitForChild("CurioLayout"))
+local PreviewDrag = require(ReplicatedStorage:WaitForChild("CurioPreviewDrag"))
 local gui = Instance.new("ScreenGui")
 gui.Name = "CurioPrototype"
 gui.ResetOnSpawn = false
@@ -195,26 +196,53 @@ previewCamera.FieldOfView = 50
 previewCamera.CFrame = CFrame.lookAt(Vector3.new(6, 4.5, 7), Vector3.zero)
 previewCamera.Parent = preview
 preview.CurrentCamera = previewCamera
-local dragInput, previousX
-preview.InputBegan:Connect(function(input)
-	if pending or recovering then return end
-	if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
-		dragInput = input
-		previousX = input.Position.X
+local drag = PreviewDrag.new()
+local dragInput, previousScrollingEnabled
+local function stopDrag()
+	drag:cancel()
+	dragInput = nil
+	if previousScrollingEnabled ~= nil then
+		stage.ScrollingEnabled = previousScrollingEnabled
+		previousScrollingEnabled = nil
 	end
+end
+local function insidePreview(position)
+	local topLeft, size = preview.AbsolutePosition, preview.AbsoluteSize
+	local clipTop, clipSize = stage.AbsolutePosition, stage.AbsoluteSize
+	return position.X >= topLeft.X and position.X < topLeft.X + size.X
+		and position.Y >= topLeft.Y and position.Y < topLeft.Y + size.Y
+		and position.X >= clipTop.X and position.X < clipTop.X + clipSize.X
+		and position.Y >= clipTop.Y and position.Y < clipTop.Y + clipSize.Y
+end
+preview.InputBegan:Connect(function(input)
+	if pending or recovering or not stage.Visible or not preview.Visible then return end
+	if input.UserInputType ~= Enum.UserInputType.MouseButton1 and input.UserInputType ~= Enum.UserInputType.Touch then return end
+	if not insidePreview(input.Position) or not drag:begin(input, input.Position.X, input.Position.Y) then return end
+	dragInput = input
+	previousScrollingEnabled = stage.ScrollingEnabled
+	stage.ScrollingEnabled = false
 end)
 UserInputService.InputChanged:Connect(function(input)
-	if not pending and not recovering and dragInput and (input == dragInput or (dragInput.UserInputType == Enum.UserInputType.MouseButton1 and input.UserInputType == Enum.UserInputType.MouseMovement)) then
-		local delta = input.Position.X - previousX
-		previousX = input.Position.X
-		model:PivotTo(model:GetPivot() * CFrame.Angles(0, math.rad(delta * 0.5), 0))
+	if not dragInput then return end
+	local mouse = dragInput.UserInputType == Enum.UserInputType.MouseButton1
+	if input ~= dragInput and not (mouse and input.UserInputType == Enum.UserInputType.MouseMovement) then return end
+	if pending or recovering or not stage.Visible or not preview.Visible or input.UserInputState == Enum.UserInputState.Cancel then
+		stopDrag()
+		return
 	end
+	local dx, dy = drag:move(dragInput, input.Position.X, input.Position.Y, insidePreview(input.Position))
+	if dx == nil then stopDrag() return end
+	local pivot = model:GetPivot()
+	local rotation = CFrame.fromAxisAngle(previewCamera.CFrame.UpVector, math.rad(dx * 0.5))
+		* CFrame.fromAxisAngle(previewCamera.CFrame.RightVector, math.rad(dy * 0.5))
+	model:PivotTo(CFrame.new(pivot.Position) * rotation * (pivot - pivot.Position))
 end)
 UserInputService.InputEnded:Connect(function(input)
-	if input == dragInput then dragInput = nil end
+	if input == dragInput then stopDrag() end
 end)
+UserInputService.WindowFocusReleased:Connect(stopDrag)
 
-local tip = textLabel(stage, "Tip", "옆으로 밀어서 돌려봐요")
+local tip = textLabel(stage, "Tip", "상하좌우로 밀어서 돌려봐요")
 tip.AnchorPoint = Vector2.new(0.5, 1)
 tip.Position = UDim2.new(0.5, 0, 0.76, 0)
 tip.Size = UDim2.new(0.55, 0, 0, 26)
@@ -259,12 +287,47 @@ end
 player.CharacterAdded:Connect(function(character)
 	if stage.Visible then watchCharacter(character) end
 end)
+-- Hide the counter only for this player and retain existing transparency modifiers.
+local counterTransparency = {}
+local function restoreCounterVisibility()
+	for item, transparency in counterTransparency do
+		if item.Parent then item.LocalTransparencyModifier = transparency end
+	end
+	table.clear(counterTransparency)
+end
+local function syncCounterVisibility()
+	if not (stage.Visible and preview.Visible) then
+		restoreCounterVisibility()
+		return
+	end
+	for _, name in { "MusicBox", "PersonalPocketWatch" } do
+		local counter = workspace:FindFirstChild(name)
+		if counter then
+			for _, item in counter:GetDescendants() do
+				if item:IsA("BasePart") then
+					if counterTransparency[item] == nil then counterTransparency[item] = item.LocalTransparencyModifier end
+					item.LocalTransparencyModifier = 1
+				end
+			end
+		end
+	end
+end
+workspace.DescendantAdded:Connect(function(item)
+	local music = workspace:FindFirstChild("MusicBox")
+	local watch = workspace:FindFirstChild("PersonalPocketWatch")
+	if item.Name == "MusicBox" or item.Name == "PersonalPocketWatch"
+		or (music and item:IsDescendantOf(music)) or (watch and item:IsDescendantOf(watch)) then
+		task.defer(syncCounterVisibility)
+	end
+end)
 local function setOpen(open)
+	stopDrag()
 	viewEpoch += 1
 	local thisView = viewEpoch
 	initialScrollRevision = nil
 	viewScrollRevision = nil
 	stage.Visible = open
+	syncCounterVisibility()
 	if open then stage.CanvasPosition = Vector2.zero end
 	if open then
 		task.defer(function()
@@ -487,6 +550,8 @@ task.spawn(function()
 	for _, item in displayModel:GetDescendants() do
 		if item:IsA("BasePart") then
 			item.Anchored = true
+			-- The source may currently be hidden during inspection.
+			item.LocalTransparencyModifier = 0
 			item.CanCollide, item.CanTouch, item.CanQuery = false, false, false
 		else
 			item:Destroy()
@@ -500,7 +565,7 @@ local function setInteractive()
 	updateDisplay()
 	local enabled = not pending and not recovering
 	intro.Text = pending and "처리하고 있어요. 잠시 기다려 주세요." or (recovering and recoveryDetail or (state and state.phase == "waiting" and arrivalMessage or "진행 중인 거래를 살펴보세요."))
-	if not enabled then dragInput = nil end
+	if not enabled then stopDrag() end
 	for _, node in gui:GetDescendants() do
 		if node:IsA("TextButton") then
 			local canUse = (enabled or node == close or node == start or node == recoveryNotice) and not node:GetAttribute("Unavailable")
@@ -699,6 +764,8 @@ render = function()
 	found.Text = (state.discovered.mark and "★ 표시  " or "") .. (state.discovered.repair and "★ 자국" or "")
 	updateDisplay()
 	preview.Visible = state.phase == "inspect"
+	if not preview.Visible then stopDrag() end
+	syncCounterVisibility()
 	tip.Visible = state.phase == "inspect"
 	if state.phase ~= "inspect" then feedback.Visible = false end
 	if state.phase == "inspect" then
