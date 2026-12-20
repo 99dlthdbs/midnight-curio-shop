@@ -377,8 +377,8 @@ local function setOpen(open)
 	initialScrollRevision = nil
 	viewScrollRevision = nil
 	stage.Visible = open
-	syncCounterVisibility()
 	if syncFeedbackVisibility then syncFeedbackVisibility() end
+	syncCounterVisibility()
 	if open then stage.CanvasPosition = Vector2.zero end
 	if open then
 		task.defer(function()
@@ -417,7 +417,7 @@ local function setOpen(open)
 	if open and camera then
 		cameraState = { cameraType = camera.CameraType, subject = camera.CameraSubject, cframe = camera.CFrame, character = player.Character }
 		camera.CameraType = Enum.CameraType.Scriptable
-		cameraTween = TweenService:Create(camera, TweenInfo.new(0.45), { CFrame = CFrame.lookAt(Vector3.new(0, 7, 2), Vector3.new(0, 4, -10)) })
+		cameraTween = TweenService:Create(camera, TweenInfo.new(0.45), { CFrame = CFrame.lookAt(Vector3.new(0, 7, -14), Vector3.new(0, 4, -5)) })
 		cameraTween:Play()
 	elseif camera and cameraState then
 		camera.CameraType = cameraState.cameraType
@@ -610,7 +610,7 @@ displayAnchor.CanCollide = false
 displayAnchor.CanTouch = false
 displayAnchor.CanQuery = false
 displayAnchor.Transparency = 1
-displayAnchor.Position = Vector3.new(0, 9.2, -13)
+displayAnchor.Position = Vector3.new(-9, 6.1, 13)
 displayAnchor.Parent = displayFolder
 local displayBillboard = Instance.new("BillboardGui")
 displayBillboard.Name = "DisplayCount"
@@ -653,7 +653,7 @@ task.spawn(function()
 			item:Destroy()
 		end
 	end
-	displayModel:PivotTo(CFrame.new(0, 7.5, -13))
+	displayModel:PivotTo(CFrame.new(-9, 4.3, 13))
 	updateDisplay()
 end)
 

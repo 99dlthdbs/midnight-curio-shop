@@ -86,3 +86,5 @@ jobs:
           lune run tests/CurioFeedbackSizing.test.luau
           lune run tests/CurioLayout.test.luau
           lune run tests/CurioPreview.test.luau
+      - name: Test shop layout
+        run: python3 tests/ShopLayout.test.py

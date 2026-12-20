@@ -113,4 +113,79 @@ visibility()
 preview.Visible = false
 visibility()
 assert(musicPart.LocalTransparencyModifier == 0.35 and watchPart.LocalTransparencyModifier == 0)
-print("CurioPreview: pointer lifecycle, two axes and local counter visibility passed")
+
+-- Exercise the actual PR item update and visibility functions in render order.
+local counterWatch = {Parent = nil, GetDescendants = function() return {watchPart} end}
+workspace.FindFirstChild = function(_, name)
+	if name == "MusicBox" then return music end
+	if name == "PersonalPocketWatch" and counterWatch.Parent then return counterWatch end
+end
+local updateStart = assert(source:find("local counterMusicBox\n", 1, true))
+local updateEnd = assert(source:find("\nlocal previewCamera", updateStart, true))
+local integrationSource = source:sub(updateStart, updateEnd - 1) .. "\n" .. source:sub(visibilityStart, visibilityEnd - 1)
+	.. "\nreturn updateCounter, restoreCounterVisibility, syncCounterVisibility"
+local updateCounter, restoreCounter, syncCounter = luau.load(integrationSource, {
+	environment = {workspace = workspace, counterWatch = counterWatch, stage = stage, preview = preview},
+})()
+local renderStart = assert(source:find("render = function()", 1, true))
+local restoreAt = assert(source:find("restoreCounterVisibility()", renderStart, true))
+local updateAt = assert(source:find("updateCounter(watch)", renderStart, true))
+local syncAt = assert(source:find("syncCounterVisibility()", updateAt, true))
+assert(restoreAt < updateAt and updateAt < syncAt)
+preview.Visible, stage.Visible = true, true
+musicPart.LocalTransparencyModifier, watchPart.LocalTransparencyModifier = 0, 0
+syncCounter()
+restoreCounter(); updateCounter(true); syncCounter()
+assert(musicPart.LocalTransparencyModifier == 1 and watchPart.LocalTransparencyModifier == 1)
+stage.Visible = false; syncCounter()
+assert(musicPart.LocalTransparencyModifier == 1 and watchPart.LocalTransparencyModifier == 0)
+stage.Visible = true; syncCounter()
+restoreCounter(); updateCounter(false); syncCounter()
+assert(musicPart.LocalTransparencyModifier == 1 and counterWatch.Parent == nil)
+stage.Visible = false; syncCounter()
+assert(musicPart.LocalTransparencyModifier == 0 and watchPart.LocalTransparencyModifier == 0)
+stage.Visible = true; syncCounter()
+stage.Visible = false; syncCounter()
+assert(musicPart.LocalTransparencyModifier == 0)
+
+-- Exercise the actual open/close function with a reversible camera and controls.
+local camera = {CameraType = "custom", CameraSubject = "subject", CFrame = roblox.CFrame.new(5, 6, 7)}
+local oldFrame = camera.CFrame
+local controls = {enabled = true}
+function controls:Disable() self.enabled = false end
+function controls:Enable() self.enabled = true end
+local prompt = {Enabled = true}
+local openStage = {Visible = false}
+local playerList = true
+local character, avatarPart = {}, {Parent = true, LocalTransparencyModifier = 0.25}
+local openEnv = {
+	stopDrag = function() end, viewEpoch = 0, stage = openStage, close = {}, start = {}, intro = {},
+	syncCounterVisibility = function() end, updateHeaderNotice = function() end,
+	Vector2 = {zero = {X = 0, Y = 0}}, Vector3 = roblox.Vector3, CFrame = roblox.CFrame,
+	task = {defer = function() end}, player = {Character = character}, avatarTransparency = {},
+	inspectPrompt = prompt, controls = controls, workspace = {CurrentCamera = camera},
+	Enum = {CameraType = {Scriptable = "scriptable"}, CoreGuiType = {PlayerList = "playerlist"}},
+	StarterGui = {GetCoreGuiEnabled = function() return playerList end, SetCoreGuiEnabled = function(_, _, value) playerList = value end},
+	TweenInfo = {new = function() return {} end},
+	TweenService = {Create = function(_, target, _, goal)
+		return {Play = function() target.CFrame = goal.CFrame end, Cancel = function() end}
+	end},
+}
+openEnv.watchCharacter = function(value)
+	assert(value == character)
+	openEnv.avatarTransparency[avatarPart] = avatarPart.LocalTransparencyModifier
+	avatarPart.LocalTransparencyModifier = 1
+	openEnv.characterDescendantConnection = {Disconnect = function() end}
+end
+local openStart = assert(source:find("local function setOpen(open)", 1, true))
+local openEnd = assert(source:find("\nlocal function enterAppraisal()", openStart, true))
+local setOpen = luau.load(source:sub(openStart, openEnd - 1) .. "\nreturn setOpen", {environment = openEnv})()
+for _ = 1, 2 do
+	setOpen(true)
+	assert(openStage.Visible and camera.CameraType == "scriptable" and camera.CFrame ~= oldFrame)
+	assert(not controls.enabled and not prompt.Enabled and not playerList and avatarPart.LocalTransparencyModifier == 1)
+	setOpen(false)
+	assert(not openStage.Visible and camera.CameraType == "custom" and camera.CameraSubject == "subject" and camera.CFrame == oldFrame)
+	assert(controls.enabled and prompt.Enabled and playerList and avatarPart.LocalTransparencyModifier == 0.25)
+end
+print("CurioPreview: input, item visibility and open/close restoration passed")

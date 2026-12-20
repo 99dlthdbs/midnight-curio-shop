@@ -10,12 +10,12 @@
           "Size": [
             34,
             1,
-            30
+            35
           ],
           "CFrame": [
             0,
             -0.5,
-            0,
+            -2.5,
             1,
             0,
             0,
@@ -39,23 +39,23 @@
         "$properties": {
           "Anchored": true,
           "Size": [
-            6,
+            4,
             1,
-            6
+            4
           ],
           "CFrame": [
             0,
             0.5,
+            -15.5,
+            -1,
+            0,
+            0,
             0,
             1,
             0,
             0,
             0,
-            1,
-            0,
-            0,
-            0,
-            1
+            -1
           ],
           "Neutral": true
         }
@@ -195,7 +195,7 @@
           "CFrame": [
             0,
             8,
-            -15,
+            -20,
             1,
             0,
             0,
@@ -221,12 +221,12 @@
           "Size": [
             1,
             16,
-            30
+            35
           ],
           "CFrame": [
             -17,
             8,
-            0,
+            -2.5,
             1,
             0,
             0,
@@ -252,12 +252,12 @@
           "Size": [
             1,
             16,
-            30
+            35
           ],
           "CFrame": [
             17,
             8,
-            0,
+            -2.5,
             1,
             0,
             0,
@@ -283,12 +283,12 @@
           "Size": [
             34,
             1,
-            30
+            35
           ],
           "CFrame": [
             0,
             16,
-            0,
+            -2.5,
             1,
             0,
             0,
@@ -307,68 +307,6 @@
           "Material": "WoodPlanks"
         }
       },
-      "BackShelf": {
-        "$className": "Part",
-        "$properties": {
-          "Anchored": true,
-          "Size": [
-            27,
-            1,
-            3
-          ],
-          "CFrame": [
-            0,
-            6,
-            -13,
-            1,
-            0,
-            0,
-            0,
-            1,
-            0,
-            0,
-            0,
-            1
-          ],
-          "Color": [
-            0.23,
-            0.14,
-            0.1
-          ],
-          "Material": "WoodPlanks"
-        }
-      },
-      "BackShelfTop": {
-        "$className": "Part",
-        "$properties": {
-          "Anchored": true,
-          "Size": [
-            27,
-            1,
-            3
-          ],
-          "CFrame": [
-            0,
-            11,
-            -13,
-            1,
-            0,
-            0,
-            0,
-            1,
-            0,
-            0,
-            0,
-            1
-          ],
-          "Color": [
-            0.23,
-            0.14,
-            0.1
-          ],
-          "Material": "WoodPlanks"
-        }
-      },
       "ShopRug": {
         "$className": "Part",
         "$properties": {
@@ -381,7 +319,7 @@
           "CFrame": [
             0,
             0.05,
-            0,
+            3,
             1,
             0,
             0,
@@ -414,7 +352,7 @@
             "CFrame": [
               0,
               2.5,
-              -11.5,
+              -5,
               1,
               0,
               0,
@@ -455,7 +393,7 @@
             "CFrame": [
               0,
               4.8,
-              -11.5,
+              -5,
               1,
               0,
               0,
@@ -486,7 +424,7 @@
             "CFrame": [
               0,
               5.85,
-              -11.5,
+              -5,
               1,
               0,
               0,
@@ -516,9 +454,9 @@
             1.3
           ],
           "CFrame": [
-            -10,
-            7.1,
-            -13,
+            -12,
+            4.25,
+            13,
             1,
             0,
             0,
@@ -548,8 +486,8 @@
           ],
           "CFrame": [
             -6,
-            7.1,
-            -13,
+            4.25,
+            13,
             1,
             0,
             0,
@@ -578,9 +516,9 @@
             1.3
           ],
           "CFrame": [
-            5,
-            7.1,
-            -13,
+            6,
+            4.25,
+            13,
             1,
             0,
             0,
@@ -609,9 +547,9 @@
             1.3
           ],
           "CFrame": [
-            10,
-            7.1,
-            -13,
+            12,
+            4.25,
+            13,
             1,
             0,
             0,
@@ -640,9 +578,9 @@
             1.3
           ],
           "CFrame": [
-            -8,
-            12.1,
-            -13,
+            -9,
+            8,
+            13,
             1,
             0,
             0,
@@ -671,9 +609,9 @@
             1.3
           ],
           "CFrame": [
+            9,
             8,
-            12.1,
-            -13,
+            13,
             1,
             0,
             0,
@@ -728,6 +666,489 @@
           "$properties": {
             "Brightness": 3,
             "Range": 32,
+            "Color": [
+              1,
+              0.8,
+              0.57
+            ],
+            "Shadows": false
+          }
+        }
+      },
+      "FrontHeader": {
+        "$className": "Part",
+        "$properties": {
+          "Anchored": true,
+          "Size": [
+            34,
+            5,
+            1
+          ],
+          "CFrame": [
+            0,
+            13.5,
+            15,
+            1,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            1
+          ],
+          "Color": [
+            0.3,
+            0.24,
+            0.2
+          ],
+          "Material": "WoodPlanks"
+        }
+      },
+      "FrontLeftPillar": {
+        "$className": "Part",
+        "$properties": {
+          "Anchored": true,
+          "Size": [
+            2,
+            11,
+            1
+          ],
+          "CFrame": [
+            -16,
+            5.5,
+            15,
+            1,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            1
+          ],
+          "Color": [
+            0.3,
+            0.24,
+            0.2
+          ],
+          "Material": "WoodPlanks"
+        }
+      },
+      "FrontRightPillar": {
+        "$className": "Part",
+        "$properties": {
+          "Anchored": true,
+          "Size": [
+            2,
+            11,
+            1
+          ],
+          "CFrame": [
+            16,
+            5.5,
+            15,
+            1,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            1
+          ],
+          "Color": [
+            0.3,
+            0.24,
+            0.2
+          ],
+          "Material": "WoodPlanks"
+        }
+      },
+      "FrontLeftSill": {
+        "$className": "Part",
+        "$properties": {
+          "Anchored": true,
+          "Size": [
+            12,
+            2,
+            1
+          ],
+          "CFrame": [
+            -9,
+            1,
+            15,
+            1,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            1
+          ],
+          "Color": [
+            0.3,
+            0.24,
+            0.2
+          ],
+          "Material": "WoodPlanks"
+        }
+      },
+      "FrontLeftWindow": {
+        "$className": "Part",
+        "$properties": {
+          "Anchored": true,
+          "Size": [
+            12,
+            9,
+            0.25
+          ],
+          "CFrame": [
+            -9,
+            6.5,
+            15,
+            1,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            1
+          ],
+          "Color": [
+            0.72,
+            0.87,
+            0.88
+          ],
+          "Material": "Glass",
+          "Transparency": 0.65,
+          "Reflectance": 0.05
+        }
+      },
+      "WindowLeftShelf": {
+        "$className": "Part",
+        "$properties": {
+          "Anchored": true,
+          "Size": [
+            10,
+            0.5,
+            2.5
+          ],
+          "CFrame": [
+            -9,
+            3.25,
+            13,
+            1,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            1
+          ],
+          "Color": [
+            0.23,
+            0.14,
+            0.1
+          ],
+          "Material": "WoodPlanks"
+        }
+      },
+      "WindowLeftUpperShelf": {
+        "$className": "Part",
+        "$properties": {
+          "Anchored": true,
+          "Size": [
+            10,
+            0.5,
+            2.5
+          ],
+          "CFrame": [
+            -9,
+            7,
+            13,
+            1,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            1
+          ],
+          "Color": [
+            0.23,
+            0.14,
+            0.1
+          ],
+          "Material": "WoodPlanks"
+        }
+      },
+      "FrontRightSill": {
+        "$className": "Part",
+        "$properties": {
+          "Anchored": true,
+          "Size": [
+            12,
+            2,
+            1
+          ],
+          "CFrame": [
+            9,
+            1,
+            15,
+            1,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            1
+          ],
+          "Color": [
+            0.3,
+            0.24,
+            0.2
+          ],
+          "Material": "WoodPlanks"
+        }
+      },
+      "FrontRightWindow": {
+        "$className": "Part",
+        "$properties": {
+          "Anchored": true,
+          "Size": [
+            12,
+            9,
+            0.25
+          ],
+          "CFrame": [
+            9,
+            6.5,
+            15,
+            1,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            1
+          ],
+          "Color": [
+            0.72,
+            0.87,
+            0.88
+          ],
+          "Material": "Glass",
+          "Transparency": 0.65,
+          "Reflectance": 0.05
+        }
+      },
+      "WindowRightShelf": {
+        "$className": "Part",
+        "$properties": {
+          "Anchored": true,
+          "Size": [
+            10,
+            0.5,
+            2.5
+          ],
+          "CFrame": [
+            9,
+            3.25,
+            13,
+            1,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            1
+          ],
+          "Color": [
+            0.23,
+            0.14,
+            0.1
+          ],
+          "Material": "WoodPlanks"
+        }
+      },
+      "WindowRightUpperShelf": {
+        "$className": "Part",
+        "$properties": {
+          "Anchored": true,
+          "Size": [
+            10,
+            0.5,
+            2.5
+          ],
+          "CFrame": [
+            9,
+            7,
+            13,
+            1,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            1
+          ],
+          "Color": [
+            0.23,
+            0.14,
+            0.1
+          ],
+          "Material": "WoodPlanks"
+        }
+      },
+      "DoorLeftFrame": {
+        "$className": "Part",
+        "$properties": {
+          "Anchored": true,
+          "Size": [
+            0.4,
+            11,
+            1
+          ],
+          "CFrame": [
+            -3,
+            5.5,
+            15,
+            1,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            1
+          ],
+          "Color": [
+            0.23,
+            0.14,
+            0.1
+          ],
+          "Material": "WoodPlanks"
+        }
+      },
+      "DoorRightFrame": {
+        "$className": "Part",
+        "$properties": {
+          "Anchored": true,
+          "Size": [
+            0.4,
+            11,
+            1
+          ],
+          "CFrame": [
+            3,
+            5.5,
+            15,
+            1,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            1
+          ],
+          "Color": [
+            0.23,
+            0.14,
+            0.1
+          ],
+          "Material": "WoodPlanks"
+        }
+      },
+      "Sidewalk": {
+        "$className": "Part",
+        "$properties": {
+          "Anchored": true,
+          "Size": [
+            34,
+            1,
+            12
+          ],
+          "CFrame": [
+            0,
+            -0.5,
+            21,
+            1,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            1
+          ],
+          "Color": [
+            0.31,
+            0.3,
+            0.29
+          ],
+          "Material": "Concrete"
+        }
+      },
+      "WindowLamp": {
+        "$className": "Part",
+        "$properties": {
+          "Anchored": true,
+          "Size": [
+            1.5,
+            0.3,
+            1.5
+          ],
+          "CFrame": [
+            0,
+            14,
+            11,
+            1,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            1
+          ],
+          "Color": [
+            1,
+            0.8,
+            0.48
+          ],
+          "Material": "Neon",
+          "CanCollide": false
+        },
+        "Light": {
+          "$className": "PointLight",
+          "$properties": {
+            "Brightness": 2,
+            "Range": 26,
             "Color": [
               1,
               0.8,
