@@ -80,6 +80,7 @@ jobs:
       - name: Test trade, persistence, recovery and layout
         run: |
           lune run tests/CurioRules.test.luau
+          lune run tests/CurioArrival.test.luau
           lune run tests/CurioServer.mock.test.luau
           lune run tests/CurioMixedVersion.test.luau
           lune run tests/CurioClientRecovery.test.luau

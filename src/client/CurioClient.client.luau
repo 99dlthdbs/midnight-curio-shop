@@ -11,6 +11,7 @@ local remote = ReplicatedStorage:WaitForChild("CurioAction")
 local Rules = require(ReplicatedStorage:WaitForChild("CurioRules"))
 local Layout = require(ReplicatedStorage:WaitForChild("CurioLayout"))
 local PreviewDrag = require(ReplicatedStorage:WaitForChild("CurioPreviewDrag"))
+local Arrival = require(ReplicatedStorage:WaitForChild("CurioArrival"))
 local gui = Instance.new("ScreenGui")
 gui.Name = "CurioPrototype"
 gui.ResetOnSpawn = false
@@ -412,6 +413,14 @@ local feedbackPersistent = false
 local focusContent, focusInitial, focusMessage
 local scrollRevision, initialScrollRevision, viewScrollRevision, viewEpoch = 0, nil, nil, 0
 local deferredResize
+local setInteractive
+local arrival = Arrival.new({
+	workspace = workspace, TweenService = TweenService, TweenInfo = TweenInfo,
+	Vector3 = Vector3, Instance = Instance, task = task,
+	changed = function() if setInteractive then setInteractive() end end,
+})
+gui.Destroying:Connect(function() arrival:destroy() end)
+script.Destroying:Connect(function() arrival:destroy() end)
 local function hideAvatarPart(item)
 	if item:IsA("BasePart") and avatarTransparency[item] == nil then
 		avatarTransparency[item] = item.LocalTransparencyModifier
@@ -423,10 +432,15 @@ local function watchCharacter(character)
 	characterDescendantConnection = character.DescendantAdded:Connect(hideAvatarPart)
 	for _, item in character:GetDescendants() do hideAvatarPart(item) end
 end
+local hasSpawnedCharacter = player.Character ~= nil
 player.CharacterAdded:Connect(function(character)
+	local respawn = hasSpawnedCharacter
+	hasSpawnedCharacter = true
+	if respawn and arrival:isActive() then arrival:finish() end
 	if stage.Visible then watchCharacter(character) end
 end)
 local function setOpen(open)
+	if open and arrival:isActive() then arrival:finish(false) end
 	stopDrag()
 	viewEpoch += 1
 	local thisView = viewEpoch
@@ -448,7 +462,7 @@ local function setOpen(open)
 	end
 	close.Visible = open
 	updateHeaderNotice()
-	if inspectPrompt then inspectPrompt.Enabled = not open and not pending and not recovering end
+	if inspectPrompt then inspectPrompt.Enabled = not open and not pending and not recovering and not arrival:isActive() end
 	start.Visible = not open
 	intro.Visible = not open
 	if open then
@@ -499,6 +513,7 @@ local function setOpen(open)
 end
 local function enterAppraisal()
 	if pending or recovering or stage.Visible or not state then return end
+	if arrival:isActive() then arrival:finish() return end
 	if state.phase == "waiting" then invoke("start") else setOpen(true) end
 end
 start.Activated:Connect(enterAppraisal)
@@ -510,7 +525,7 @@ task.spawn(function()
 end)
 task.spawn(function()
 	inspectPrompt = workspace:WaitForChild("Customer"):WaitForChild("Body"):WaitForChild("InspectPrompt")
-	inspectPrompt.Enabled = not stage.Visible and not pending and not recovering
+	inspectPrompt.Enabled = not stage.Visible and not pending and not recovering and not arrival:isActive()
 	inspectPrompt.Triggered:Connect(enterAppraisal)
 end)
 
@@ -755,10 +770,12 @@ requestDisplayRefresh = function()
 end
 requestDisplayRefresh()
 
-local function setInteractive()
+setInteractive = function()
+	if (pending or recovering) and arrival:isActive() then arrival:finish(false) end
 	updateDisplay()
 	local enabled = not pending and not recovering
-	intro.Text = pending and "처리하고 있어요. 잠시 기다려 주세요." or (recovering and recoveryDetail or (state and state.phase == "waiting" and arrivalMessage or "진행 중인 거래를 살펴보세요."))
+	start.Text = arrival:isActive() and "바로 도착" or "물건 살펴보기"
+	intro.Text = pending and "처리하고 있어요. 잠시 기다려 주세요." or (recovering and recoveryDetail or (arrival:isActive() and "손님이 들어오고 있어요." or (state and state.phase == "waiting" and arrivalMessage or "진행 중인 거래를 살펴보세요.")))
 	if not enabled then stopDrag() end
 	for _, node in gui:GetDescendants() do
 		if node:IsA("TextButton") then
@@ -771,7 +788,7 @@ local function setInteractive()
 		end
 	end
 	preview.Active = enabled
-	if inspectPrompt then inspectPrompt.Enabled = enabled and not stage.Visible end
+	if inspectPrompt then inspectPrompt.Enabled = enabled and not stage.Visible and not arrival:isActive() end
 	updateHeaderNotice()
 end
 local offer = 320
@@ -976,6 +993,10 @@ invoke = function(action, value)
 	elseif action == "next" and result.ok then
 		arrivalMessage = "손님: 안녕하세요! 이 물건 좀 봐 주실래요?"
 		setOpen(false)
+	end
+	if result.ok and state and state.phase == "waiting" and (initialRequest or action == "next" or (action == "get" and previousPhase == "closed")) then
+		if stage.Visible then setOpen(false) end
+		arrival:start()
 	end
 	if state then render() end
 	if result.ok and feedbackRemaining then syncFeedbackVisibility() end

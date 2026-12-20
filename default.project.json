@@ -1168,6 +1168,9 @@
       },
       "CurioPreviewDrag": {
         "$path": "src/shared/CurioPreviewDrag.luau"
+      },
+      "CurioArrival": {
+        "$path": "src/shared/CurioArrival.luau"
       }
     },
     "ServerScriptService": {

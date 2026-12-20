@@ -191,6 +191,7 @@ local counterCalls = {}
 local character, avatarPart = {}, {Parent = true, LocalTransparencyModifier = 0.25}
 local openEnv = {
 	stopDrag = function() end, viewEpoch = 0, stage = openStage, close = {}, start = {}, intro = {},
+	arrival = {isActive = function() return false end},
 	updateCounter = function(watch, hidden, finished) table.insert(counterCalls, {watch = watch, hidden = hidden, finished = finished}) end,
 	isWatch = function(state) return state and state.itemId == "pocketWatch" end,
 	state = {phase = "inspect", itemId = "musicBox"}, updateHeaderNotice = function() end,
@@ -240,4 +241,19 @@ openEnv.state.phase = "waiting"
 setOpen(true)
 assert(counterCalls[#counterCalls].finished == false)
 setOpen(false)
+-- Skip reaches the customer without sending a transaction; the next activation uses the server.
+local entryStart = assert(source:find("local function enterAppraisal()", 1, true))
+local entryEnd = assert(source:find("\nstart.Activated:Connect", entryStart, true))
+local arrivalActive, arrivalFinishes, actionsSent = true, 0, {}
+local entryEnv = {
+	stage = {Visible = false}, state = {phase = "waiting"}, pending = false, recovering = false,
+	arrival = {isActive = function() return arrivalActive end, finish = function() arrivalActive = false arrivalFinishes += 1 end},
+	invoke = function(action) table.insert(actionsSent, action) end,
+	setOpen = function() error("unexpected resume") end,
+}
+local activate = luau.load(source:sub(entryStart, entryEnd - 1) .. "\nreturn enterAppraisal", {environment = entryEnv})()
+activate()
+assert(arrivalFinishes == 1 and #actionsSent == 0)
+activate()
+assert(#actionsSent == 1 and actionsSent[1] == "start")
 print("CurioPreview: input and open/close restoration passed")

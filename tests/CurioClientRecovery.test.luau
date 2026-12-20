@@ -9,7 +9,7 @@ local snippet = "local state, invoke, displayConfirmed\n" .. string.sub(source, 
 
 local function scenario(mode, checks)
     local now, queue, count = 0, {}, 0
-    local initialFocusCount, contentFocusCount, messageFocusCount = 0, 0, 0
+    local initialFocusCount, contentFocusCount, messageFocusCount, arrivalCount = 0, 0, 0, 0
     local env = {
         task = { delay = function(delay, fn) table.insert(queue, { at = now + delay, fn = fn }) end },
         speech = { Text = "" }, stage = {}, Vector2 = { zero = 0 },
@@ -22,6 +22,8 @@ local function scenario(mode, checks)
         contentFocusCalls = function() return contentFocusCount end,
         messageFocusCalls = function() return messageFocusCount end,
         pending = false, recovering = false, scrollRevision = 0, viewEpoch = 0,
+        arrival = {start = function() arrivalCount += 1 end},
+        arrivalCalls = function() return arrivalCount end,
         statusMessage = "", recoveryDetail = "", retainedSpeech = nil,
         Rules = { priceInfo = function(s) return { mark = 20, repair = -20, expected = 350 + (s.disclosed.mark and 20 or 0) - (s.disclosed.repair and 20 or 0) } end, saleSummary = rules.saleSummary },
         feedback = {}, feedbackText = {}, feedbackNumber = 0, feedbackPersistent = false, palette = { teal = 1, gold = 2 },
@@ -47,6 +49,49 @@ local function scenario(mode, checks)
     end
     luau.load(snippet .. "\nrender = function() end\n" .. checks, { environment = env })()
 end
+local waitingState = {phase = "waiting", itemId = "musicBox", discovered = {mark = false, repair = false}}
+local inspectState = {phase = "inspect", itemId = "musicBox", discovered = {mark = false, repair = false}}
+scenario(function(action)
+    return {ok = true, state = action == "start" and inspectState or waitingState}
+end, [[
+    invoke("get")
+    assert(arrivalCalls() == 1)
+    invoke("get")
+    assert(arrivalCalls() == 1)
+    invoke("start")
+    invoke("get")
+    assert(arrivalCalls() == 1)
+]])
+scenario(function() return {ok = true, state = inspectState} end, [[
+    invoke("get")
+    assert(arrivalCalls() == 0)
+]])
+for _, result in {"general", "collector", "display", "declined"} do
+    scenario(function(action, count)
+        if count == 1 then return {ok = true, state = {phase = "closed", result = result, discovered = {mark = false, repair = false}}} end
+        return {ok = true, state = waitingState}
+    end, [[
+        invoke("get")
+        assert(arrivalCalls() == 0)
+        invoke("next")
+        assert(arrivalCalls() == 1)
+        invoke("get")
+        assert(arrivalCalls() == 1)
+    ]])
+end
+scenario(function(action, count)
+    if count == 1 then return {ok = true, state = {phase = "closed", result = "declined", discovered = {mark = false, repair = false}}} end
+    if action == "next" then error("lost response") end
+    return {ok = true, state = waitingState}
+end, [[
+    invoke("get")
+    invoke("next")
+    assert(recovering and arrivalCalls() == 0)
+    advance(2)
+    assert(not recovering and state.phase == "waiting" and arrivalCalls() == 1)
+    invoke("get")
+    assert(arrivalCalls() == 1)
+]])
 local busy = { ok = false, message = "잠시 후 다시 시도하세요." }
 local ready = { ok = true, state = { phase = "inspect" } }
 local sold = { phase = "closed", result = "collector", purchasePrice = 350, salePrice = 500 }
@@ -446,12 +491,13 @@ luau.load(displayCode .. [[
     assert(displayLabel.Text == "전시 기록 확인 안 됨" and displayModel.Parent == nil)
 ]], { environment = displayEnv })()
 
-local interactiveStart = assert(string.find(source, "local function setInteractive()", 1, true))
+local interactiveStart = assert(string.find(source, "setInteractive = function()", 1, true))
 local interactiveEnd = assert(string.find(source, "\nlocal offer = 320", interactiveStart, true))
 local unavailable = {IsA = function() return true end, GetAttribute = function() return true end}
 local available = {IsA = function() return true end, GetAttribute = function() return false end}
 local interactiveEnv = {
-    pending = false, recovering = false, intro = {}, preview = {}, stage = {},
+    pending = false, recovering = false, intro = {}, preview = {}, stage = {}, start = {},
+    arrival = {isActive = function() return false end},
     gui = {GetDescendants = function() return {unavailable, available} end},
     updateHeaderNotice = function() end, updateDisplay = function() end,
 }
@@ -459,6 +505,28 @@ luau.load(string.sub(source, interactiveStart, interactiveEnd - 1) .. "\nsetInte
 assert(not unavailable.Active and not unavailable.Selectable and unavailable.TextTransparency == 0.45)
 assert(available.Active and available.Selectable)
 assert(string.find(source, 'accept:SetAttribute("Unavailable", state.money < state.counter)', 1, true))
+local activeArrival = true
+local startButton = {IsA = function(_, name) return name == "TextButton" end, GetAttribute = function() return false end}
+local arrivalEnv = {
+    pending = false, recovering = false, state = {phase = "waiting"}, arrivalMessage = "도착 인사",
+    recoveryDetail = "연결 복구", intro = {}, preview = {}, stage = {Visible = false}, start = startButton,
+    inspectPrompt = {}, gui = {GetDescendants = function() return {startButton} end},
+    arrival = {isActive = function() return activeArrival end, finish = function() activeArrival = false end},
+    stopDrag = function() end, updateHeaderNotice = function() end, updateDisplay = function() end,
+}
+luau.load(string.sub(source, interactiveStart, interactiveEnd - 1) .. [[
+    setInteractive()
+    assert(start.Text == "바로 도착" and intro.Text == "손님이 들어오고 있어요." and not inspectPrompt.Enabled)
+    pending = true
+    setInteractive()
+    assert(start.Text == "물건 살펴보기" and intro.Text == "처리하고 있어요. 잠시 기다려 주세요." and not inspectPrompt.Enabled)
+    pending, recovering = false, true
+    setInteractive()
+    assert(intro.Text == "연결 복구" and not inspectPrompt.Enabled)
+    recovering = false
+    setInteractive()
+    assert(intro.Text == "도착 인사" and inspectPrompt.Enabled)
+]], {environment = arrivalEnv})()
 local noticeStart = assert(string.find(source, "local function updateHeaderNotice()", 1, true))
 local noticeEnd = assert(string.find(source, "local purse =", noticeStart, true))
 local noticeCode = string.sub(source, noticeStart, noticeEnd - 1)
