@@ -1,6 +1,6 @@
 # PR checks
 
-The `PR checks` workflow checks the pull request's merge result using a standard GitHub-hosted Ubuntu runner. If the result contains the game project, it builds `default.project.json` with Rojo 7.4.4 and runs the rules, mocked server persistence, mixed-version, client recovery, counter visibility, representative refresh, feedback sizing, preview rotation, and layout tests with Lune 0.8.9. It also runs the shop geometry test with Python. Both release archives are checked against pinned SHA-256 hashes. A missing project file, rules module, or rules test in a partial project fails detection.
+The `PR checks` workflow checks the pull request's merge result using a standard GitHub-hosted Ubuntu runner. If the result contains the game project, it builds `default.project.json` with Rojo 7.4.4 and runs the rules, mocked server persistence, mixed-version, client recovery, local customer arrival, prompt replacement, counter visibility, representative refresh, feedback sizing, preview rotation, and layout tests with Lune 0.8.9. It also runs the shop geometry test with Python. Both release archives are checked against pinned SHA-256 hashes. A missing project file, rules module, or rules test in a partial project fails detection.
 
 The detection job resolves the first parent of the exact merge commit under test and checks that parent for existing project files. It does not rely on the pull request event's base SHA, which can be older than that merge parent. A missing or non-merge commit fails the detection job.
 

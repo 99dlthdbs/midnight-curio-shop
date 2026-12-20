@@ -30,6 +30,7 @@ local env = {
     stage = stage, Layout = layout, positions = positions, lastViewportHeight = 342,
     selectedClue = nil, viewScrollRevision = 0, scrollRevision = 0, viewEpoch = 1,
     pending = false, recovering = false, statusMessage = "", recoveryDetail = "", retainedSpeech = nil,
+    arrival = {start = function() end},
     speech = {Text = "원래 안내", TextSize = 16, Font = "GothamBold"},
     Vector2 = {zero = {X = 0, Y = 0}, new = function(x, y) return {X = x, Y = y} end},
     TextService = {GetTextSize = function(_, text) return {Y = text == longError and 300 or 32} end},
