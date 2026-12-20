@@ -469,6 +469,9 @@ local noticeEnv = {
 luau.load(noticeCode .. [[
     updateHeaderNotice()
     assert(scrollHint.Visible and not recoveryNotice.Visible)
+    state = {phase = "inspect"}
+    updateHeaderNotice()
+    assert(scrollHint.Text == "옆 여백을 밀어 물건과 도구를 봐요")
     pending = true
     feedback.Visible = true
     updateHeaderNotice()

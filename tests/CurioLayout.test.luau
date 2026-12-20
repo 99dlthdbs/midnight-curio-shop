@@ -145,3 +145,20 @@ local rotatedLong = layout.vertical(260, 42, 180, true, true, true, 80, true)
 local focusedLong = layout.ensureActionsVisible(rotatedLong, 260, longOffset, true)
 assert(rotatedLong.previewTop >= focusedLong and rotatedLong.previewBottom <= focusedLong + 260)
 assert(not layout.shouldRefocusOnResize(true, true, true))
+
+-- Users can scroll to the whole model and action row when both cannot fit initially.
+for _, dimensions in { {874, 342, 180}, {699, 342, 100}, {390, 700, 100} } do
+	local width, height, speechHeight = dimensions[1], dimensions[2], dimensions[3]
+	local side = layout.useSideBySide(width, height, true)
+	for _, clue in {false, true} do
+		local p = layout.vertical(height, 42, speechHeight, true, true, clue, 80, side)
+		local initial = layout.initialOffset(p, height)
+		assert(initial <= p.speechTop)
+		local maxScroll = math.max(0, p.canvasHeight - height)
+		local previewScroll = math.clamp(p.previewBottom - height, 0, maxScroll)
+		assert(p.previewTop >= previewScroll and p.previewBottom <= previewScroll + height)
+		local actionScroll = layout.ensureActionsVisible(p, height, previewScroll, clue)
+		assert(p.actionsTop >= actionScroll and p.actionsTop + 72 <= actionScroll + height)
+		assert(not layout.shouldRefocusOnResize(true, clue, true))
+	end
+end

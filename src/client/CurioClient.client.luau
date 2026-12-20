@@ -124,7 +124,8 @@ local function updateHeaderNotice()
 	if feedback and (not stage.Visible or pending or recovering) then feedback.Visible = false end
 	recoveryNotice.Visible = stage.Visible and recovering
 	scrollHint.Text = pending and "처리하고 있어요. 잠시 기다려 주세요."
-		or (statusMessage ~= "" and statusMessage or "옆 여백을 밀어 더 봐요")
+		or (statusMessage ~= "" and statusMessage or (state and state.phase == "inspect"
+			and "옆 여백을 밀어 물건과 도구를 봐요" or "옆 여백을 밀어 더 봐요"))
 	scrollHint.Visible = stage.Visible and not recovering and not (feedback and feedback.Visible)
 		and (pending or statusMessage ~= "" or stage.CanvasSize.Y.Offset > stage.AbsoluteSize.Y)
 	if resizeFeedback then resizeFeedback() end
