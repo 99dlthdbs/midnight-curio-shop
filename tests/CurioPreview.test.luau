@@ -1,0 +1,147 @@
+-- Run the real input and counter-visibility code with isolated client doubles.
+local fs = require("@lune/fs")
+local luau = require("@lune/luau")
+local roblox = require("@lune/roblox")
+local Drag = require("../src/shared/CurioPreviewDrag")
+local source = fs.readFile("src/client/CurioClient.client.luau")
+local function signal()
+	local result = {}
+	function result:Connect(fn) self.fn = fn end
+	function result:fire(...) if self.fn then self.fn(...) end end
+	return result
+end
+local began, changed, ended, lost = signal(), signal(), signal(), signal()
+local preview = {InputBegan = began, Visible = true, AbsolutePosition = {X = 20, Y = 20}, AbsoluteSize = {X = 100, Y = 100}}
+local stage = {Visible = true, ScrollingEnabled = true, AbsolutePosition = {X = 0, Y = 0}, AbsoluteSize = {X = 140, Y = 100}}
+local service = {InputChanged = changed, InputEnded = ended, WindowFocusReleased = lost}
+local types = {MouseButton1 = "button", MouseMovement = "move", Touch = "touch"}
+local pivot = roblox.CFrame.new(2, 3, 4)
+local model = {}
+function model:GetPivot() return pivot end
+function model:PivotTo(value) pivot = value end
+local env = {PreviewDrag = Drag, preview = preview, stage = stage, UserInputService = service,
+	Enum = {UserInputType = types, UserInputState = {Cancel = "cancel"}},
+	model = model, previewCamera = {CFrame = roblox.CFrame.new()}, CFrame = roblox.CFrame}
+local first = assert(source:find("local drag = PreviewDrag.new()", 1, true))
+local last = assert(source:find("\nlocal tip =", first, true))
+luau.load(source:sub(first, last - 1), {environment = env})()
+local touch = {UserInputType = types.Touch, Position = {X = 30, Y = 30}}
+began:fire(touch)
+assert(not stage.ScrollingEnabled)
+local other = {UserInputType = types.Touch, Position = {X = 50, Y = 50}}
+began:fire(other)
+changed:fire(other)
+assert(pivot == roblox.CFrame.new(2, 3, 4))
+touch.Position = {X = 30, Y = 50}
+changed:fire(touch)
+assert(pivot.Position == roblox.Vector3.new(2, 3, 4) and pivot ~= roblox.CFrame.new(2, 3, 4))
+local afterVertical = pivot
+touch.Position = {X = 50, Y = 50}
+changed:fire(touch)
+assert(pivot ~= afterVertical)
+touch.Position = {X = 50, Y = 101} -- clipped by the scrolling viewport
+changed:fire(touch)
+assert(stage.ScrollingEnabled)
+local afterExit = pivot
+touch.Position = {X = 60, Y = 60}
+changed:fire(touch)
+assert(pivot == afterExit)
+began:fire(touch)
+touch.UserInputState = "cancel"
+changed:fire(touch)
+assert(stage.ScrollingEnabled)
+touch.UserInputState = nil
+began:fire(touch)
+ended:fire(touch)
+assert(stage.ScrollingEnabled)
+local mouse = {UserInputType = types.MouseButton1, Position = {X = 30, Y = 30}}
+began:fire(mouse)
+changed:fire({UserInputType = types.MouseMovement, Position = {X = 45, Y = 45}})
+assert(not stage.ScrollingEnabled and pivot ~= afterExit)
+lost:fire()
+assert(stage.ScrollingEnabled)
+
+-- Repeated short drags cross a full revolution on each screen axis.
+pivot = roblox.CFrame.new(2, 3, 4)
+for axis = 1, 2 do
+	local start = pivot
+	for _ = 1, 12 do
+		local pointer = {UserInputType = types.Touch, Position = {X = 25, Y = 25}}
+		began:fire(pointer)
+		pointer.Position = axis == 1 and {X = 85, Y = 25} or {X = 25, Y = 85}
+		changed:fire(pointer)
+		ended:fire(pointer)
+	end
+	assert((pivot.LookVector - start.LookVector).Magnitude < 0.0001)
+	assert((pivot.UpVector - start.UpVector).Magnitude < 0.0001)
+	assert((pivot.Position - start.Position).Magnitude < 0.0001)
+end
+stage.ScrollingEnabled = false
+began:fire(mouse)
+ended:fire(mouse)
+assert(not stage.ScrollingEnabled)
+stage.ScrollingEnabled = true
+
+local drag = Drag.new()
+for _ = 1, 8 do
+	assert(drag:begin(touch, 0, 0))
+	local dx, dy = drag:move(touch, 180, 180, true)
+	assert(dx == 180 and dy == 180)
+	assert(drag:finish(touch))
+end
+
+-- Exercise the actual open/close function with a reversible camera and controls.
+local camera = {CameraType = "custom", CameraSubject = "subject", CFrame = roblox.CFrame.new(5, 6, 7)}
+local oldFrame = camera.CFrame
+local controls = {enabled = true}
+function controls:Disable() self.enabled = false end
+function controls:Enable() self.enabled = true end
+local prompt = {Enabled = true}
+local openStage = {Visible = false}
+local playerList = true
+local counterCalls = {}
+local character, avatarPart = {}, {Parent = true, LocalTransparencyModifier = 0.25}
+local openEnv = {
+	stopDrag = function() end, viewEpoch = 0, stage = openStage, close = {}, start = {}, intro = {},
+	updateCounter = function(watch, hidden) table.insert(counterCalls, {watch = watch, hidden = hidden}) end,
+	isWatch = function(state) return state and state.itemId == "pocketWatch" end,
+	state = {phase = "inspect", itemId = "musicBox"}, updateHeaderNotice = function() end,
+	Vector2 = {zero = {X = 0, Y = 0}}, Vector3 = roblox.Vector3, CFrame = roblox.CFrame,
+	task = {defer = function() end}, player = {Character = character}, avatarTransparency = {},
+	inspectPrompt = prompt, controls = controls, workspace = {CurrentCamera = camera},
+	Enum = {CameraType = {Scriptable = "scriptable"}, CoreGuiType = {PlayerList = "playerlist"}},
+	StarterGui = {GetCoreGuiEnabled = function() return playerList end, SetCoreGuiEnabled = function(_, _, value) playerList = value end},
+	TweenInfo = {new = function() return {} end},
+	TweenService = {Create = function(_, target, _, goal)
+		return {Play = function() target.CFrame = goal.CFrame end, Cancel = function() end}
+	end},
+}
+openEnv.watchCharacter = function(value)
+	assert(value == character)
+	openEnv.avatarTransparency[avatarPart] = avatarPart.LocalTransparencyModifier
+	avatarPart.LocalTransparencyModifier = 1
+	openEnv.characterDescendantConnection = {Disconnect = function() end}
+end
+local openStart = assert(source:find("local function setOpen(open)", 1, true))
+local openEnd = assert(source:find("\nlocal function enterAppraisal()", openStart, true))
+local setOpen = luau.load(source:sub(openStart, openEnd - 1) .. "\nreturn setOpen", {environment = openEnv})()
+for _ = 1, 2 do
+	setOpen(true)
+	assert(openStage.Visible and camera.CameraType == "scriptable" and camera.CFrame ~= oldFrame)
+	assert(not controls.enabled and not prompt.Enabled and not playerList and avatarPart.LocalTransparencyModifier == 1)
+	assert(counterCalls[#counterCalls].watch == false and counterCalls[#counterCalls].hidden == true)
+	setOpen(false)
+	assert(not openStage.Visible and camera.CameraType == "custom" and camera.CameraSubject == "subject" and camera.CFrame == oldFrame)
+	assert(controls.enabled and prompt.Enabled and playerList and avatarPart.LocalTransparencyModifier == 0.25)
+	assert(counterCalls[#counterCalls].watch == false and counterCalls[#counterCalls].hidden == false)
+end
+openEnv.state.itemId = "pocketWatch"
+setOpen(true)
+assert(counterCalls[#counterCalls].watch == true and counterCalls[#counterCalls].hidden == true)
+setOpen(false)
+assert(counterCalls[#counterCalls].watch == true and counterCalls[#counterCalls].hidden == false)
+openEnv.state.phase = "negotiate"
+setOpen(true)
+assert(counterCalls[#counterCalls].watch == true and counterCalls[#counterCalls].hidden == false)
+setOpen(false)
+print("CurioPreview: input and open/close restoration passed")
