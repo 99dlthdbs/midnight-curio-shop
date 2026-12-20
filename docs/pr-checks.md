@@ -7,3 +7,5 @@ The original `main` contains only documentation: when the project file, `src`, a
 The workflow runs on PR open, head update, reopening, or editing the base. An existing PR needs a new applicable event after its merge result first includes this workflow; adding it to `main` does not update another PR's head branch. In particular, a PR whose base is another feature branch will not pick up the workflow from `main` until that base or its head contains it, or the PR is retargeted to a base that does. The workflow has no branch protection configuration; repository maintainers can configure required checks after considering the explicitly skipped no-project case.
 
 The mixed-version test uses the server and rules copied from main commit `84c55057f4f81ce40b8fd1d09e9362a881d04e77` as fixtures. The test uses an in-memory store and does not exercise a published DataStore or live servers.
+
+The compatible rollback candidate fixtures are copied from commit `3c85f856fb8147bfc2304ad6c406af735522b906`. They exercise the same server and rules as the pinned baseline, not a different tested fix or a deployed rollback.

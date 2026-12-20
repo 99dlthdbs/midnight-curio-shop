@@ -2,11 +2,19 @@ local fs = require("@lune/fs")
 local luau = require("@lune/luau")
 local currentRules = require("../src/shared/CurioRules")
 local legacyRules = require("./fixtures/LegacyCurioRules")
+local compatibleRules = require("./fixtures/CompatCurioRules")
 local function clone(value)
     if type(value) ~= "table" then return value end
     local result = {}
     for key, item in pairs(value) do result[key] = clone(item) end
     return result
+end
+local function same(a, b)
+    if type(a) ~= type(b) then return false end
+    if type(a) ~= "table" then return a == b end
+    for key, value in pairs(a) do if not same(value, b[key]) then return false end end
+    for key in pairs(b) do if a[key] == nil then return false end end
+    return true
 end
 local saved, mode, now = nil, "normal", 0
 local store = {
@@ -48,6 +56,7 @@ local function makeServer(path, rules)
 end
 local old = makeServer("tests/fixtures/LegacyCurioServer.luau", legacyRules)
 local new = makeServer("src/server/CurioServer.server.luau", currentRules)
+local fallback = makeServer("tests/fixtures/CompatCurioServer.luau", compatibleRules)
 
 -- Both versions load the unchanged historical record before either server writes.
 saved = legacyRules.newState()
@@ -84,6 +93,16 @@ assert(old.call("answer", {clue = "mark", answer = "dot-diamond-dot"}, 0).ok)
 assert(saved.phase == "inspect" and saved.discovered.mark and saved.displayed == nil)
 assert(not new.call("answer", {clue = "mark", answer = "star"}, 0).ok)
 old.leave()
+new.leave()
+new.join()
+local indistinguishable = new.call("get")
+assert(indistinguishable.ok and indistinguishable.state.itemId == "pocketWatch")
+assert(indistinguishable.state.discovered.mark and indistinguishable.state.displayed == nil)
+local legitimate = currentRules.newState()
+legitimate.itemId, legitimate.displayed = "pocketWatch", nil
+assert(currentRules.apply(legitimate, "answer", {clue = "mark", answer = "star"}))
+legitimate.version += 1
+assert(same(indistinguishable.state, legitimate))
 new.leave()
 
 -- An old write before the new write wins; the new server fails closed on conflict.
@@ -127,6 +146,45 @@ assert(new.call("get").state.phase == "negotiate" and new.call("get").state.disp
 old.join()
 assert(not old.call("get").ok)
 old.leave()
+new.leave()
+
+-- A pinned schema-compatible candidate continues watch state without downgrading storage.
+saved = currentRules.newState()
+saved.itemId, saved.displayed = "pocketWatch", nil
+saved.legacy = {nested = {note = "keep"}}
+new.join()
+assert(new.call("answer", {clue = "mark", answer = "star"}, 0).ok)
+assert(saved.phase == "curio2:inspect" and saved.version == 1)
+fallback.join()
+local fallbackRead = fallback.call("get")
+assert(fallbackRead.ok and fallbackRead.state.itemId == "pocketWatch" and fallbackRead.state.discovered.mark)
+assert(fallback.call("answer", {clue = "repair", answer = "3"}, 1).ok)
+assert(saved.phase == "curio2:inspect" and saved.version == 2 and saved.displayed == nil)
+assert(saved.legacy.nested.note == "keep" and saved.discovered.repair and saved.money == 1000)
+assert(not new.call("disclose", "mark", 1).ok)
+new.leave()
+fallback.leave()
+old.join()
+assert(not old.call("get").ok)
+old.leave()
+new.join()
+local afterFallback = new.call("get")
+assert(afterFallback.ok and afterFallback.state.discovered.repair and afterFallback.state.displayed == nil)
+new.leave()
+
+-- A failed or uncertain fallback write does not confirm a client result.
+fallback.join()
+mode = "fail"
+assert(not fallback.call("disclose", "repair", 2).ok and saved.version == 2 and not saved.disclosed.repair)
+fallback.leave()
+mode = "uncertain"
+fallback.join()
+assert(not fallback.call("disclose", "repair", 2).ok and saved.version == 3 and saved.disclosed.repair)
+assert(not fallback.call("get").ok)
+fallback.leave()
+mode = "normal"
+new.join()
+assert(new.call("get").state.disclosed.repair and saved.phase == "curio2:inspect")
 new.leave()
 
 -- Unsupported or malformed records are never repaired speculatively.
