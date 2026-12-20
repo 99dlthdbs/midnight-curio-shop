@@ -43,6 +43,38 @@ assert(math.abs(measuredWidth - (700 * 0.44 * 0.31 - 14)) < 0.001)
 injectedHeight = 61
 assert(not actionsFitWidth(700))
 assert(not (require("../src/shared/CurioLayout").useSideBySide(700, 342, true) and actionsFitWidth(700)))
+-- Exercise the actual resize callback after a manually scrolled landscape view.
+local layoutModule = require("../src/shared/CurioLayout")
+local resizeStart = assert(source:find('stage:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()', 1, true))
+local resizeEnd = assert(source:find('\nstage:GetPropertyChangedSignal("CanvasPosition")', resizeStart, true))
+local resizeCallback
+local resizeStage = {Visible = true, AbsoluteSize = {Y = 278}, CanvasPosition = {Y = 74}}
+function resizeStage:GetPropertyChangedSignal(name)
+	assert(name == "AbsoluteSize")
+	return {Connect = function(_, fn) resizeCallback = fn end}
+end
+local resizeEnv = {
+	stage = resizeStage, Layout = layoutModule,
+	positions = layoutModule.vertical(342, 42, 80, true, true, false, 40, true), lastViewportHeight = 342,
+	viewScrollRevision = 0, scrollRevision = 1, pending = false, recovering = false,
+	speech = {TextSize = 16, Font = "GothamBold"},
+	TextService = {GetTextSize = function() return {Y = 20} end},
+	Vector2 = {new = function(x, y) return {X = x, Y = y} end},
+}
+resizeEnv.reflow = function() resizeEnv.positions = layoutModule.vertical(278, 42, 80, true, true, false, 40, true) end
+local setResizeBusy = luau.load(source:sub(resizeStart, resizeEnd - 1) .. "\nreturn function(p, r) pending = p recovering = r end", {environment = resizeEnv})()
+resizeCallback()
+assert(resizeStage.CanvasPosition.Y == 62)
+resizeStage.CanvasPosition.Y = 150
+resizeCallback()
+assert(resizeStage.CanvasPosition.Y == 150)
+resizeStage.CanvasPosition.Y = 74
+setResizeBusy(true, false)
+resizeCallback()
+assert(resizeStage.CanvasPosition.Y == 74)
+setResizeBusy(false, true)
+resizeCallback()
+assert(resizeStage.CanvasPosition.Y == 74)
 local function signal()
 	local result = {}
 	function result:Connect(fn) self.fn = fn end

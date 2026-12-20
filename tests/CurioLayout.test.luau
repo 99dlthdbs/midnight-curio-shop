@@ -162,3 +162,12 @@ for _, dimensions in { {874, 342, 180}, {699, 342, 100}, {390, 700, 100} } do
 		assert(not layout.shouldRefocusOnResize(true, clue, true))
 	end
 end
+
+-- A resize only corrects a clipped first line, never a deliberately deeper scroll.
+local phone = layout.vertical(278, 42, 80, true, true, false, 40, true)
+assert(phone.speechTop == 62)
+assert(layout.revealClippedFirstLine(phone, 74, 20) == 62)
+assert(layout.revealClippedFirstLine(phone, 69, 20) == 69)
+assert(layout.revealClippedFirstLine(phone, 90, 20) == 90)
+assert(layout.revealClippedFirstLine(phone, 150, 20) == 150)
+assert(layout.revealClippedFirstLine(phone, 0, 20) == 0)

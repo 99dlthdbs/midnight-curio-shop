@@ -89,6 +89,14 @@ function Layout.ensureMessageStartVisible(positions, viewportHeight, currentScro
 	return math.clamp(positions.speechTop, 0, maxScroll)
 end
 
+function Layout.revealClippedFirstLine(positions, currentScroll, lineHeight)
+	local firstLineTop = positions.speechTop + 8
+	if currentScroll > firstLineTop and currentScroll < firstLineTop + lineHeight then
+		return positions.speechTop
+	end
+	return currentScroll
+end
+
 -- Preserve the reading position unless the action row became clipped on resize.
 function Layout.ensureActionsVisible(positions, viewportHeight, currentScroll, showingClue)
 	local maxScroll = math.max(0, positions.canvasHeight - viewportHeight)
