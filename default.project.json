@@ -1166,6 +1166,9 @@
       "CurioLayout": {
         "$path": "src/shared/CurioLayout.luau"
       },
+      "CurioKeyboardEntry": {
+        "$path": "src/shared/CurioKeyboardEntry.luau"
+      },
       "CurioPreviewDrag": {
         "$path": "src/shared/CurioPreviewDrag.luau"
       },

@@ -1,0 +1,207 @@
+local KeyboardEntry = require("../src/shared/CurioKeyboardEntry")
+
+local function scenario()
+	local selected, allowed, selectable = nil, true, true
+	local writes = {}
+	local close, rotate, external = {}, {}, {}
+	local entry = KeyboardEntry.new({
+		getSelected = function() return selected end,
+		setSelected = function(node) selected = node table.insert(writes, node or "nil") end,
+		isOwn = function(node) return node == close or node == rotate end,
+		canUse = function() return allowed end,
+		getTarget = function() return close end,
+		canSelect = function(node) return (node == close or node == rotate) and selectable end,
+	})
+	return {
+		entry = entry, close = close, rotate = rotate, external = external, writes = writes,
+		selected = function() return selected end,
+		select = function(node) selected = node end,
+		allow = function(value) allowed = value end,
+		selectable = function(value) selectable = value end,
+	}
+end
+
+local s = scenario()
+s.entry:begin(false)
+assert(s.selected() == s.close and #s.writes == 1)
+s.entry:begin(false)
+assert(s.selected() == s.close and #s.writes == 1, "a held key must not repeat")
+s.entry:release()
+s.select(s.rotate)
+s.entry:selectionGained(s.rotate, true)
+s.entry:begin(false)
+assert(s.selected() == nil and #s.writes == 2, "exit clears the navigated owned target")
+s.entry:release()
+
+for _, block in {"processed", "context", "target"} do
+	local t = scenario()
+	if block == "context" then t.allow(false) end
+	if block == "target" then t.selectable(false) end
+	t.entry:begin(block == "processed")
+	assert(t.selected() == nil and #t.writes == 0)
+	t.allow(true) t.selectable(true)
+	t.entry:begin(false)
+	assert(t.selected() == nil, "a blocked hold must not activate when the context changes")
+	t.entry:release()
+	t.entry:begin(false)
+	assert(t.selected() == t.close)
+end
+
+for _, selected in {"external", "own"} do
+	local t = scenario()
+	t.select(selected == "external" and t.external or t.rotate)
+	t.entry:begin(false)
+	assert(#t.writes == 0, "existing selection must never be taken over")
+end
+
+for _, change in {"external", "nil", "programmatic"} do
+	local t = scenario()
+	t.entry:begin(false) t.entry:release()
+	if change == "external" then t.select(t.external) t.entry:selectionChanged()
+	elseif change == "nil" then t.select(nil) t.entry:selectionChanged()
+	else t.select(t.rotate) t.entry:selectionGained(t.rotate, false) end
+	local before = t.selected()
+	t.entry:cancel()
+	assert(t.selected() == before and #t.writes == 1, "unowned selection must not be cleared")
+end
+
+local changed = scenario()
+changed.entry:begin(false)
+changed.entry:cancel()
+assert(changed.selected() == nil)
+changed.entry:begin(false)
+assert(changed.selected() == nil, "device switch does not release a held key")
+changed.entry:release()
+changed.entry:begin(false)
+changed.entry:windowLost()
+assert(changed.selected() == nil)
+changed.entry:begin(false)
+assert(changed.selected() == changed.close, "focus loss resets a missing key release")
+
+local race = scenario()
+race.entry:begin(false)
+race.select(race.external)
+race.entry:cancel()
+assert(race.selected() == race.external, "a late cancellation must not clear an external selection")
+
+local transfer = scenario()
+transfer.entry:begin(false) transfer.entry:release()
+transfer.entry:transfer(transfer.close, transfer.rotate)
+transfer.select(transfer.rotate)
+transfer.entry:selectionGained(transfer.rotate, false)
+transfer.entry:begin(false)
+assert(transfer.selected() == nil, "an intentional internal transfer retains ownership")
+transfer.entry:release()
+
+local disabledTransfer = scenario()
+disabledTransfer.entry:begin(false) disabledTransfer.entry:release()
+disabledTransfer.selectable(false)
+disabledTransfer.entry:transfer(disabledTransfer.close, disabledTransfer.rotate)
+disabledTransfer.select(disabledTransfer.rotate)
+disabledTransfer.entry:cancel()
+assert(disabledTransfer.selected() == disabledTransfer.rotate, "a disabled target is not acquired")
+
+local rebuilt = scenario()
+rebuilt.entry:begin(false) rebuilt.entry:release()
+local token = rebuilt.entry:suspend(rebuilt.close)
+rebuilt.select(nil) rebuilt.entry:selectionChanged()
+rebuilt.entry:resume(token, rebuilt.rotate)
+rebuilt.select(rebuilt.rotate)
+rebuilt.entry:begin(false)
+assert(rebuilt.selected() == nil, "a synchronous rebuild can restore its owned target")
+rebuilt.entry:release()
+
+local stale = scenario()
+stale.entry:begin(false) stale.entry:release()
+local oldToken = stale.entry:suspend(stale.close)
+stale.select(nil) stale.entry:selectionChanged()
+stale.select(stale.external) stale.entry:selectionChanged()
+stale.select(nil)
+stale.entry:resume(oldToken, stale.rotate)
+stale.select(stale.rotate)
+stale.entry:cancel()
+assert(stale.selected() == stale.rotate, "a stale rebuild must not acquire a new selection")
+
+-- Exercise the actual client wiring with input and GUI signal doubles.
+local fs = require("@lune/fs")
+local luau = require("@lune/luau")
+local source = fs.readFile("src/client/CurioClient.client.luau")
+local first = assert(source:find("keyboardEntry = KeyboardEntry.new({", 1, true))
+local last = assert(source:find("\nlocal scrollHint =", first, true))
+local function signal()
+	local listeners = {}
+	return {
+		Connect = function(_, fn)
+			local connection = {connected = true}
+			function connection:Disconnect() self.connected = false end
+			table.insert(listeners, {fn = fn, connection = connection})
+			return connection
+		end,
+		fire = function(_, ...)
+			for _, item in listeners do if item.connection.connected then item.fn(...) end end
+		end,
+	}
+end
+local began, ended, lost, device, textFocus, menuOpen, selectedChanged, navigationChanged = signal(), signal(), signal(), signal(), signal(), signal(), signal(), signal()
+local guiDestroyed, scriptDestroyed = signal(), signal()
+local close = {Visible = true, Active = true, Selectable = true, Parent = {}}
+local guiService = {GuiNavigationEnabled = true, MenuIsOpen = false, SelectedObject = nil, MenuOpened = menuOpen,
+	GetPropertyChangedSignal = function(_, name) return name == "SelectedObject" and selectedChanged or navigationChanged end}
+local inputService = {InputBegan = began, InputEnded = ended, WindowFocusReleased = lost, LastInputTypeChanged = device, TextBoxFocused = textFocus,
+	GetFocusedTextBox = function(self) return self.textbox end, IsKeyDown = function(self, keyCode) return self.modifier == keyCode end}
+local key = {UserInputType = "keyboard", KeyCode = "F6"}
+local keyCodes = {F6 = "F6"}
+for _, name in {"LeftShift", "RightShift", "LeftControl", "RightControl", "LeftAlt", "RightAlt", "LeftMeta", "RightMeta", "LeftSuper", "RightSuper"} do keyCodes[name] = name end
+local env = {KeyboardEntry = KeyboardEntry, GuiService = guiService, UserInputService = inputService,
+	stage = {Visible = true}, state = {phase = "inspect"}, close = close, gui = {Destroying = guiDestroyed}, script = {Destroying = scriptDestroyed},
+	Enum = {UserInputType = {Keyboard = "keyboard"}, KeyCode = keyCodes}}
+local setBusy = luau.load(source:sub(first, last - 1) .. "\nreturn function(p, r) pending = p recovering = r end", {environment = env})()
+began:fire(key, false)
+assert(guiService.SelectedObject == close)
+ended:fire(key)
+began:fire(key, false)
+assert(guiService.SelectedObject == nil)
+ended:fire(key)
+for _, condition in {"pending", "recovering", "menu", "text", "hidden", "disabled", "navigation", "processed"} do
+	setBusy(condition == "pending", condition == "recovering")
+	guiService.GuiNavigationEnabled = condition ~= "navigation"
+	guiService.MenuIsOpen = condition == "menu"
+	inputService.textbox = condition == "text" and {} or nil
+	env.stage.Visible = condition ~= "hidden"
+	close.Active = condition ~= "disabled"
+	began:fire(key, condition == "processed")
+	assert(guiService.SelectedObject == nil, condition)
+	ended:fire(key)
+end
+setBusy(false, false) guiService.GuiNavigationEnabled = true guiService.MenuIsOpen = false inputService.textbox = nil env.stage.Visible = true close.Active = true
+for _, modifier in {"LeftShift", "RightShift", "LeftControl", "RightControl", "LeftAlt", "RightAlt", "LeftMeta", "RightMeta", "LeftSuper", "RightSuper"} do
+	inputService.modifier = modifier
+	began:fire(key, false)
+	assert(guiService.SelectedObject == nil, modifier)
+	ended:fire(key)
+end
+inputService.modifier = nil
+began:fire({UserInputType = "keyboard", KeyCode = "Other"}, false)
+assert(guiService.SelectedObject == nil)
+began:fire(key, false) ended:fire(key)
+device:fire("gamepad")
+assert(guiService.SelectedObject == nil)
+began:fire(key, false) ended:fire(key)
+menuOpen:fire()
+assert(guiService.SelectedObject == nil)
+began:fire(key, false) ended:fire(key)
+textFocus:fire()
+assert(guiService.SelectedObject == nil)
+began:fire(key, false) ended:fire(key)
+lost:fire()
+assert(guiService.SelectedObject == nil)
+began:fire(key, false) ended:fire(key)
+guiService.GuiNavigationEnabled = false
+navigationChanged:fire()
+assert(guiService.SelectedObject == nil)
+guiService.GuiNavigationEnabled = true
+guiDestroyed:fire()
+began:fire(key, false)
+assert(guiService.SelectedObject == nil, "destroyed GUI must disconnect input handlers")
+
+print("CurioKeyboardEntry: guarded entry, ownership, repeat and lifecycle passed with doubles")

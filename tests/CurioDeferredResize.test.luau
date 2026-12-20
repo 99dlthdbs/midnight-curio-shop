@@ -6,7 +6,7 @@ local resizeStart = assert(source:find('stage:GetPropertyChangedSignal("Absolute
 local resizeEnd = assert(source:find('\nstage:GetPropertyChangedSignal("CanvasPosition")', resizeStart, true))
 local invokeStart = assert(source:find("local offer = 320", 1, true))
 local invokeEnd = assert(source:find("decline.Activated:Connect", invokeStart, true))
-local noticeStart = assert(source:find("local function updateHeaderNotice()", 1, true))
+local noticeStart = assert(source:find("updateHeaderNotice = function()", 1, true))
 local noticeEnd = assert(source:find("\nlocal purse =", noticeStart, true))
 local sizingStart = assert(source:find("resizeFeedback = function()", 1, true))
 local sizingEnd = assert(source:find('\nfeedback:GetPropertyChangedSignal("AbsoluteSize")', sizingStart, true))

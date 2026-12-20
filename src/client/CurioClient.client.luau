@@ -12,6 +12,7 @@ local remote = ReplicatedStorage:WaitForChild("CurioAction")
 local Rules = require(ReplicatedStorage:WaitForChild("CurioRules"))
 local Layout = require(ReplicatedStorage:WaitForChild("CurioLayout"))
 local PreviewDrag = require(ReplicatedStorage:WaitForChild("CurioPreviewDrag"))
+local KeyboardEntry = require(ReplicatedStorage:WaitForChild("CurioKeyboardEntry"))
 local Arrival = require(ReplicatedStorage:WaitForChild("CurioArrival"))
 local PromptBinding = require(ReplicatedStorage:WaitForChild("CurioPromptBinding"))
 local gui = Instance.new("ScreenGui")
@@ -25,7 +26,7 @@ local palette = {
 	muted = Color3.fromRGB(221, 201, 163), teal = Color3.fromRGB(104, 163, 151),
 }
 local pending, recovering = false, false
-local state, invoke, stage, rotationControls, preview
+local state, invoke, stage, rotationControls, preview, keyboardEntry, updateHeaderNotice
 local displayConfirmed = false
 local arrivalMessage = "손님: 안녕하세요! 이 물건 좀 봐 주실래요?"
 local statusMessage, recoveryDetail, retainedSpeech = "", "", nil
@@ -61,7 +62,8 @@ local function makeButton(parent, name, text, callback)
 	node.Activated:Connect(function()
 		if node.Active and not pending and not recovering then callback() end
 	end)
-	node.SelectionGained:Connect(function()
+	node.SelectionGained:Connect(function(direction)
+		if keyboardEntry then keyboardEntry:selectionGained(node, direction ~= nil and direction ~= Enum.GuiNavigationDirection.None) end
 		if not stage or not stage.Visible or not node:IsDescendantOf(stage) then return end
 		local top = node.AbsolutePosition.Y - stage.AbsolutePosition.Y + stage.CanvasPosition.Y
 		local bottom = top + node.AbsoluteSize.Y
@@ -126,6 +128,57 @@ close.Position = UDim2.new(0, 14, 0, 12)
 close.Size = UDim2.fromOffset(88, 42)
 close.ZIndex = 10
 close.Visible = false
+keyboardEntry = KeyboardEntry.new({
+	getSelected = function() return GuiService.SelectedObject end,
+	setSelected = function(node) GuiService.SelectedObject = node end,
+	isOwn = function(node) return node == close or node:IsDescendantOf(stage) end,
+	canUse = function()
+		return stage.Visible and state ~= nil and not pending and not recovering
+			and GuiService.GuiNavigationEnabled and not GuiService.MenuIsOpen and UserInputService:GetFocusedTextBox() == nil
+	end,
+	getTarget = function() return close end,
+	canSelect = function(node) return node.Visible and node.Active and node.Selectable and node.Parent ~= nil end,
+})
+local keyboardConnections = {}
+local function connectKeyboard(signal, callback)
+	table.insert(keyboardConnections, signal:Connect(callback))
+end
+local function keyboardModifierDown()
+	for _, key in {Enum.KeyCode.LeftShift, Enum.KeyCode.RightShift, Enum.KeyCode.LeftControl, Enum.KeyCode.RightControl,
+		Enum.KeyCode.LeftAlt, Enum.KeyCode.RightAlt, Enum.KeyCode.LeftMeta, Enum.KeyCode.RightMeta,
+		Enum.KeyCode.LeftSuper, Enum.KeyCode.RightSuper} do
+		if UserInputService:IsKeyDown(key) then return true end
+	end
+	return false
+end
+connectKeyboard(UserInputService.InputBegan, function(input, processed)
+	if input.UserInputType == Enum.UserInputType.Keyboard then
+		if input.KeyCode == Enum.KeyCode.F6 then keyboardEntry:begin(processed or keyboardModifierDown()) end
+	else
+		keyboardEntry:cancel()
+	end
+end)
+connectKeyboard(UserInputService.InputEnded, function(input)
+	if input.UserInputType == Enum.UserInputType.Keyboard and input.KeyCode == Enum.KeyCode.F6 then keyboardEntry:release() end
+end)
+connectKeyboard(UserInputService.WindowFocusReleased, function() keyboardEntry:windowLost() end)
+connectKeyboard(UserInputService.LastInputTypeChanged, function(inputType)
+	if inputType ~= Enum.UserInputType.Keyboard then keyboardEntry:cancel() end
+end)
+connectKeyboard(UserInputService.TextBoxFocused, function() keyboardEntry:cancel() end)
+connectKeyboard(GuiService.MenuOpened, function() keyboardEntry:cancel() end)
+connectKeyboard(GuiService:GetPropertyChangedSignal("SelectedObject"), function() keyboardEntry:selectionChanged() end)
+connectKeyboard(GuiService:GetPropertyChangedSignal("GuiNavigationEnabled"), function()
+	if not GuiService.GuiNavigationEnabled then keyboardEntry:cancel() end
+	if updateHeaderNotice then updateHeaderNotice() end
+end)
+local function disposeKeyboard()
+	keyboardEntry:windowLost()
+	for _, connection in keyboardConnections do connection:Disconnect() end
+	table.clear(keyboardConnections)
+end
+gui.Destroying:Connect(disposeKeyboard)
+script.Destroying:Connect(disposeKeyboard)
 local scrollHint = Instance.new("ScrollingFrame")
 scrollHint.Name = "ScrollHint"
 scrollHint.Position = UDim2.fromOffset(110, 12)
@@ -152,18 +205,19 @@ recoveryNotice.TextSize = 14
 recoveryNotice.ZIndex = 10
 recoveryNotice.Visible = false
 local feedback, feedbackText, syncFeedbackVisibility, resizeFeedback
-local function updateHeaderNotice()
+updateHeaderNotice = function()
 	if feedback and (not stage.Visible or pending or recovering) then feedback.Visible = false end
 	recoveryNotice.Visible = stage.Visible and recovering
 	local noticeText = pending and "처리하고 있어요. 잠시 기다려 주세요."
 		or (statusMessage ~= "" and statusMessage or (state and state.phase == "inspect"
-			and "옆 여백을 밀어 물건과 도구를 봐요" or "옆 여백을 밀어 더 봐요"))
+			and (GuiService.GuiNavigationEnabled and "F6: 버튼 탐색 시작/종료, 옆 여백을 밀어 더 봐요" or "버튼 탐색을 사용할 수 없어요, 옆 여백을 밀어 더 봐요")
+			or "옆 여백을 밀어 더 봐요"))
 	if scrollHintText.Text ~= noticeText then
 		scrollHintText.Text = noticeText
 		scrollHint.CanvasPosition = Vector2.zero
 	end
 	scrollHint.Visible = stage.Visible and not recovering and not (feedback and feedback.Visible)
-		and (pending or statusMessage ~= "" or stage.CanvasSize.Y.Offset > stage.AbsoluteSize.Y)
+		and (pending or statusMessage ~= "" or (state and state.phase == "inspect") or stage.CanvasSize.Y.Offset > stage.AbsoluteSize.Y)
 	if resizeFeedback then resizeFeedback() end
 end
 local purse = textLabel(stage, "Money", "")
@@ -485,6 +539,7 @@ player.CharacterAdded:Connect(function(character)
 end)
 local function setOpen(open)
 	if open and arrival:isActive() then arrival:finish(false) end
+	if not open and keyboardEntry then keyboardEntry:cancel() end
 	stopDrag()
 	viewEpoch += 1
 	local thisView = viewEpoch
@@ -856,6 +911,7 @@ setInteractive = function()
 	preview.Active = enabled
 	local selected = GuiService.SelectedObject
 	if selected and selected:IsDescendantOf(gui) and not selected.Selectable then
+		if stage.Visible and keyboardEntry then keyboardEntry:transfer(selected, close) end
 		GuiService.SelectedObject = stage.Visible and close or nil
 	end
 	if inspectPrompt then inspectPrompt.Enabled = enabled and not stage.Visible and not arrival:isActive() end
@@ -1118,7 +1174,10 @@ invoke = function(action, value)
 		and state.itemId == previousItemId and state.day == previousDay
 		and GuiService.SelectedObject == close then
 		local target = restoredAction(actions, requestFocus.name, requestFocus.clue, selectedClue)
-		if target then GuiService.SelectedObject = target end
+		if target then
+			if keyboardEntry then keyboardEntry:transfer(close, target) end
+			GuiService.SelectedObject = target
+		end
 	end
 end
 decline.Activated:Connect(function()
@@ -1145,11 +1204,13 @@ restoredAction = function(actionsFrame, selectedName, selectedAnswerClue, clue)
 end
 render = function()
 	local selected = GuiService.SelectedObject
-	local selectedName, selectedAnswerClue
+	local selectedName, selectedAnswerClue, keyboardToken
 	if selected and selected:IsDescendantOf(actions) then
 		selectedName, selectedAnswerClue = selected.Name, selected:GetAttribute("AnswerClue")
+		if keyboardEntry then keyboardToken = keyboardEntry:suspend(selected) end
 		GuiService.SelectedObject = nil
 	elseif selected and state.phase ~= "inspect" and selected:IsDescendantOf(rotationControls) then
+		if stage.Visible and keyboardEntry then keyboardEntry:transfer(selected, close) end
 		GuiService.SelectedObject = stage.Visible and close or nil
 	end
 	for _, node in actions:GetChildren() do if node:IsA("GuiObject") then node:Destroy() end end
@@ -1241,7 +1302,9 @@ render = function()
 	end
 	reflow()
 	if selectedName and stage.Visible then
-		GuiService.SelectedObject = (not pending and not recovering and restoredAction(actions, selectedName, selectedAnswerClue, selectedClue)) or close
+		local target = (not pending and not recovering and restoredAction(actions, selectedName, selectedAnswerClue, selectedClue)) or close
+		if keyboardEntry then keyboardEntry:resume(keyboardToken, target) end
+		GuiService.SelectedObject = target
 	end
 end
 reflow()

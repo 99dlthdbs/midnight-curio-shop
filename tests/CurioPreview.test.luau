@@ -311,7 +311,7 @@ for _, hidden in {rotationEnv.stage, rotationEnv.preview, rotationFrame} do
 	hidden.Visible = true
 end
 
-local selectionStart = assert(source:find("node.SelectionGained:Connect(function()", 1, true))
+local selectionStart = assert(source:find("node.SelectionGained:Connect(function(direction)", 1, true))
 local selectionEnd = assert(source:find("\n\treturn node", selectionStart, true))
 local selectedCallback
 local scrollStage = {Visible = true, AbsolutePosition = {Y = 60}, AbsoluteSize = {Y = 260}, CanvasPosition = {Y = 0}, CanvasSize = {Y = {Offset = 800}}}

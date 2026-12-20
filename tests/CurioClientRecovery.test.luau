@@ -73,6 +73,8 @@ for _, change in {"none", "moved", "moved-back", "scroll", "reopen", "phase", "i
         GuiService = {SelectedObject = original, GetPropertyChangedSignal = function()
             return {Connect = function(_, fn) listener = fn connected = true return {Disconnect = function() connected = false end} end}
         end}
+        local transfers = 0
+        keyboardEntry = {transfer = function(_, from, to) assert(from == close and to == replacement) transfers += 1 end}
         restoredAction = testedRestoreAction
         render = function() end
         setInteractive = function() if pending then GuiService.SelectedObject = close end end
@@ -88,8 +90,8 @@ for _, change in {"none", "moved", "moved-back", "scroll", "reopen", "phase", "i
         elseif changed == "timeout" then advance(15) assert(not connected) end
         assert(coroutine.resume(request))
         assert(not connected)
-        if changed == "none" then assert(GuiService.SelectedObject == replacement)
-        else assert(GuiService.SelectedObject ~= replacement) end
+        if changed == "none" then assert(GuiService.SelectedObject == replacement and transfers == 1)
+        else assert(GuiService.SelectedObject ~= replacement and transfers == 0) end
     ]])
 end
 scenario(function(action)
@@ -581,12 +583,12 @@ luau.load(string.sub(source, interactiveStart, interactiveEnd - 1) .. [[
     setInteractive()
     assert(intro.Text == "도착 인사" and inspectPrompt.Enabled and start.Active and start.Selectable)
 ]], {environment = arrivalEnv})()
-local noticeStart = assert(string.find(source, "local function updateHeaderNotice()", 1, true))
+local noticeStart = assert(string.find(source, "updateHeaderNotice = function()", 1, true))
 local noticeEnd = assert(string.find(source, "local purse =", noticeStart, true))
 local noticeCode = string.sub(source, noticeStart, noticeEnd - 1)
 local noticeEnv = {
     stage = { Visible = true, CanvasSize = { Y = { Offset = 600 } }, AbsoluteSize = { Y = 260 } },
-    recovering = false, pending = false, statusMessage = "", recoveryNotice = {}, scrollHint = {}, scrollHintText = {}, feedback = {},
+    recovering = false, pending = false, statusMessage = "", recoveryNotice = {}, scrollHint = {}, scrollHintText = {}, feedback = {}, GuiService = {GuiNavigationEnabled = true},
     Vector2 = {zero = 0},
 }
 luau.load(noticeCode .. [[
@@ -594,7 +596,11 @@ luau.load(noticeCode .. [[
     assert(scrollHint.Visible and not recoveryNotice.Visible)
     state = {phase = "inspect"}
     updateHeaderNotice()
-    assert(scrollHintText.Text == "옆 여백을 밀어 물건과 도구를 봐요")
+    assert(scrollHintText.Text == "F6: 버튼 탐색 시작/종료, 옆 여백을 밀어 더 봐요")
+    GuiService.GuiNavigationEnabled = false
+    updateHeaderNotice()
+    assert(scrollHintText.Text == "버튼 탐색을 사용할 수 없어요, 옆 여백을 밀어 더 봐요")
+    GuiService.GuiNavigationEnabled = true
     pending = true
     feedback.Visible = true
     updateHeaderNotice()
