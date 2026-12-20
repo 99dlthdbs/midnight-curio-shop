@@ -2,7 +2,8 @@ local Layout = {}
 Layout.headerHeight = 60
 
 -- Heights here are measured text boxes, including padding.
-function Layout.vertical(viewportHeight, purseHeight, speechHeight, showPreview, showControls, showingClue)
+function Layout.vertical(viewportHeight, purseHeight, speechHeight, showPreview, showControls, showingClue, tipHeight)
+	tipHeight = tipHeight or 40
 	local speechTop = 12 + purseHeight + 8
 	local controlsTop = speechTop + speechHeight + 8
 	local contentTop = controlsTop + (showControls and 54 or 0)
@@ -10,7 +11,7 @@ function Layout.vertical(viewportHeight, purseHeight, speechHeight, showPreview,
 	if showPreview and viewportHeight <= 500 and not showingClue then
 		local actionsTop = contentTop + 8
 		local tipTop = actionsTop + 76
-		local previewTop = tipTop + 44
+		local previewTop = tipTop + tipHeight + 4
 		local previewBottom = previewTop + 160
 		return {
 			speechTop = speechTop, controlsTop = controlsTop,
@@ -22,7 +23,7 @@ function Layout.vertical(viewportHeight, purseHeight, speechHeight, showPreview,
 	local previewTop = contentTop
 	local previewBottom = showPreview and math.max(previewTop + 160, viewportHeight - 132) or previewTop
 	local tipTop = previewBottom + 4
-	local actionsTop = showPreview and previewBottom + 48 or previewBottom + 8
+	local actionsTop = showPreview and previewBottom + tipHeight + 8 or previewBottom + 8
 	return {
 		speechTop = speechTop, controlsTop = controlsTop,
 		previewTop = previewTop, previewBottom = previewBottom,

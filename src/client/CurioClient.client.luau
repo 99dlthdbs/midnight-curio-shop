@@ -568,6 +568,10 @@ feedback:GetPropertyChangedSignal("AbsoluteSize"):Connect(resizeFeedback)
 viewportMeasure:GetPropertyChangedSignal("AbsoluteSize"):Connect(resizeFeedback)
 -- Stack the status row, message and clue controls so 320px-wide screens do not overlap.
 local positions, lastViewportHeight
+local function clueInstruction(s, clue, height)
+	local clueTip = clue == "mark" and (isWatch(s) and "시계의 표시를 살펴보고 같은 모양을 골라 주세요" or "뚜껑의 표시와 같은 모양을 골라요") or "수선 자국은 몇 줄일까요?"
+	return (isWatch(s) and "오래된 회중시계 · " or "") .. clueTip .. "\n상하좌우로 밀어서 돌려봐요" .. (height < 280 and "\n옆 여백을 밀어 보기를 봐요" or "")
+end
 local function reflow()
 	local width, height = stage.AbsoluteSize.X, stage.AbsoluteSize.Y
 	if width < 1 or height < 1 then return end
@@ -576,7 +580,10 @@ local function reflow()
 	purse.Size = UDim2.fromOffset(purseWidth, purseHeight)
 	local speechWidth = math.max(1, math.min(500, width - 28))
 	local speechHeight = math.max(46, TextService:GetTextSize(speech.Text, speech.TextSize, speech.Font, Vector2.new(speechWidth - 12, 10000)).Y + 16)
-	positions = Layout.vertical(height, purseHeight, speechHeight, preview.Visible, decline.Visible or found.Visible, selectedClue ~= nil)
+	if selectedClue then tip.Text = clueInstruction(state, selectedClue, height) end
+	local tipWidth = math.max(1, width * 0.9 - 12)
+	local tipHeight = math.max(40, math.ceil(TextService:GetTextSize(tip.Text, tip.TextSize, tip.Font, Vector2.new(tipWidth, 10000)).Y) + 8)
+	positions = Layout.vertical(height, purseHeight, speechHeight, preview.Visible, decline.Visible or found.Visible, selectedClue ~= nil, tipHeight)
 	speech.Position = UDim2.new(0.5, 0, 0, positions.speechTop)
 	speech.Size = UDim2.fromOffset(speechWidth, speechHeight)
 	decline.Position = UDim2.fromOffset(14, positions.controlsTop)
@@ -588,11 +595,7 @@ local function reflow()
 	preview.Size = UDim2.new(0.7, 0, 0, previewBottom - previewTop)
 	tip.AnchorPoint = Vector2.new(0.5, 0)
 	tip.Position = UDim2.new(0.5, 0, 0, positions.tipTop)
-	tip.Size = UDim2.new(0.9, 0, 0, 40)
-	if selectedClue then
-		local clueTip = selectedClue == "mark" and (isWatch(state) and "시계의 표시를 살펴보고 같은 모양을 골라 주세요" or "뚜껑의 표시와 같은 모양을 골라요") or "수선 자국은 몇 줄일까요?"
-		tip.Text = (isWatch(state) and "오래된 회중시계 · " or "") .. (height < 280 and (clueTip .. "\n옆 여백을 밀어 보기를 봐요") or clueTip)
-	end
+	tip.Size = UDim2.new(0.9, 0, 0, tipHeight)
 	actions.AnchorPoint = Vector2.new(0.5, 0)
 	actions.Position = UDim2.new(0.5, 0, 0, positions.actionsTop)
 	stage.CanvasSize = UDim2.fromOffset(0, positions.canvasHeight)
@@ -694,7 +697,8 @@ requestDisplayRefresh = function()
 					item.Anchored = true
 					item.LocalTransparencyModifier = 0
 					item.CanCollide, item.CanTouch, item.CanQuery = false, false, false
-				else
+				elseif not (item:IsA("Model") or item:IsA("Folder") or item:IsA("DataModelMesh")
+					or item:IsA("Decal") or item:IsA("SurfaceAppearance")) then
 					item:Destroy()
 				end
 			end

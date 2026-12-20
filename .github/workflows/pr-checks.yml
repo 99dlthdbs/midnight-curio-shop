@@ -85,6 +85,7 @@ jobs:
           lune run tests/CurioClientRecovery.test.luau
           lune run tests/CurioCounterVisibility.test.luau
           lune run tests/CurioRepresentativeRefresh.test.luau
+          lune run tests/CurioRepresentativeNested.test.luau
           lune run tests/CurioFeedbackSizing.test.luau
           lune run tests/CurioLayout.test.luau
           lune run tests/CurioPreview.test.luau

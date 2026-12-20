@@ -91,3 +91,15 @@ local hiddenAfter = layout.vertical(260, 70, 180, true, true, true)
 local hiddenAdjusted = layout.ensureActionsVisible(hiddenAfter, 260, 0, true)
 assert(hiddenAfter.actionsTop >= hiddenAdjusted and hiddenAfter.actionsTop + 72 <= hiddenAdjusted + 260)
 print("CurioLayout: vertical layout scenarios passed")
+
+for _, height in {200, 260, 508, 568} do
+	for _, tipHeight in {40, 90, 170, 230} do
+		local clue = layout.vertical(height, 42, 80, true, true, true, tipHeight)
+		assert(clue.actionsTop >= clue.tipTop + tipHeight + 4)
+		assert(clue.canvasHeight >= clue.actionsTop + 72)
+		local bottom = clue.canvasHeight - height
+		assert(clue.actionsTop >= bottom and clue.actionsTop + 72 <= bottom + height)
+		local normal = layout.vertical(height, 42, 80, true, true, false, tipHeight)
+		if height <= 500 then assert(normal.previewTop >= normal.tipTop + tipHeight) end
+	end
+end
