@@ -119,12 +119,15 @@ recoveryNotice.Size = UDim2.new(1, -124, 0, 42)
 recoveryNotice.TextSize = 14
 recoveryNotice.ZIndex = 10
 recoveryNotice.Visible = false
+local feedback, feedbackText, syncFeedbackVisibility, resizeFeedback
 local function updateHeaderNotice()
+	if feedback and (not stage.Visible or pending or recovering) then feedback.Visible = false end
 	recoveryNotice.Visible = stage.Visible and recovering
 	scrollHint.Text = pending and "처리하고 있어요. 잠시 기다려 주세요."
 		or (statusMessage ~= "" and statusMessage or "옆 여백을 밀어 더 봐요")
-	scrollHint.Visible = stage.Visible and not recovering
+	scrollHint.Visible = stage.Visible and not recovering and not (feedback and feedback.Visible)
 		and (pending or statusMessage ~= "" or stage.CanvasSize.Y.Offset > stage.AbsoluteSize.Y)
+	if resizeFeedback then resizeFeedback() end
 end
 local purse = textLabel(stage, "Money", "")
 purse.AnchorPoint = Vector2.new(1, 0)
@@ -189,6 +192,52 @@ for index = 1, 3 do
 	mark.Material = Enum.Material.Neon
 	mark.Transparency = 1
 	table.insert(repairMarks, mark)
+end
+local musicModel, musicRepairMarks = model, repairMarks
+local watchModel = Instance.new("Model")
+watchModel.Name = "PocketWatchPreview"
+model = watchModel
+local watchBody = part("RoundWatch", Vector3.new(0.5, 3.2, 3.2), Vector3.zero, Color3.fromRGB(175, 132, 67))
+watchBody.Shape = Enum.PartType.Cylinder
+watchBody.Orientation = Vector3.new(0, 90, 0)
+watchBody.Material = Enum.Material.Metal
+local face = part("WatchFace", Vector3.new(0.08, 2.8, 2.8), Vector3.new(0, 0, 0.3), Color3.fromRGB(250, 235, 202))
+face.Shape = Enum.PartType.Cylinder
+face.Orientation = Vector3.new(0, 90, 0)
+for index = 1, 5 do
+	local a = math.pi / 2 + (index - 1) * 2 * math.pi / 5
+	local b = math.pi / 2 + ((index + 1) % 5) * 2 * math.pi / 5
+	local x1, y1 = 0.48 * math.cos(a), 0.45 + 0.48 * math.sin(a)
+	local x2, y2 = 0.48 * math.cos(b), 0.45 + 0.48 * math.sin(b)
+	local dx, dy = x2 - x1, y2 - y1
+	local star = part("Star" .. index, Vector3.new(math.sqrt(dx * dx + dy * dy), 0.09, 0.06), Vector3.new((x1 + x2) / 2, (y1 + y2) / 2, 0.38), Color3.fromRGB(80, 48, 28))
+	star.Orientation = Vector3.new(0, 0, math.deg(math.atan2(dy, dx)))
+end
+local crown = part("Crown", Vector3.new(0.5, 0.35, 0.4), Vector3.new(0, 1.7, 0), Color3.fromRGB(175, 132, 67))
+crown.Material = Enum.Material.Metal
+local watchRepairMarks = {}
+for index = 1, 3 do
+	local mark = part("RepairMark" .. index, Vector3.new(0.08, 0.45, 0.06), Vector3.new(0.45 + index * 0.17, -0.5, 0.38), Color3.fromRGB(70, 70, 70))
+	mark.Transparency = 1
+	table.insert(watchRepairMarks, mark)
+end
+model = musicModel
+local function isWatch(s)
+	return s and s.itemId == "pocketWatch"
+end
+-- Both the counter replacement and visibility changes are local to this player.
+local counterWatch = watchModel:Clone()
+counterWatch.Name = "PersonalPocketWatch"
+counterWatch:PivotTo(CFrame.new(0, 4.25, -9))
+local counterMusicBox
+local function updateCounter(watch)
+	if not counterMusicBox then counterMusicBox = workspace:FindFirstChild("MusicBox") end
+	if counterMusicBox then
+		for _, node in counterMusicBox:GetDescendants() do
+			if node:IsA("BasePart") then node.LocalTransparencyModifier = watch and 1 or 0 end
+		end
+	end
+	counterWatch.Parent = watch and workspace or nil
 end
 local previewCamera = Instance.new("Camera")
 previewCamera.Name = "AppraisalCamera"
@@ -271,6 +320,7 @@ local characterDescendantConnection
 local playerListWasEnabled
 local selectedClue
 local feedbackNumber = 0
+local feedbackPersistent = false
 local focusContent, focusInitial, focusMessage
 local scrollRevision, initialScrollRevision, viewScrollRevision, viewEpoch = 0, nil, nil, 0
 local function hideAvatarPart(item)
@@ -328,6 +378,7 @@ local function setOpen(open)
 	viewScrollRevision = nil
 	stage.Visible = open
 	syncCounterVisibility()
+	if syncFeedbackVisibility then syncFeedbackVisibility() end
 	if open then stage.CanvasPosition = Vector2.zero end
 	if open then
 		task.defer(function()
@@ -406,18 +457,41 @@ task.spawn(function()
 	inspectPrompt.Triggered:Connect(enterAppraisal)
 end)
 
-local feedback = textLabel(stage, "DiscoveryFeedback", "")
-feedback.AnchorPoint = Vector2.new(0.5, 0.5)
-feedback.Position = UDim2.fromScale(0.5, 0.35)
-feedback.Size = UDim2.new(0.6, 0, 0, 54)
-feedback.BackgroundTransparency = 0
+local viewportMeasure = Instance.new("Frame")
+viewportMeasure.Name = "ViewportMeasure"
+viewportMeasure.Size = UDim2.fromScale(1, 1)
+viewportMeasure.BackgroundTransparency = 1
+viewportMeasure.BorderSizePixel = 0
+viewportMeasure.Active = false
+viewportMeasure.Parent = gui
+feedback = Instance.new("ScrollingFrame")
+feedback.Name = "DiscoveryFeedback"
+feedback.Position = UDim2.fromOffset(110, 12)
+feedback.Size = UDim2.new(1, -124, 0, 42)
 feedback.BackgroundColor3 = palette.teal
+feedback.BorderSizePixel = 0
+feedback.ScrollBarThickness = 4
+feedback.ScrollingDirection = Enum.ScrollingDirection.Y
+feedback.CanvasSize = UDim2.fromOffset(0, 0)
 feedback.Visible = false
-feedback.ZIndex = 5
+feedback.ZIndex = 10
+feedback.Parent = gui
 rounded(feedback)
-local feedbackLimit = Instance.new("UISizeConstraint")
-feedbackLimit.MaxSize = Vector2.new(390, 54)
-feedbackLimit.Parent = feedback
+feedbackText = textLabel(feedback, "Text", "")
+feedbackText.Position = UDim2.fromOffset(4, 6)
+feedbackText.Size = UDim2.new(1, -12, 0, 0)
+feedbackText.TextSize = 14
+feedbackText.TextYAlignment = Enum.TextYAlignment.Top
+feedbackText.ZIndex = 11
+local noticeGuide = textLabel(gui, "NoticeScrollGuide", "")
+noticeGuide.Position = UDim2.fromOffset(110, 56)
+noticeGuide.Size = UDim2.new(1, -124, 0, 20)
+noticeGuide.TextSize = 12
+noticeGuide.BackgroundTransparency = 0
+noticeGuide.BackgroundColor3 = palette.cream
+noticeGuide.Visible = false
+noticeGuide.ZIndex = 10
+rounded(noticeGuide)
 local found = textLabel(stage, "FoundClues", "")
 found.AnchorPoint = Vector2.new(1, 0)
 found.Position = UDim2.new(1, -14, 0, 60)
@@ -426,11 +500,35 @@ found.BackgroundTransparency = 0
 found.BackgroundColor3 = palette.cream
 found.Visible = false
 rounded(found)
+resizeFeedback = function()
+	local height, contentHeight = 42, 42
+	if feedback.Visible then
+		local width, viewportHeight = feedback.AbsoluteSize.X, viewportMeasure.AbsoluteSize.Y
+		if width < 1 or viewportHeight < 1 then return end
+		local measured = TextService:GetTextSize(feedbackText.Text, feedbackText.TextSize, feedbackText.Font, Vector2.new(math.max(1, width - 12), 10000)).Y
+		contentHeight = math.max(42, math.ceil(measured) + 12)
+		height = math.min(contentHeight, math.max(42, viewportHeight - 136))
+		feedbackText.Size = UDim2.new(1, -12, 0, math.ceil(measured))
+		if contentHeight > height and not feedbackPersistent then
+			feedbackPersistent = true
+			feedbackNumber += 1
+		end
+	end
+	if feedback.Visible then feedback.CanvasSize = UDim2.fromOffset(0, contentHeight) end
+	local noticeOverflow = feedback.Visible and contentHeight > height
+	local stageOverflow = feedback.Visible and stage.CanvasSize.Y.Offset > stage.AbsoluteSize.Y
+	noticeGuide.Text = noticeOverflow and (stageOverflow and "안내 안, 화면 옆 밀어 더 보기" or "안내 안을 밀어 더 보기") or "화면 옆을 밀어 더 보기"
+	noticeGuide.Visible = noticeOverflow or stageOverflow
+	noticeGuide.Position = UDim2.fromOffset(110, 12 + height + 2)
+	local headerHeight = feedback.Visible and math.max(Layout.headerHeight, height + 40) or Layout.headerHeight
+	if feedback.Size.Y.Offset ~= height then feedback.Size = UDim2.new(1, -124, 0, height) end
+	if stage.Position.Y.Offset ~= headerHeight then stage.Position = UDim2.fromOffset(0, headerHeight) end
+	if stage.Size.Y.Offset ~= -headerHeight then stage.Size = UDim2.new(1, 0, 1, -headerHeight) end
+end
+feedback:GetPropertyChangedSignal("AbsoluteSize"):Connect(resizeFeedback)
+viewportMeasure:GetPropertyChangedSignal("AbsoluteSize"):Connect(resizeFeedback)
 -- Stack the status row, message and clue controls so 320px-wide screens do not overlap.
 local positions, lastViewportHeight
-local function positionFeedback()
-	feedback.Position = UDim2.new(0.5, 0, 0, stage.CanvasPosition.Y + math.min(60, stage.AbsoluteSize.Y / 2))
-end
 local function reflow()
 	local width, height = stage.AbsoluteSize.X, stage.AbsoluteSize.Y
 	if width < 1 or height < 1 then return end
@@ -449,13 +547,12 @@ local function reflow()
 	preview.AnchorPoint = Vector2.new(0.5, 0)
 	preview.Position = UDim2.new(0.5, 0, 0, previewTop)
 	preview.Size = UDim2.new(0.7, 0, 0, previewBottom - previewTop)
-	positionFeedback()
 	tip.AnchorPoint = Vector2.new(0.5, 0)
 	tip.Position = UDim2.new(0.5, 0, 0, positions.tipTop)
 	tip.Size = UDim2.new(0.9, 0, 0, 40)
 	if selectedClue then
-		local clueTip = selectedClue == "mark" and "뚜껑의 표시와 같은 모양을 골라요" or "빛나는 자국은 몇 줄일까요?"
-		tip.Text = height < 280 and (clueTip .. "\n옆 여백을 밀어 보기를 봐요") or clueTip
+		local clueTip = selectedClue == "mark" and (isWatch(state) and "시계의 표시를 살펴보고 같은 모양을 골라 주세요" or "뚜껑의 표시와 같은 모양을 골라요") or "수선 자국은 몇 줄일까요?"
+		tip.Text = (isWatch(state) and "오래된 회중시계 · " or "") .. (height < 280 and (clueTip .. "\n옆 여백을 밀어 보기를 봐요") or clueTip)
 	end
 	actions.AnchorPoint = Vector2.new(0.5, 0)
 	actions.Position = UDim2.new(0.5, 0, 0, positions.actionsTop)
@@ -499,7 +596,6 @@ stage:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
 end)
 stage:GetPropertyChangedSignal("CanvasPosition"):Connect(function()
 	scrollRevision += 1
-	positionFeedback()
 end)
 speech:GetPropertyChangedSignal("Text"):Connect(reflow)
 purse:GetPropertyChangedSignal("Text"):Connect(reflow)
@@ -581,12 +677,44 @@ local function setInteractive()
 	updateHeaderNotice()
 end
 local offer = 320
+local watchReactionText = "★ 별 표시 발견!\n손님: 별 모양을 찾았네요!"
+local feedbackRemaining, feedbackStarted, feedbackIsReaction
+local function clearFeedback()
+	feedbackNumber += 1
+	feedbackRemaining, feedbackStarted, feedbackIsReaction = nil, nil, false
+	feedbackPersistent = false
+	feedback.Visible = false
+	updateHeaderNotice()
+end
+syncFeedbackVisibility = function()
+	if not feedbackRemaining then return end
+	if not stage.Visible or pending or recovering then
+		if feedbackStarted then
+			if not feedbackPersistent then feedbackRemaining = math.max(0, feedbackRemaining - (os.clock() - feedbackStarted)) end
+			feedbackStarted = nil
+			feedbackNumber += 1
+		end
+		feedback.Visible = false
+	elseif not feedbackStarted then
+		feedbackStarted = os.clock()
+		feedback.Visible = true
+		feedbackNumber += 1
+		local thisFeedback = feedbackNumber
+		if not feedbackPersistent then
+			task.delay(feedbackRemaining, function()
+				if feedbackNumber == thisFeedback then clearFeedback() end
+			end)
+		end
+	end
+	updateHeaderNotice()
+end
 local render
 local requestNumber = 0
 local initializationFinished, waitingExpired = false, false
 local recoveryNumber = 0
 local recoveryScrollRevision, recoveryView
 local function stopWaiting(initial)
+	clearFeedback()
 	requestNumber += 1
 	waitingExpired = true
 	pending, recovering = false, true
@@ -615,6 +743,8 @@ local function startRecovery(requestScrollRevision, requestView)
 end
 invoke = function(action, value)
 	if waitingExpired or pending or (recovering and action ~= "get") then return end
+	if not feedbackIsReaction or action == "get" or action == "next" then clearFeedback() end
+	local priorReaction = feedbackIsReaction
 	local initialRequest = action == "get" and state == nil
 	local previousPhase = state and state.phase
 	local previousExpected = state and (previousPhase == "negotiate" or previousPhase == "counter") and Rules.priceInfo(state).expected
@@ -628,6 +758,7 @@ invoke = function(action, value)
 		requestScrollRevision, requestView = recoveryScrollRevision, recoveryView
 	end
 	pending = true
+	if feedbackIsReaction then syncFeedbackVisibility() end
 	requestNumber += 1
 	local thisRequest = requestNumber
 	setInteractive()
@@ -640,7 +771,8 @@ invoke = function(action, value)
 	local success, result = pcall(function() return remote:InvokeServer(action, value, state and state.version) end)
 	if requestNumber ~= thisRequest then return end
 	pending = false
-	if not success or type(result) ~= "table" then
+	if not success or type(result) ~= "table" or (result.ok == true and type(result.state) ~= "table") then
+		clearFeedback()
 		startRecovery(requestScrollRevision, requestView)
 		recoveryDetail = "연결이 끊겼어요. 저장된 진행을 확인하고 있어요."
 		if not state then speech.Text = recoveryDetail end
@@ -648,6 +780,7 @@ invoke = function(action, value)
 		task.delay(2, function() invoke("get") end)
 		return
 	end
+	if not result.ok then clearFeedback() end
 	if action == "get" and not result.ok then
 		startRecovery(requestScrollRevision, requestView)
 		recoveryDetail = result.message or "진행을 확인하지 못했어요. 다시 접속해 주세요."
@@ -673,13 +806,23 @@ invoke = function(action, value)
 	local correct = false
 	if action == "answer" and result.ok and state then
 		correct = not wasFound and state.discovered[value.clue]
-		feedbackNumber += 1
-		local thisFeedback = feedbackNumber
-		feedback.Text = correct and (value.clue == "mark" and "★ 표시 발견!" or "★ 고친 자국 발견!") or "다시 살펴봐요!"
-		feedback.BackgroundColor3 = correct and palette.teal or palette.gold
-		feedback.Visible = true
+		local watchReaction = correct and state.itemId == "pocketWatch" and value.clue == "mark"
+		if not feedbackIsReaction then
+			feedbackIsReaction = watchReaction
+			feedbackText.Text = watchReaction and watchReactionText
+				or (correct and (value.clue == "mark" and "★ 표시 발견!" or "★ 고친 자국 발견!") or "다시 살펴봐요!")
+			feedback.BackgroundColor3 = correct and palette.teal or palette.gold
+			feedback.CanvasPosition = Vector2.zero
+			feedbackRemaining = watchReaction and 5 or 2.5
+		else
+			local clueName = value.clue == "mark" and "표시" or "자국"
+			local resultText = correct and (clueName .. " 발견!") or (clueName .. ", 다시 살펴봐요!")
+			feedbackText.Text = resultText .. "\n" .. watchReactionText
+			feedback.BackgroundColor3 = correct and palette.teal or palette.gold
+			feedback.CanvasPosition = Vector2.zero
+			feedbackRemaining = 5
+		end
 		if correct then selectedClue = nil end
-		task.delay(2.5, function() if feedbackNumber == thisFeedback then feedback.Visible = false end end)
 	end
 	local samePhase = state and previousPhase and state.phase == previousPhase
 	local changedPriceContext = samePhase and (state.phase == "negotiate" or state.phase == "counter")
@@ -694,15 +837,19 @@ invoke = function(action, value)
 		speech.Text = result.message or ""
 	end
 	if changedPriceContext or changedNightContext then speech.Text = result.message or "" end
+	if samePhase and priorReaction and result.ok and action ~= "get" then
+		speech.Text = result.message or speech.Text
+	end
 	if result.ok and state then
 		local summary = Rules.saleSummary(state)
-		if summary then speech.Text = "오르골을 팔았어요!\n" .. summary end
+		if summary then speech.Text = (state.itemId == "pocketWatch" and "오래된 회중시계를" or "오르골을") .. " 팔았어요!\n" .. summary end
 	end
 	if changedNightContext and action ~= "get" then
-		speech.Text ..= state.observed and "\n오르골을 진열장에 넣어보세요." or "\n오르골을 열어보세요."
+		local item = state.itemId == "pocketWatch" and "오래된 회중시계를" or "오르골을"
+		speech.Text ..= state.observed and ("\n" .. item .. " 진열장에 넣어보세요.") or ("\n" .. item .. " 열어보세요.")
 	end
 	if (not samePhase or changedPriceContext) and action == "get" and result.ok and state
-		and result.message == "손님의 오르골을 살펴보세요." then
+		and (result.message == "손님의 오르골을 살펴보세요." or result.message == "손님의 오래된 회중시계를 살펴보세요.") then
 		if state.phase == "negotiate" then speech.Text = "손님에게 가격을 제안해 보세요."
 		elseif state.phase == "counter" then speech.Text = "손님의 역제안을 살펴보세요." end
 	end
@@ -733,6 +880,7 @@ invoke = function(action, value)
 		setOpen(false)
 	end
 	if state then render() end
+	if result.ok and feedbackRemaining then syncFeedbackVisibility() end
 	if stage.Visible then
 		if initialRequest and initialScrollRevision ~= nil and scrollRevision == initialScrollRevision then
 			focusInitial()
@@ -759,7 +907,19 @@ render = function()
 	for _, node in actions:GetChildren() do if node:IsA("GuiObject") then node:Destroy() end end
 		decline.Visible = state.phase == "inspect" or state.phase == "negotiate" or state.phase == "counter"
 	decline.Text = selectedClue and "← 도구" or "안 살래요"
-	for _, mark in repairMarks do mark.Transparency = (state.discovered.repair or selectedClue == "repair") and 0 or 1 end
+	local watch = isWatch(state)
+	-- Restore the prior item state before updateCounter establishes the next one.
+	restoreCounterVisibility()
+	updateCounter(watch)
+	model = watch and watchModel or musicModel
+	if watch then
+		musicModel.Parent = nil
+		watchModel.Parent = preview
+	else
+		watchModel.Parent = nil
+		musicModel.Parent = preview
+	end
+	for _, mark in watch and watchRepairMarks or musicRepairMarks do mark.Transparency = (state.discovered.repair or selectedClue == "repair") and 0 or 1 end
 	found.Visible = state.discovered.mark or state.discovered.repair
 	found.Text = (state.discovered.mark and "★ 표시  " or "") .. (state.discovered.repair and "★ 자국" or "")
 	updateDisplay()
@@ -767,15 +927,14 @@ render = function()
 	if not preview.Visible then stopDrag() end
 	syncCounterVisibility()
 	tip.Visible = state.phase == "inspect"
-	if state.phase ~= "inspect" then feedback.Visible = false end
 	if state.phase == "inspect" then
 		if selectedClue then
-			local options = selectedClue == "mark" and {
+			local options = selectedClue == "mark" and (watch and { { "★", "star" }, { "◆", "diamond" }, { "●", "circle" } } or {
 				{ "● ◆ ●", "dot-diamond-dot" }, { "◆ ● ◆", "diamond-dot-diamond" }, { "● ● ◆", "dot-dot-diamond" },
-			} or { { "한 줄", "1" }, { "두 줄", "2" }, { "세 줄", "3" } }
+			}) or { { "한 줄", "1" }, { "두 줄", "2" }, { "세 줄", "3" } }
 			for index, option in options do
 				local choice = button("Answer" .. index, option[1], function() invoke("answer", { clue = selectedClue, answer = option[2] }) end)
-				if selectedClue == "mark" then
+				if selectedClue == "mark" and not watch then
 					choice.Text = ""
 					local patterns = { { false, true, false }, { true, false, true }, { false, false, true } }
 					for shapeIndex, diamond in patterns[index] do
@@ -793,7 +952,7 @@ render = function()
 				end
 			end
 		else
-			tip.Text = "밀어서 돌려봐요 · 감정 점수는 가격에 영향이 없어요"
+			tip.Text = (watch and "오래된 회중시계" or "오르골") .. " · 밀어서 돌려봐요 · 감정 점수는 가격에 영향이 없어요"
 			local function clue(key, name, initial, share)
 				local discovered, shared = state.discovered[key], state.disclosed[key]
 				local caption = not discovered and initial or (shared and (share .. " ✓") or (share .. " 알리기"))
@@ -816,7 +975,7 @@ render = function()
 		button("CounterReject", "다른 가격 말하기", function() invoke("counterReject") end)
 	elseif state.phase == "night" then
 		if not state.observed then
-			button("Observe", "뚜껑 열기", function() invoke("observe") end, true)
+			button("Observe", watch and "시계 열기" or "뚜껑 열기", function() invoke("observe") end, true)
 		else
 			button("Store", "진열장에 넣기", function() invoke("store") end, true)
 		end

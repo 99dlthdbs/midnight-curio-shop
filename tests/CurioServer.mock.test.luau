@@ -219,7 +219,7 @@ mode = "normal"
 added(player)
 assert(call("get").state.result == "declined")
 mode = "uncertain"
-assert(not call("next", nil, 1).ok and stored.phase == "waiting" and stored.version == 2)
+assert(not call("next", nil, 1).ok and stored.phase == "curio2:waiting" and stored.version == 2)
 removing(player)
 mode = "normal"
 added(player)
@@ -235,7 +235,7 @@ removing(player)
 added(player)
 assert(call("get").state.result == "declined")
 assert(call("next", nil, 7).state.displayed == 2)
-assert(stored.money == 1000 and stored.phase == "waiting" and stored.version == 8)
+assert(stored.money == 1000 and stored.phase == "curio2:waiting" and stored.version == 8)
 removing(player)
 stored = rules.newState()
 stored.displayed = 2
@@ -244,7 +244,7 @@ assert(call("negotiate", nil, 0).ok)
 assert(call("offer", 320, 1).state.counter == 333)
 mode = "uncertain"
 assert(not call("decline", nil, 2).ok)
-assert(stored.phase == "closed" and stored.result == "declined" and stored.counter == 0 and stored.money == 1000)
+assert(stored.phase == "curio2:closed" and stored.result == "declined" and stored.counter == 0 and stored.money == 1000)
 removing(player)
 mode = "normal"
 added(player)
@@ -320,7 +320,7 @@ assert(not call("get").ok)
 removing(player)
 mode = "uncertain"
 added(player)
-assert(not call("start", nil, 0).ok and stored.phase == "inspect" and stored.version == 1)
+assert(not call("start", nil, 0).ok and stored.phase == "curio2:inspect" and stored.version == 1)
 assert(not call("start", nil, 0).ok)
 removing(player)
 mode = "normal"
@@ -341,7 +341,7 @@ now += 3
 assert(remote.OnServerInvoke(other, "start", nil, 0).state.phase == "inspect")
 assert(not remote.OnServerInvoke(player, "start", nil, 0).ok)
 removing(other)
--- Legacy missing counts remain unknown on read; existing writes normalize them.
+-- Legacy missing counts remain unknown through display and next, even after an uncertain write.
 studio = false
 mode = "normal"
 stored = rules.newState()
@@ -355,13 +355,13 @@ added(player)
 assert(call("get").state.displayed == nil and stored.displayed == nil)
 mode = "uncertain"
 assert(not call("display", nil, 0).ok)
-assert(stored.displayed == 1 and stored.money == 650 and stored.legacy.note == "retain")
+assert(stored.displayed == nil and stored.money == 650 and stored.legacy.note == "retain")
 assert(not call("display", nil, 0).ok)
 removing(player)
 mode = "normal"
 added(player)
-assert(call("get").state.displayed == 1)
-assert(call("next", nil, 1).state.displayed == 1)
+assert(call("get").state.displayed == nil)
+assert(call("next", nil, 1).state.displayed == nil)
 removing(player)
 
 stored = rules.newState()
@@ -369,6 +369,67 @@ assert(rules.apply(stored, "decline"))
 stored.displayed = nil
 added(player)
 assert(call("get").state.displayed == nil)
-assert(call("next", nil, 0).state.displayed == 0) -- Existing normalization is not historical proof.
+assert(call("next", nil, 0).state.displayed == nil)
 removing(player)
+-- A watch answer either fails without mutation or is restored after an uncertain commit.
+stored = rules.newState()
+stored.itemId = "pocketWatch"
+stored.legacy = { note = "keep" }
+added(player)
+mode = "fail"
+assert(not call("answer", { clue = "mark", answer = "star" }, 0).ok)
+assert(not stored.discovered.mark and stored.itemId == "pocketWatch" and stored.money == 1000)
+removing(player)
+mode = "uncertain"
+added(player)
+assert(not call("answer", { clue = "mark", answer = "star" }, 0).ok)
+assert(stored.discovered.mark and stored.version == 1 and stored.legacy.note == "keep")
+assert(not call("answer", { clue = "mark", answer = "star" }, 0).ok)
+removing(player)
+mode = "normal"
+added(player)
+local restoredWatch = call("get")
+assert(restoredWatch.ok and restoredWatch.state.discovered.mark and restoredWatch.state.itemId == "pocketWatch")
+assert(not call("answer", { clue = "mark", answer = "star" }, 1).ok)
+removing(player)
+-- Every legacy phase without an ID continues as the same music box on reconnect.
+local legacyPhases = {}
+local old = rules.newState(true)
+local function keepLegacy() old.itemId = nil; table.insert(legacyPhases, clone(old)) end
+keepLegacy()
+assert(rules.apply(old, "start")); keepLegacy()
+assert(rules.apply(old, "answer", { clue = "mark", answer = "dot-diamond-dot" })); keepLegacy()
+assert(rules.apply(old, "negotiate")); keepLegacy()
+assert(rules.apply(old, "offer", 320)); keepLegacy()
+assert(rules.apply(old, "counterAccept")); keepLegacy()
+assert(rules.apply(old, "observe")); keepLegacy()
+assert(rules.apply(old, "store")); keepLegacy()
+assert(rules.apply(old, "display")); keepLegacy()
+for _, saved in legacyPhases do
+	stored = clone(saved)
+	added(player)
+	local read = call("get")
+	assert(read.ok and read.state.itemId == nil and rules.itemId(read.state) == "musicBox")
+	assert(read.state.phase == saved.phase and read.state.discovered.mark == saved.discovered.mark)
+	removing(player)
+end
+-- Two player sessions do not share item identity or clue discovery.
+studio = true
+added(player)
+added(other)
+local function callFor(who, action, value, version)
+	now += 3
+	return remote.OnServerInvoke(who, action, value, version)
+end
+assert(callFor(player, "start", nil, 0).ok)
+assert(callFor(player, "decline", nil, 1).ok)
+assert(callFor(player, "next", nil, 2).state.itemId == "pocketWatch")
+assert(callFor(player, "start", nil, 3).ok)
+assert(callFor(player, "answer", { clue = "mark", answer = "star" }, 4).state.discovered.mark)
+local otherState = callFor(other, "get").state
+assert(otherState.itemId == "musicBox" and otherState.phase == "waiting" and not otherState.discovered.mark)
+assert(not callFor(player, "answer", { clue = "mark", answer = "star" }, 4).ok)
+removing(player)
+removing(other)
+studio = false
 print("CurioServer: mocked persistence, replay, concurrency and rate limit passed")
