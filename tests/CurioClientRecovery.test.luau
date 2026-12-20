@@ -588,8 +588,7 @@ local noticeEnd = assert(string.find(source, "local purse =", noticeStart, true)
 local noticeCode = string.sub(source, noticeStart, noticeEnd - 1)
 local noticeEnv = {
     stage = { Visible = true, CanvasSize = { Y = { Offset = 600 } }, AbsoluteSize = { Y = 260 } },
-    recovering = false, pending = false, statusMessage = "", recoveryNotice = {}, scrollHint = {}, scrollHintText = {}, feedback = {}, GuiService = {GuiNavigationEnabled = true},
-    tip = {Visible = true, Text = "F6: 버튼 선택 시도/해제"},
+    recovering = false, pending = false, statusMessage = "", recoveryNotice = {}, scrollHint = {}, scrollHintText = {}, feedback = {}, keyboardGuide = {}, GuiService = {GuiNavigationEnabled = true},
     Vector2 = {zero = 0},
 }
 luau.load(noticeCode .. [[
@@ -597,15 +596,21 @@ luau.load(noticeCode .. [[
     assert(scrollHint.Visible and not recoveryNotice.Visible)
     state = {phase = "inspect"}
     updateHeaderNotice()
-    assert(scrollHintText.Text == "F6: 버튼 선택 시도/해제, 옆 여백을 밀어 더 봐요")
+    assert(scrollHintText.Text == "옆 여백을 밀어 물건과 도구를 봐요")
+    assert(keyboardGuide.Visible and keyboardGuide.Text == "F6: 선택 시도/해제")
     GuiService.GuiNavigationEnabled = false
     updateHeaderNotice()
-    assert(scrollHintText.Text == "버튼 선택을 사용할 수 없어요, 옆 여백을 밀어 더 봐요")
+    assert(keyboardGuide.Text == "선택 불가, 터치/마우스")
     GuiService.GuiNavigationEnabled = true
     pending = true
     feedback.Visible = true
     updateHeaderNotice()
     assert(not feedback.Visible and scrollHint.Visible and string.find(scrollHintText.Text, "처리하고 있어요", 1, true))
+    assert(keyboardGuide.Visible and keyboardGuide.Text == "F6: 시작한 선택만 해제")
+    GuiService.GuiNavigationEnabled = false
+    updateHeaderNotice()
+    assert(keyboardGuide.Text == "선택 불가, 처리 중" and string.find(scrollHintText.Text, "처리하고 있어요", 1, true))
+    GuiService.GuiNavigationEnabled = true
     pending = false
     statusMessage = "다시 제안해 봐요."
     updateHeaderNotice()
@@ -618,14 +623,21 @@ luau.load(noticeCode .. [[
     assert(scrollHintText.Text == statusMessage and scrollHint.CanvasPosition == 0)
     feedback.Visible = true
     updateHeaderNotice()
-    assert(feedback.Visible and not scrollHint.Visible and tip.Visible and tip.Text == "F6: 버튼 선택 시도/해제")
+    assert(feedback.Visible and not scrollHint.Visible and keyboardGuide.Visible and keyboardGuide.Text == "F6: 선택 시도/해제")
+    GuiService.GuiNavigationEnabled = false
+    updateHeaderNotice()
+    assert(feedback.Visible and keyboardGuide.Text == "선택 불가, 터치/마우스")
     recovering = true
     feedback.Visible = true
     updateHeaderNotice()
     assert(not feedback.Visible and recoveryNotice.Visible and not scrollHint.Visible)
+    assert(keyboardGuide.Visible and keyboardGuide.Text == "선택 불가, 처리 중")
+    GuiService.GuiNavigationEnabled = true
+    updateHeaderNotice()
+    assert(keyboardGuide.Visible and keyboardGuide.Text == "F6: 시작한 선택만 해제")
     stage.Visible = false
     updateHeaderNotice()
-    assert(not recoveryNotice.Visible and not scrollHint.Visible)
+    assert(not recoveryNotice.Visible and not scrollHint.Visible and not keyboardGuide.Visible)
 ]], {environment = noticeEnv})()
 local clickStart = assert(string.find(source, "recoveryNotice.Activated:Connect(function()", 1, true))
 local clickEnd = assert(string.find(source, "\npreview =", clickStart, true))

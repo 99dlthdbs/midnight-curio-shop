@@ -208,14 +208,25 @@ recoveryNotice.Size = UDim2.new(1, -124, 0, 42)
 recoveryNotice.TextSize = 14
 recoveryNotice.ZIndex = 10
 recoveryNotice.Visible = false
+local keyboardGuide = textLabel(gui, "KeyboardGuide", "")
+keyboardGuide.Position = UDim2.fromOffset(110, 56)
+keyboardGuide.Size = UDim2.new(1, -124, 0, 24)
+keyboardGuide.TextSize = 12
+keyboardGuide.BackgroundTransparency = 0
+keyboardGuide.BackgroundColor3 = palette.cream
+keyboardGuide.Visible = false
+keyboardGuide.ZIndex = 10
+rounded(keyboardGuide)
 local feedback, feedbackText, syncFeedbackVisibility, resizeFeedback
 updateHeaderNotice = function()
 	if feedback and (not stage.Visible or pending or recovering) then feedback.Visible = false end
 	recoveryNotice.Visible = stage.Visible and recovering
 	local noticeText = pending and "처리하고 있어요. 잠시 기다려 주세요."
 		or (statusMessage ~= "" and statusMessage or (state and state.phase == "inspect"
-			and (GuiService.GuiNavigationEnabled and "F6: 버튼 선택 시도/해제, 옆 여백을 밀어 더 봐요" or "버튼 선택을 사용할 수 없어요, 옆 여백을 밀어 더 봐요")
-			or "옆 여백을 밀어 더 봐요"))
+			and "옆 여백을 밀어 물건과 도구를 봐요" or "옆 여백을 밀어 더 봐요"))
+	keyboardGuide.Visible = stage.Visible and state ~= nil
+	keyboardGuide.Text = not GuiService.GuiNavigationEnabled and ((pending or recovering) and "선택 불가, 처리 중" or "선택 불가, 터치/마우스")
+		or ((pending or recovering) and "F6: 시작한 선택만 해제" or "F6: 선택 시도/해제")
 	if scrollHintText.Text ~= noticeText then
 		scrollHintText.Text = noticeText
 		scrollHint.CanvasPosition = Vector2.zero
@@ -684,14 +695,23 @@ found.Visible = false
 rounded(found)
 resizeFeedback = function()
 	local height, contentHeight = 42, 42
+	local keyboardHeight = 0
+	local viewportHeight = viewportMeasure.AbsoluteSize.Y
+	if keyboardGuide.Visible then
+		local width = keyboardGuide.AbsoluteSize.X
+		if width < 1 or viewportHeight < 1 then return end
+		local measured = TextService:GetTextSize(keyboardGuide.Text, keyboardGuide.TextSize, keyboardGuide.Font, Vector2.new(math.max(1, width - 8), 10000)).Y
+		keyboardHeight = math.max(24, math.ceil(measured) + 8)
+		if keyboardGuide.Size.Y.Offset ~= keyboardHeight then keyboardGuide.Size = UDim2.new(1, -124, 0, keyboardHeight) end
+	end
 	local activeNotice = feedback.Visible and feedback or (scrollHint.Visible and scrollHint or nil)
 	local activeText = feedback.Visible and feedbackText or scrollHintText
 	if activeNotice then
-		local width, viewportHeight = activeNotice.AbsoluteSize.X, viewportMeasure.AbsoluteSize.Y
+		local width = activeNotice.AbsoluteSize.X
 		if width < 1 or viewportHeight < 1 then return end
 		local measured = TextService:GetTextSize(activeText.Text, activeText.TextSize, activeText.Font, Vector2.new(math.max(1, width - 12), 10000)).Y
 		contentHeight = math.max(42, math.ceil(measured) + 12)
-		height = math.min(contentHeight, math.max(42, viewportHeight - 136))
+		height = math.min(contentHeight, math.max(42, viewportHeight - 136 - keyboardHeight))
 		activeText.Size = UDim2.new(1, -12, 0, math.ceil(measured))
 		activeNotice.CanvasSize = UDim2.fromOffset(0, contentHeight)
 		if feedback.Visible and contentHeight > height and not feedbackPersistent then
@@ -706,18 +726,24 @@ resizeFeedback = function()
 	noticeGuide.Visible = noticeOverflow or (stageOverflow and (feedback.Visible or statusGuide))
 	noticeGuide.Position = UDim2.fromOffset(110, 12 + height + 2)
 	local headerHeight = activeNotice and math.max(Layout.headerHeight, height + (noticeGuide.Visible and 40 or 18)) or Layout.headerHeight
+	if keyboardGuide.Visible then
+		local keyboardTop = 12 + height + (noticeGuide.Visible and 22 or 2)
+		keyboardGuide.Position = UDim2.fromOffset(110, keyboardTop)
+		headerHeight = math.max(headerHeight, keyboardTop + keyboardHeight + 4)
+	end
 	if activeNotice and activeNotice.Size.Y.Offset ~= height then activeNotice.Size = UDim2.new(1, -124, 0, height) end
 	if stage.Position.Y.Offset ~= headerHeight then stage.Position = UDim2.fromOffset(0, headerHeight) end
 	if stage.Size.Y.Offset ~= -headerHeight then stage.Size = UDim2.new(1, 0, 1, -headerHeight) end
 end
 feedback:GetPropertyChangedSignal("AbsoluteSize"):Connect(resizeFeedback)
 scrollHint:GetPropertyChangedSignal("AbsoluteSize"):Connect(resizeFeedback)
+keyboardGuide:GetPropertyChangedSignal("AbsoluteSize"):Connect(resizeFeedback)
 viewportMeasure:GetPropertyChangedSignal("AbsoluteSize"):Connect(resizeFeedback)
 -- Stack the status row, message and clue controls so 320px-wide screens do not overlap.
 local positions, lastViewportHeight
 local function clueInstruction(s, clue, height)
 	local clueTip = clue == "mark" and (isWatch(s) and "시계의 표시를 살펴보고 같은 모양을 골라 주세요" or "뚜껑의 표시와 같은 모양을 골라요") or "수선 자국은 몇 줄일까요?"
-	return (isWatch(s) and "오래된 회중시계 · " or "") .. clueTip .. "\n상하좌우로 밀어서 돌려봐요" .. (height < 280 and "\n옆 여백을 밀어 보기를 봐요" or "") .. "\nF6: 버튼 선택 시도/해제"
+	return (isWatch(s) and "오래된 회중시계 · " or "") .. clueTip .. "\n상하좌우로 밀어서 돌려봐요" .. (height < 280 and "\n옆 여백을 밀어 보기를 봐요" or "")
 end
 local function actionsFitWidth(width)
 	local buttonWidth = math.max(1, width * 0.44 * 0.31 - 14)
@@ -1267,7 +1293,7 @@ render = function()
 				end
 			end
 		else
-			tip.Text = (watch and "오래된 회중시계" or "오르골") .. " · 상하좌우로 밀어서 돌려봐요 · 감정 점수는 가격에 영향이 없어요\nF6: 버튼 선택 시도/해제"
+			tip.Text = (watch and "오래된 회중시계" or "오르골") .. " · 상하좌우로 밀어서 돌려봐요 · 감정 점수는 가격에 영향이 없어요"
 			local function clue(key, name, initial, share)
 				local discovered, shared = state.discovered[key], state.disclosed[key]
 				local caption = not discovered and initial or (shared and (share .. " ✓") or (share .. " 알리기"))

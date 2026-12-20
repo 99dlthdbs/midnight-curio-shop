@@ -75,7 +75,6 @@ local renderTip = luau.load("return function(watch) " .. tipLine .. " end", {env
 for _, watch in { false, true } do
 	renderTip(watch)
 	assert(string.find(tipEnv.tip.Text, "상하좌우로 밀어서 돌려봐요", 1, true))
-	assert(string.find(tipEnv.tip.Text, "F6: 버튼 선택 시도/해제", 1, true))
 	assert(string.find(tipEnv.tip.Text, watch and "오래된 회중시계" or "오르골", 1, true))
 end
 local clueFirst = assert(source:find("local function clueInstruction(", 1, true))
@@ -86,7 +85,6 @@ for _, watch in { false, true } do
 		for _, height in { 200, 260, 508, 568 } do
 			local text = clueInstruction({watch = watch}, clue, height)
 			assert(text:find("상하좌우로 밀어서 돌려봐요", 1, true))
-			assert(text:find("F6: 버튼 선택 시도/해제", 1, true))
 			assert(text:find(clue == "mark" and (watch and "시계의 표시" or "뚜껑의 표시") or "수선 자국", 1, true))
 			assert((text:find("옆 여백", 1, true) ~= nil) == (height < 280))
 		end
