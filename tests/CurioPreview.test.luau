@@ -138,7 +138,7 @@ local env = {PreviewDrag = Drag, preview = preview, stage = stage, UserInputServ
 	Enum = {UserInputType = types, UserInputState = {Cancel = "cancel"}},
 	model = model, previewCamera = {CFrame = roblox.CFrame.new()}, CFrame = roblox.CFrame}
 local first = assert(source:find("local drag = PreviewDrag.new()", 1, true))
-local last = assert(source:find("\nlocal rotationControls =", first, true))
+local last = assert(source:find("\nrotationControls =", first, true))
 luau.load(source:sub(first, last - 1), {environment = env})()
 local outside = {UserInputType = types.Touch, Position = {X = 130, Y = 30}}
 began:fire(outside)
@@ -214,7 +214,7 @@ for _ = 1, 8 do
 end
 
 -- Run the real rotation button callbacks without binding any navigation keys.
-local rotationStart = assert(source:find("local rotationControls =", 1, true))
+local rotationStart = assert(source:find("rotationControls =", 1, true))
 local rotationEnd = assert(source:find("\nlocal tip =", rotationStart, true))
 local buttons, rotationFrame = {}, {}
 local rotationPivot = roblox.CFrame.new(2, 3, 4)
@@ -228,7 +228,7 @@ local rotationEnv = {
 	stage = {Visible = true}, preview = {Visible = true},
 	model = {GetPivot = function() return rotationPivot end, PivotTo = function(_, value) rotationPivot = value end},
 	previewCamera = {CFrame = roblox.CFrame.new()}, CFrame = roblox.CFrame,
-	UDim2 = {new = function(...) return {...} end},
+	UDim2 = {new = function(...) return {...} end, fromOffset = function(...) return {...} end},
 }
 local setRotationBusy = luau.load(source:sub(rotationStart, rotationEnd - 1) .. "\nreturn function(p, r) pending = p recovering = r end", {environment = rotationEnv})()
 rotationFrame.Visible = true
@@ -275,6 +275,28 @@ scrollStage.Visible = false
 selectedNode.AbsolutePosition.Y = 760
 selectedCallback()
 assert(scrollStage.CanvasPosition.Y == 184)
+
+local groupStage = {Visible = true, AbsolutePosition = {Y = 60}, AbsoluteSize = {Y = 260}, CanvasPosition = {Y = 0}, CanvasSize = {Y = {Offset = 800}}}
+local group = {AbsolutePosition = {Y = 230}, AbsoluteSize = {Y = 200}}
+local groupPreview = {AbsolutePosition = {Y = 230}, AbsoluteSize = {Y = 160}}
+local groupNode = {AbsolutePosition = {Y = 386}, AbsoluteSize = {Y = 44}, SelectionGained = {Connect = function(_, fn) selectedCallback = fn end}, IsDescendantOf = function() return true end}
+luau.load(source:sub(selectionStart, selectionEnd - 1), {environment = {node = groupNode, stage = groupStage, rotationControls = group, preview = groupPreview, Vector2 = {new = function(x, y) return {X = x, Y = y} end}}})()
+selectedCallback()
+assert(groupStage.CanvasPosition.Y == 110)
+assert(170 >= groupStage.CanvasPosition.Y and 370 <= groupStage.CanvasPosition.Y + groupStage.AbsoluteSize.Y)
+
+local focusStart = assert(source:find("local function restoredAction(", 1, true))
+local focusEnd = assert(source:find("\nrender = function()", focusStart, true))
+local restoredAction = luau.load(source:sub(focusStart, focusEnd - 1) .. "\nreturn restoredAction")()
+local offerUp = {Active = true, Selectable = true, GetAttribute = function() return false end}
+local answer = {Active = true, Selectable = true, GetAttribute = function() return false end}
+local actionFrame = {FindFirstChild = function(_, name) return ({OfferUp = offerUp, Answer1 = answer})[name] end}
+assert(restoredAction(actionFrame, "OfferUp", nil, nil) == offerUp)
+assert(restoredAction(actionFrame, "MarkTool", nil, "mark") == answer)
+assert(restoredAction(actionFrame, "RepairTool", nil, "repair") == answer)
+assert(restoredAction(actionFrame, "Answer1", "mark", "repair") == nil)
+offerUp.Selectable = false
+assert(restoredAction(actionFrame, "OfferUp", nil, nil) == nil)
 
 -- Exercise the actual open/close function with a reversible camera and controls.
 local camera = {CameraType = "custom", CameraSubject = "subject", CFrame = roblox.CFrame.new(5, 6, 7)}

@@ -10,6 +10,20 @@ function Layout.columns(sideBySide)
 	return 0.5, 0.7, 0.5, 0.96
 end
 
+-- Keep all rotation controls next to the model, including on short screens.
+function Layout.rotationPlacement(positions, sideBySide, tipHeight)
+	local controlHeight = 200
+	local extra = math.max(0, positions.previewTop + controlHeight - positions.previewBottom)
+	if not sideBySide and positions.tipTop >= positions.previewBottom then
+		positions.tipTop += extra
+		positions.actionsTop += extra
+	end
+	positions.canvasHeight = math.max(positions.canvasHeight, positions.previewTop + controlHeight + 12,
+		positions.actionsTop + 84, positions.tipTop + tipHeight + 12)
+	if sideBySide then return 0.16, 0.26, 0.39, 0.16 end
+	return 0.34, 0.60, 0.82, 0.32
+end
+
 -- Heights here are measured text boxes, including padding.
 function Layout.vertical(viewportHeight, purseHeight, speechHeight, showPreview, showControls, showingClue, tipHeight, sideBySide)
 	tipHeight = tipHeight or 40

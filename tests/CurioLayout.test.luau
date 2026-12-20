@@ -1,5 +1,18 @@
 local layout = require("../src/shared/CurioLayout")
 
+for _, width in {320, 568, 874} do
+	for _, clue in {false, true} do
+		local height = 260
+		local side = layout.useSideBySide(width, height, true)
+		local p = layout.vertical(height, 42, 46, true, true, clue, 40, side)
+		local previewX, previewWidth, controlsX, controlsWidth = layout.rotationPlacement(p, side, 40)
+		assert(previewX + previewWidth / 2 < controlsX - controlsWidth / 2)
+		assert(controlsWidth * width >= 44 and p.canvasHeight >= p.previewTop + 200)
+		assert(math.max(p.previewBottom, p.previewTop + 200) - p.previewTop <= height)
+		if not side and p.tipTop >= p.previewBottom then assert(p.tipTop >= p.previewTop + 200) end
+	end
+end
+
 for _, size in { { 260, 70, 180 }, { 320, 42, 80 }, { 320, 70, 180 }, { 342, 42, 46 }, { 402, 42, 46 }, { 402, 42, 80 }, { 568, 42, 80 }, { 900, 42, 46 } } do
 	local height, purse, speech = size[1], size[2], size[3]
 	local p = layout.vertical(height, purse, speech, true, true)

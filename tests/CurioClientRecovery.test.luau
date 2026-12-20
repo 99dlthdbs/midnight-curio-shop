@@ -577,7 +577,7 @@ luau.load(noticeCode .. [[
     assert(not recoveryNotice.Visible and not scrollHint.Visible)
 ]], {environment = noticeEnv})()
 local clickStart = assert(string.find(source, "recoveryNotice.Activated:Connect(function()", 1, true))
-local clickEnd = assert(string.find(source, "\nlocal preview =", clickStart, true))
+local clickEnd = assert(string.find(source, "\npreview =", clickStart, true))
 local clickCode = string.sub(source, clickStart, clickEnd - 1)
 local clickHandler
 local clickEnv = {

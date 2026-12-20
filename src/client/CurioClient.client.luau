@@ -25,7 +25,7 @@ local palette = {
 	muted = Color3.fromRGB(221, 201, 163), teal = Color3.fromRGB(104, 163, 151),
 }
 local pending, recovering = false, false
-local state, invoke, stage
+local state, invoke, stage, rotationControls, preview
 local displayConfirmed = false
 local arrivalMessage = "손님: 안녕하세요! 이 물건 좀 봐 주실래요?"
 local statusMessage, recoveryDetail, retainedSpeech = "", "", nil
@@ -65,6 +65,11 @@ local function makeButton(parent, name, text, callback)
 		if not stage or not stage.Visible or not node:IsDescendantOf(stage) then return end
 		local top = node.AbsolutePosition.Y - stage.AbsolutePosition.Y + stage.CanvasPosition.Y
 		local bottom = top + node.AbsoluteSize.Y
+		if rotationControls and preview and node:IsDescendantOf(rotationControls) then
+			local groupTop = math.min(rotationControls.AbsolutePosition.Y, preview.AbsolutePosition.Y) - stage.AbsolutePosition.Y + stage.CanvasPosition.Y
+			local groupBottom = math.max(rotationControls.AbsolutePosition.Y + rotationControls.AbsoluteSize.Y, preview.AbsolutePosition.Y + preview.AbsoluteSize.Y) - stage.AbsolutePosition.Y + stage.CanvasPosition.Y
+			if groupBottom - groupTop <= stage.AbsoluteSize.Y then top, bottom = groupTop, groupBottom end
+		end
 		local scroll = stage.CanvasPosition.Y
 		if top < scroll then scroll = top elseif bottom > scroll + stage.AbsoluteSize.Y then scroll = bottom - stage.AbsoluteSize.Y end
 		stage.CanvasPosition = Vector2.new(0, math.clamp(scroll, 0, math.max(0, stage.CanvasSize.Y.Offset - stage.AbsoluteSize.Y)))
@@ -187,7 +192,7 @@ recoveryNotice.Activated:Connect(function()
 	end
 end)
 
-local preview = Instance.new("ViewportFrame")
+preview = Instance.new("ViewportFrame")
 preview.Name = "ItemPreview"
 preview.AnchorPoint = Vector2.new(0.5, 0.5)
 preview.Position = UDim2.fromScale(0.5, 0.49)
@@ -395,7 +400,7 @@ UserInputService.InputEnded:Connect(function(input)
 end)
 UserInputService.WindowFocusReleased:Connect(stopDrag)
 
-local rotationControls = Instance.new("Frame")
+rotationControls = Instance.new("Frame")
 rotationControls.Name = "RotationControls"
 rotationControls.BackgroundTransparency = 1
 rotationControls.Visible = false
@@ -414,8 +419,8 @@ for index, direction in directions do
 			* CFrame.fromAxisAngle(previewCamera.CFrame.RightVector, math.rad(direction[4] * 0.5))
 		model:PivotTo(CFrame.new(pivot.Position) * rotation * (pivot - pivot.Position))
 	end)
-	control.Position = UDim2.new((index - 1) % 2 * 0.5, 4, 0, math.floor((index - 1) / 2) * 52)
-	control.Size = UDim2.new(0.5, -8, 0, 44)
+	control.Position = UDim2.fromOffset(0, (index - 1) * 52)
+	control.Size = UDim2.new(1, 0, 0, 44)
 	control.TextSize = 14
 end
 
@@ -681,11 +686,11 @@ local function reflow()
 	local tipHeight = math.max(40, math.ceil(TextService:GetTextSize(tip.Text, tip.TextSize, tip.Font, Vector2.new(tipWidth, 10000)).Y) + 8)
 	positions = Layout.vertical(height, purseHeight, speechHeight, preview.Visible, decline.Visible or found.Visible, selectedClue ~= nil, tipHeight, sideBySide)
 	if preview.Visible then
-		positions.rotationTop = math.max(positions.previewBottom, positions.actionsTop + 72, positions.tipTop + tipHeight) + 12
-		positions.canvasHeight = math.max(positions.canvasHeight, positions.rotationTop + 108)
-		rotationControls.Position = UDim2.new(0.5, 0, 0, positions.rotationTop)
+		local rotationX, rotationWidth
+		previewX, previewWidth, rotationX, rotationWidth = Layout.rotationPlacement(positions, sideBySide, tipHeight)
+		rotationControls.Position = UDim2.new(rotationX, 0, 0, positions.previewTop)
 		rotationControls.AnchorPoint = Vector2.new(0.5, 0)
-		rotationControls.Size = UDim2.new(0.96, 0, 0, 96)
+		rotationControls.Size = UDim2.new(rotationWidth, 0, 0, 200)
 	end
 	speech.Position = UDim2.new(0.5, 0, 0, positions.speechTop)
 	speech.Size = UDim2.fromOffset(speechWidth, speechHeight)
@@ -1090,9 +1095,25 @@ local function button(name, text, callback, accent)
 	node.BackgroundColor3 = accent and palette.gold or palette.cream
 	return node
 end
+local function restoredAction(actionsFrame, selectedName, selectedAnswerClue, clue)
+	if not selectedName then return nil end
+	local name = selectedName
+	if (name == "MarkTool" and clue == "mark") or (name == "RepairTool" and clue == "repair") then
+		name = "Answer1"
+	elseif selectedAnswerClue and selectedAnswerClue ~= clue then
+		return nil
+	end
+	local target = actionsFrame:FindFirstChild(name)
+	if target and target.Active and target.Selectable and not target:GetAttribute("Unavailable") then return target end
+	return nil
+end
 render = function()
 	local selected = GuiService.SelectedObject
-	if selected and (selected:IsDescendantOf(actions) or (state.phase ~= "inspect" and selected:IsDescendantOf(rotationControls))) then
+	local selectedName, selectedAnswerClue
+	if selected and selected:IsDescendantOf(actions) then
+		selectedName, selectedAnswerClue = selected.Name, selected:GetAttribute("AnswerClue")
+		GuiService.SelectedObject = nil
+	elseif selected and state.phase ~= "inspect" and selected:IsDescendantOf(rotationControls) then
 		GuiService.SelectedObject = stage.Visible and close or nil
 	end
 	for _, node in actions:GetChildren() do if node:IsA("GuiObject") then node:Destroy() end end
@@ -1124,6 +1145,7 @@ render = function()
 			for index, option in options do
 				local choice = button("Answer" .. index, option[1], function() invoke("answer", { clue = selectedClue, answer = option[2] }) end)
 				choice.LayoutOrder = index
+				choice:SetAttribute("AnswerClue", selectedClue)
 				if selectedClue == "mark" and not watch then
 					choice:SetAttribute("HasSymbols", true)
 					choice.TextSize = 14
@@ -1182,6 +1204,9 @@ render = function()
 		button("Done", "가게로 돌아가기", function() setOpen(false) end, true)
 	end
 	reflow()
+	if selectedName and stage.Visible then
+		GuiService.SelectedObject = (not pending and not recovering and restoredAction(actions, selectedName, selectedAnswerClue, selectedClue)) or close
+	end
 end
 reflow()
 invoke("get")
