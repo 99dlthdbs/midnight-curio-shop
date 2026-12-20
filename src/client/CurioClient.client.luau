@@ -228,16 +228,84 @@ end
 local counterWatch = watchModel:Clone()
 counterWatch.Name = "PersonalPocketWatch"
 counterWatch:PivotTo(CFrame.new(0, 4.25, -9))
-local counterMusicBox
-local function updateCounter(watch, hideForPreview)
-	if not counterMusicBox then counterMusicBox = workspace:FindFirstChild("MusicBox") end
-	if counterMusicBox then
-		for _, node in counterMusicBox:GetDescendants() do
-			if node:IsA("BasePart") then node.LocalTransparencyModifier = (watch or hideForPreview) and 1 or 0 end
+local counterMusicBox, counterAdded, counterRemoving
+local counterOriginal = {}
+local counterHidden, counterDisposed = false, false
+local function restoreCounterPart(node)
+	local original = counterOriginal[node]
+	if original == nil then return end
+	counterOriginal[node] = nil
+	pcall(function() node.LocalTransparencyModifier = original end)
+end
+local function hideCounterPart(node)
+	if node:IsA("BasePart") and counterOriginal[node] == nil then
+		counterOriginal[node] = node.LocalTransparencyModifier
+		node.LocalTransparencyModifier = 1
+	end
+end
+local function releaseCounter()
+	if counterAdded then counterAdded:Disconnect() counterAdded = nil end
+	if counterRemoving then counterRemoving:Disconnect() counterRemoving = nil end
+	for node in pairs(counterOriginal) do restoreCounterPart(node) end
+	counterMusicBox = nil
+end
+local function refreshCounter()
+	if counterDisposed then return end
+	local current = workspace:FindFirstChild("MusicBox")
+	if current ~= counterMusicBox then
+		releaseCounter()
+		counterMusicBox = current
+		if current then
+			counterAdded = current.DescendantAdded:Connect(function(node)
+				if counterMusicBox == current and counterHidden and node:IsDescendantOf(current) then hideCounterPart(node) end
+			end)
+			counterRemoving = current.DescendantRemoving:Connect(function(node)
+				task.defer(function()
+					if counterMusicBox and counterHidden and node:IsDescendantOf(counterMusicBox) then return end
+					restoreCounterPart(node)
+				end)
+			end)
 		end
 	end
+	if counterHidden and counterMusicBox then
+		for _, node in counterMusicBox:GetDescendants() do hideCounterPart(node) end
+	else
+		for node in pairs(counterOriginal) do restoreCounterPart(node) end
+	end
+end
+local function updateCounter(watch, hideForPreview)
+	if counterDisposed then return end
+	counterHidden = not not (watch or hideForPreview)
+	refreshCounter()
 	counterWatch.Parent = watch and not hideForPreview and workspace or nil
 end
+local counterChildAdded = workspace.ChildAdded:Connect(function(node)
+	if node.Name == "MusicBox" then refreshCounter() end
+end)
+local counterChildRemoved = workspace.ChildRemoved:Connect(function(node)
+	if node == counterMusicBox then refreshCounter() end
+end)
+local counterGuiDestroying, counterScriptDestroying, counterGuiAncestry, counterScriptAncestry
+local function disposeCounter()
+	if counterDisposed then return end
+	counterDisposed = true
+	counterChildAdded:Disconnect()
+	counterChildRemoved:Disconnect()
+	if counterGuiDestroying then counterGuiDestroying:Disconnect() end
+	if counterScriptDestroying then counterScriptDestroying:Disconnect() end
+	if counterGuiAncestry then counterGuiAncestry:Disconnect() end
+	if counterScriptAncestry then counterScriptAncestry:Disconnect() end
+	releaseCounter()
+	counterWatch:Destroy()
+end
+counterGuiDestroying = gui.Destroying:Connect(disposeCounter)
+counterScriptDestroying = script.Destroying:Connect(disposeCounter)
+counterGuiAncestry = gui.AncestryChanged:Connect(function()
+	if gui.Parent == nil then disposeCounter() end
+end)
+counterScriptAncestry = script.AncestryChanged:Connect(function()
+	if script.Parent == nil then disposeCounter() end
+end)
 local previewCamera = Instance.new("Camera")
 previewCamera.Name = "AppraisalCamera"
 previewCamera.FieldOfView = 50
