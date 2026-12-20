@@ -56,6 +56,28 @@ end
 local waitingState = {phase = "waiting", itemId = "musicBox", discovered = {mark = false, repair = false}}
 local inspectState = {phase = "inspect", itemId = "musicBox", discovered = {mark = false, repair = false}}
 
+-- Both required instructions precede the story after a confirmed start.
+for _, item in {"musicBox", "pocketWatch"} do
+    local waiting = rules.newState(true)
+    waiting.itemId = item
+    local started = rules.newState(true)
+    started.itemId = item
+    local ok, message = rules.apply(started, "start")
+    assert(ok)
+    scenario(function(action)
+        if action == "get" then return {ok = true, state = waiting} end
+        return {ok = true, state = started, message = message}
+    end, [[
+        invoke("get")
+        invoke("start")
+        local item = ]] .. string.format("%q", item) .. [[
+        local instruction = item == "musicBox" and "손님의 오르골을 살펴보세요." or "손님의 오래된 회중시계를 살펴보세요."
+        local disclosure = "찾은 단서를 손님에게 알려주면 원하는 가격이 달라질 수 있어요."
+        local story = item == "musicBox" and "이 오르골 소리를 들으며 잠들곤 했어요." or "이 시계는 소중한 약속을 떠올리게 해요."
+        assert(speech.Text == instruction .. "\n" .. disclosure .. "\n" .. story)
+    ]])
+end
+
 -- Customer stories are transient client text tied to a confirmed start snapshot.
 for _, item in {"musicBox", "pocketWatch", "legacy", "unknown"} do
     local id = item == "legacy" and nil or item
