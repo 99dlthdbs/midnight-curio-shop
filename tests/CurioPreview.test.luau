@@ -62,7 +62,7 @@ local resizeEnv = {
 	Vector2 = {new = function(x, y) return {X = x, Y = y} end},
 }
 resizeEnv.reflow = function() resizeEnv.positions = layoutModule.vertical(278, 42, 80, true, true, false, 40, true) end
-local setResizeBusy = luau.load(source:sub(resizeStart, resizeEnd - 1) .. "\nreturn function(p, r) pending = p recovering = r end", {environment = resizeEnv})()
+local setResizeBusy = luau.load(source:sub(resizeStart, resizeEnd - 1) .. "\nreturn function(p, r, manual) pending = p recovering = r if manual ~= nil then viewScrollRevision = manual and 0 or scrollRevision end end", {environment = resizeEnv})()
 resizeCallback()
 assert(resizeStage.CanvasPosition.Y == 62)
 resizeStage.CanvasPosition.Y = 150
@@ -75,6 +75,15 @@ assert(resizeStage.CanvasPosition.Y == 74)
 setResizeBusy(false, true)
 resizeCallback()
 assert(resizeStage.CanvasPosition.Y == 74)
+for _, busy in { {true, false}, {false, true} } do
+	resizeStage.CanvasPosition.Y = 74
+	setResizeBusy(busy[1], busy[2], false)
+	resizeCallback()
+	assert(resizeStage.CanvasPosition.Y == 74, "resize while waiting must not refocus automatically")
+end
+setResizeBusy(false, false, false)
+resizeCallback()
+assert(resizeStage.CanvasPosition.Y ~= 74, "automatic refocus resumes after waiting")
 local function signal()
 	local result = {}
 	function result:Connect(fn) self.fn = fn end

@@ -664,7 +664,7 @@ stage:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
 		and Layout.actionsIntersectViewport(positions, lastViewportHeight, oldScroll)
 	reflow()
 	local userScrolled = viewScrollRevision == nil or scrollRevision ~= viewScrollRevision
-	if stage.Visible and positions and Layout.shouldRefocusOnResize(rowWasVisible, selectedClue ~= nil, userScrolled) then
+	if stage.Visible and positions and not pending and not recovering and Layout.shouldRefocusOnResize(rowWasVisible, selectedClue ~= nil, userScrolled) then
 		local offset = Layout.ensureActionsVisible(positions, stage.AbsoluteSize.Y, stage.CanvasPosition.Y, selectedClue ~= nil)
 		stage.CanvasPosition = Vector2.new(0, offset)
 		viewScrollRevision = scrollRevision
