@@ -464,19 +464,29 @@ local noticeEnd = assert(string.find(source, "local purse =", noticeStart, true)
 local noticeCode = string.sub(source, noticeStart, noticeEnd - 1)
 local noticeEnv = {
     stage = { Visible = true, CanvasSize = { Y = { Offset = 600 } }, AbsoluteSize = { Y = 260 } },
-    recovering = false, pending = false, statusMessage = "", recoveryNotice = {}, scrollHint = {}, feedback = {},
+    recovering = false, pending = false, statusMessage = "", recoveryNotice = {}, scrollHint = {}, scrollHintText = {}, feedback = {},
+    Vector2 = {zero = 0},
 }
 luau.load(noticeCode .. [[
     updateHeaderNotice()
     assert(scrollHint.Visible and not recoveryNotice.Visible)
+    state = {phase = "inspect"}
+    updateHeaderNotice()
+    assert(scrollHintText.Text == "옆 여백을 밀어 물건과 도구를 봐요")
     pending = true
     feedback.Visible = true
     updateHeaderNotice()
-    assert(not feedback.Visible and scrollHint.Visible and string.find(scrollHint.Text, "처리하고 있어요", 1, true))
+    assert(not feedback.Visible and scrollHint.Visible and string.find(scrollHintText.Text, "처리하고 있어요", 1, true))
     pending = false
     statusMessage = "다시 제안해 봐요."
     updateHeaderNotice()
-    assert(scrollHint.Visible and scrollHint.Text == statusMessage)
+    assert(scrollHint.Visible and scrollHintText.Text == statusMessage and scrollHint.CanvasPosition == 0)
+    scrollHint.CanvasPosition = 20
+    updateHeaderNotice()
+    assert(scrollHint.CanvasPosition == 20)
+    statusMessage = "진행을 확인했어요."
+    updateHeaderNotice()
+    assert(scrollHintText.Text == statusMessage and scrollHint.CanvasPosition == 0)
     recovering = true
     feedback.Visible = true
     updateHeaderNotice()

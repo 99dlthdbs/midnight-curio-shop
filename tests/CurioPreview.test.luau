@@ -25,6 +25,65 @@ for _, watch in { false, true } do
 		end
 	end
 end
+local fitFirst = assert(source:find("local function actionsFitWidth(", 1, true))
+local fitLast = assert(source:find("\nlocal function reflow()", fitFirst, true))
+local measuredWidth, injectedHeight = 0, 59
+local nodes = {}
+for _, label in { "표시 찾기", "자국 찾기", "가격 정하기 →", "● ◆ ●", "세 줄" } do
+	table.insert(nodes, {Text = label, TextSize = 16, Font = "GothamBold", IsA = function(_, class) return class == "TextButton" end})
+end
+local fitEnv = {
+	actions = {GetChildren = function() return nodes end},
+	TextService = {GetTextSize = function(_, _, _, _, bounds) measuredWidth = bounds.X return {Y = injectedHeight} end},
+	Vector2 = {new = function(x, y) return {X = x, Y = y} end},
+}
+local actionsFitWidth = luau.load(source:sub(fitFirst, fitLast - 1) .. "\nreturn actionsFitWidth", {environment = fitEnv})()
+assert(actionsFitWidth(700))
+assert(math.abs(measuredWidth - (700 * 0.44 * 0.31 - 14)) < 0.001)
+injectedHeight = 61
+assert(not actionsFitWidth(700))
+assert(not (require("../src/shared/CurioLayout").useSideBySide(700, 342, true) and actionsFitWidth(700)))
+-- Exercise the actual resize callback after a manually scrolled landscape view.
+local layoutModule = require("../src/shared/CurioLayout")
+local resizeStart = assert(source:find('stage:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()', 1, true))
+local resizeEnd = assert(source:find('\nstage:GetPropertyChangedSignal("CanvasPosition")', resizeStart, true))
+local resizeCallback
+local resizeStage = {Visible = true, AbsoluteSize = {Y = 278}, CanvasPosition = {Y = 74}}
+function resizeStage:GetPropertyChangedSignal(name)
+	assert(name == "AbsoluteSize")
+	return {Connect = function(_, fn) resizeCallback = fn end}
+end
+local resizeEnv = {
+	stage = resizeStage, Layout = layoutModule,
+	positions = layoutModule.vertical(342, 42, 80, true, true, false, 40, true), lastViewportHeight = 342,
+	viewScrollRevision = 0, scrollRevision = 1, pending = false, recovering = false,
+	speech = {TextSize = 16, Font = "GothamBold"},
+	TextService = {GetTextSize = function() return {Y = 20} end},
+	Vector2 = {new = function(x, y) return {X = x, Y = y} end},
+}
+resizeEnv.reflow = function() resizeEnv.positions = layoutModule.vertical(278, 42, 80, true, true, false, 40, true) end
+local setResizeBusy = luau.load(source:sub(resizeStart, resizeEnd - 1) .. "\nreturn function(p, r, manual) pending = p recovering = r if manual ~= nil then viewScrollRevision = manual and 0 or scrollRevision end end", {environment = resizeEnv})()
+resizeCallback()
+assert(resizeStage.CanvasPosition.Y == 62)
+resizeStage.CanvasPosition.Y = 150
+resizeCallback()
+assert(resizeStage.CanvasPosition.Y == 150)
+resizeStage.CanvasPosition.Y = 74
+setResizeBusy(true, false)
+resizeCallback()
+assert(resizeStage.CanvasPosition.Y == 74)
+setResizeBusy(false, true)
+resizeCallback()
+assert(resizeStage.CanvasPosition.Y == 74)
+for _, busy in { {true, false}, {false, true} } do
+	resizeStage.CanvasPosition.Y = 74
+	setResizeBusy(busy[1], busy[2], false)
+	resizeCallback()
+	assert(resizeStage.CanvasPosition.Y == 74, "resize while waiting must not refocus automatically")
+end
+setResizeBusy(false, false, false)
+resizeCallback()
+assert(resizeStage.CanvasPosition.Y ~= 74, "automatic refocus resumes after waiting")
 local function signal()
 	local result = {}
 	function result:Connect(fn) self.fn = fn end

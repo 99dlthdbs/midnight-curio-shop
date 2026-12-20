@@ -103,3 +103,71 @@ for _, height in {200, 260, 508, 568} do
 		if height <= 500 then assert(normal.previewTop >= normal.tipTop + tipHeight) end
 	end
 end
+
+-- A wide, short view keeps the rotating model beside the selected tools.
+assert(layout.useSideBySide(874, 342, true))
+assert(not layout.useSideBySide(699, 342, true))
+assert(not layout.useSideBySide(874, 501, true))
+assert(not layout.useSideBySide(874, 342, false))
+local previewX, previewWidth, actionsX, actionsWidth = layout.columns(true)
+assert(previewX - previewWidth / 2 >= 0)
+assert(previewX + previewWidth / 2 < actionsX - actionsWidth / 2)
+assert(actionsX + actionsWidth / 2 <= 1)
+for _, clue in { false, true } do
+	local p = layout.vertical(342, 42, 46, true, true, clue, 80, true)
+	local scroll = layout.initialOffset(p, 342)
+	assert(p.speechTop >= scroll and p.speechTop + 46 <= scroll + 342)
+	assert(p.previewTop >= scroll and p.previewBottom <= scroll + 342)
+	assert(p.actionsTop >= scroll and p.actionsTop + 72 <= scroll + 342)
+	assert(p.tipTop >= p.actionsTop + 72 and p.canvasHeight >= p.tipTop + 80)
+	local afterScroll = layout.ensureActionsVisible(p, 342, p.canvasHeight - 342, clue)
+	assert(p.previewTop >= afterScroll and p.previewBottom <= afterScroll + 342)
+end
+for _, height in { 200, 260, 342 } do
+	local p = layout.vertical(height, 70, 180, true, true, true, 170, true)
+	assert(p.canvasHeight >= p.previewBottom and p.canvasHeight >= p.tipTop + 170)
+	local offset = layout.ensureActionsVisible(p, height, 0, true)
+	assert(p.previewTop >= offset and p.previewBottom <= offset + height)
+	assert(p.actionsTop >= offset and p.actionsTop + 72 <= offset + height)
+end
+
+-- Preserve the start of the message while revealing as much of the preview as possible.
+local clippedPreview = layout.vertical(342, 42, 100, true, true, false, 80, true)
+assert(clippedPreview.previewTop == 232 and clippedPreview.previewBottom == 392)
+local corrected = layout.initialOffset(clippedPreview, 342)
+assert(corrected == 50 and clippedPreview.speechTop >= corrected)
+assert(clippedPreview.previewBottom <= corrected + 342)
+local longSpeech = layout.vertical(342, 42, 180, true, true, false, 80, true)
+local longOffset = layout.initialOffset(longSpeech, 342)
+assert(longOffset == longSpeech.speechTop and longSpeech.previewBottom > longOffset + 342)
+assert(longSpeech.canvasHeight > 342)
+local rotatedLong = layout.vertical(260, 42, 180, true, true, true, 80, true)
+local focusedLong = layout.ensureActionsVisible(rotatedLong, 260, longOffset, true)
+assert(rotatedLong.previewTop >= focusedLong and rotatedLong.previewBottom <= focusedLong + 260)
+assert(not layout.shouldRefocusOnResize(true, true, true))
+
+-- Users can scroll to the whole model and action row when both cannot fit initially.
+for _, dimensions in { {874, 342, 180}, {699, 342, 100}, {390, 700, 100} } do
+	local width, height, speechHeight = dimensions[1], dimensions[2], dimensions[3]
+	local side = layout.useSideBySide(width, height, true)
+	for _, clue in {false, true} do
+		local p = layout.vertical(height, 42, speechHeight, true, true, clue, 80, side)
+		local initial = layout.initialOffset(p, height)
+		assert(initial <= p.speechTop)
+		local maxScroll = math.max(0, p.canvasHeight - height)
+		local previewScroll = math.clamp(p.previewBottom - height, 0, maxScroll)
+		assert(p.previewTop >= previewScroll and p.previewBottom <= previewScroll + height)
+		local actionScroll = layout.ensureActionsVisible(p, height, previewScroll, clue)
+		assert(p.actionsTop >= actionScroll and p.actionsTop + 72 <= actionScroll + height)
+		assert(not layout.shouldRefocusOnResize(true, clue, true))
+	end
+end
+
+-- A resize only corrects a clipped first line, never a deliberately deeper scroll.
+local phone = layout.vertical(278, 42, 80, true, true, false, 40, true)
+assert(phone.speechTop == 62)
+assert(layout.revealClippedFirstLine(phone, 74, 20) == 62)
+assert(layout.revealClippedFirstLine(phone, 69, 20) == 69)
+assert(layout.revealClippedFirstLine(phone, 90, 20) == 90)
+assert(layout.revealClippedFirstLine(phone, 150, 20) == 150)
+assert(layout.revealClippedFirstLine(phone, 0, 20) == 0)

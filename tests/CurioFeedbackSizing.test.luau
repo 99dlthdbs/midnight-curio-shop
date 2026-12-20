@@ -8,6 +8,9 @@ local env = {
     feedback = { Visible = true, AbsoluteSize = { X = 196 }, Size = { Y = { Offset = 42 } } },
     feedbackText = { Text = "자국, 다시 살펴봐요!\n★ 별 표시 발견!\n손님: 별 모양을 찾았네요!", TextSize = 14, Font = "GothamBold" },
     feedbackNumber = 0, feedbackPersistent = false, noticeGuide = {},
+    scrollHint = { Visible = false, AbsoluteSize = { X = 196 }, Size = { Y = { Offset = 42 } } },
+    scrollHintText = { Text = "복구 상태", TextSize = 14, Font = "GothamBold" },
+    pending = false, statusMessage = "복구 상태",
     viewportMeasure = { AbsoluteSize = { Y = 200 } },
     stage = { Position = { Y = { Offset = 60 } }, Size = { Y = { Offset = -60 } }, CanvasPosition = 178, CanvasSize = { Y = { Offset = 500 } }, AbsoluteSize = { Y = 96 } },
     Layout = { headerHeight = 60 },
@@ -17,7 +20,7 @@ local env = {
         fromOffset = function(_, y) return { Y = { Offset = y } } end,
     },
     TextService = { GetTextSize = function(_, text, size, font, bounds)
-        assert(string.find(text, "별 모양을 찾았네요", 1, true) and size == 14 and font == "GothamBold")
+        assert((string.find(text, "별 모양을 찾았네요", 1, true) or text == "복구 상태") and size == 14 and font == "GothamBold")
         measuredWidth = bounds.X
         return { Y = measuredHeight }
     end },
@@ -79,4 +82,37 @@ resize()
 assert(env.feedback.Size.Y.Offset == 42 and env.stage.Position.Y.Offset == 60 and env.stage.CanvasPosition == 178)
 assert(env.feedback.CanvasSize.Y.Offset == priorCanvasHeight and env.feedback.CanvasPosition == 31)
 assert(not env.noticeGuide.Visible)
+-- Long status remains scrollable while the stage has its own visible guide.
+env.scrollHint.Visible = true
+env.scrollHint.CanvasPosition = 7
+measuredHeight = 170
+resize()
+assert(env.scrollHint.Size.Y.Offset == 64 and env.scrollHint.CanvasSize.Y.Offset == 182)
+assert(env.scrollHint.CanvasPosition == 7 and env.stage.CanvasPosition == 178)
+assert(env.noticeGuide.Visible and env.noticeGuide.Text == "안내 안, 화면 옆 밀어 더 보기")
+assert(env.stage.Position.Y.Offset >= env.noticeGuide.Position.Y.Offset + 20)
+measuredHeight = 28
+resize()
+assert(env.noticeGuide.Visible and env.noticeGuide.Text == "화면 옆을 밀어 더 보기")
+env.stage.CanvasSize.Y.Offset = 80
+measuredHeight = 170
+resize()
+assert(env.noticeGuide.Visible and env.noticeGuide.Text == "안내 안을 밀어 더 보기")
+measuredHeight = 28
+resize()
+assert(not env.noticeGuide.Visible and env.stage.Position.Y.Offset == 60)
+-- Injected extreme status, not a measurement of a real message or font.
+env.viewportMeasure.AbsoluteSize.Y = 402
+env.stage.CanvasSize.Y.Offset = 500
+env.stage.AbsoluteSize.Y = 342
+measuredHeight = 300
+resize()
+assert(env.scrollHint.Size.Y.Offset == 266 and env.scrollHint.CanvasSize.Y.Offset == 312)
+assert(402 + env.stage.Size.Y.Offset == 96)
+local p = layout.vertical(96, 42, 100, true, true, false, 80, true)
+local top = math.clamp(p.previewTop, 0, p.canvasHeight - 96)
+local bottom = math.clamp(p.previewBottom - 96, 0, p.canvasHeight - 96)
+assert(p.previewBottom - p.previewTop == 160 and p.previewBottom > top + 96)
+assert(p.previewTop < bottom and p.previewBottom <= bottom + 96)
+assert(env.noticeGuide.Visible and env.scrollHint.CanvasPosition == 7 and env.stage.CanvasPosition == 178)
 print("CurioFeedback: bounded header, complete scroll canvas and rotation passed with text service doubles")
