@@ -1,12 +1,33 @@
 local Layout = {}
 Layout.headerHeight = 60
 
+function Layout.useSideBySide(width, height, showPreview)
+	return showPreview and width >= 700 and height <= 500
+end
+
+function Layout.columns(sideBySide)
+	if sideBySide then return 0.25, 0.44, 0.75, 0.44 end
+	return 0.5, 0.7, 0.5, 0.96
+end
+
 -- Heights here are measured text boxes, including padding.
-function Layout.vertical(viewportHeight, purseHeight, speechHeight, showPreview, showControls, showingClue, tipHeight)
+function Layout.vertical(viewportHeight, purseHeight, speechHeight, showPreview, showControls, showingClue, tipHeight, sideBySide)
 	tipHeight = tipHeight or 40
 	local speechTop = 12 + purseHeight + 8
 	local controlsTop = speechTop + speechHeight + 8
 	local contentTop = controlsTop + (showControls and 54 or 0)
+	if showPreview and sideBySide then
+		local previewTop = contentTop + 8
+		local previewBottom = previewTop + 160
+		local actionsTop = previewTop
+		local tipTop = actionsTop + 76
+		return {
+			speechTop = speechTop, controlsTop = controlsTop,
+			previewTop = previewTop, previewBottom = previewBottom,
+			tipTop = tipTop, actionsTop = actionsTop, sideBySide = true,
+			canvasHeight = math.max(viewportHeight, previewBottom + 12, tipTop + tipHeight + 12),
+		}
+	end
 	-- Keep the action row in the initial viewport on short landscape screens.
 	if showPreview and viewportHeight <= 500 and not showingClue then
 		local actionsTop = contentTop + 8
@@ -46,7 +67,7 @@ function Layout.actionsIntersectViewport(positions, viewportHeight, scroll)
 end
 
 function Layout.initialOffset(positions, viewportHeight)
-	local clipped = positions.actionsTop + 72 - viewportHeight
+	local clipped = (positions.sideBySide and positions.previewBottom or positions.actionsTop + 72) - viewportHeight
 	-- A small correction reveals the row without skipping a long introduction.
 	if clipped > 0 and clipped <= 48 then
 		return math.clamp(clipped, 0, math.max(0, positions.canvasHeight - viewportHeight))
@@ -69,6 +90,11 @@ end
 function Layout.ensureActionsVisible(positions, viewportHeight, currentScroll, showingClue)
 	local maxScroll = math.max(0, positions.canvasHeight - viewportHeight)
 	local current = math.clamp(currentScroll, 0, maxScroll)
+	if positions.sideBySide and viewportHeight >= positions.previewBottom - positions.previewTop then
+		if positions.previewTop >= current and positions.previewBottom <= current + viewportHeight then return current end
+		if positions.previewTop < current then return math.clamp(positions.previewTop, 0, maxScroll) end
+		return math.clamp(positions.previewBottom - viewportHeight, 0, maxScroll)
+	end
 	if positions.actionsTop >= current and positions.actionsTop + 72 <= current + viewportHeight then return current end
 	if showingClue and positions.actionsTop + 72 - positions.previewTop <= viewportHeight then
 		return math.clamp(positions.previewTop, 0, maxScroll)

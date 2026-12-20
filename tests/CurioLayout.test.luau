@@ -103,3 +103,30 @@ for _, height in {200, 260, 508, 568} do
 		if height <= 500 then assert(normal.previewTop >= normal.tipTop + tipHeight) end
 	end
 end
+
+-- A wide, short view keeps the rotating model beside the selected tools.
+assert(layout.useSideBySide(874, 342, true))
+assert(not layout.useSideBySide(699, 342, true))
+assert(not layout.useSideBySide(874, 501, true))
+assert(not layout.useSideBySide(874, 342, false))
+local previewX, previewWidth, actionsX, actionsWidth = layout.columns(true)
+assert(previewX - previewWidth / 2 >= 0)
+assert(previewX + previewWidth / 2 < actionsX - actionsWidth / 2)
+assert(actionsX + actionsWidth / 2 <= 1)
+for _, clue in { false, true } do
+	local p = layout.vertical(342, 42, 46, true, true, clue, 80, true)
+	local scroll = layout.initialOffset(p, 342)
+	assert(p.speechTop >= scroll and p.speechTop + 46 <= scroll + 342)
+	assert(p.previewTop >= scroll and p.previewBottom <= scroll + 342)
+	assert(p.actionsTop >= scroll and p.actionsTop + 72 <= scroll + 342)
+	assert(p.tipTop >= p.actionsTop + 72 and p.canvasHeight >= p.tipTop + 80)
+	local afterScroll = layout.ensureActionsVisible(p, 342, p.canvasHeight - 342, clue)
+	assert(p.previewTop >= afterScroll and p.previewBottom <= afterScroll + 342)
+end
+for _, height in { 200, 260, 342 } do
+	local p = layout.vertical(height, 70, 180, true, true, true, 170, true)
+	assert(p.canvasHeight >= p.previewBottom and p.canvasHeight >= p.tipTop + 170)
+	local offset = layout.ensureActionsVisible(p, height, 0, true)
+	assert(p.previewTop >= offset and p.previewBottom <= offset + height)
+	assert(p.actionsTop >= offset and p.actionsTop + 72 <= offset + height)
+end
