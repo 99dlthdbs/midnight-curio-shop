@@ -229,14 +229,14 @@ local counterWatch = watchModel:Clone()
 counterWatch.Name = "PersonalPocketWatch"
 counterWatch:PivotTo(CFrame.new(0, 4.25, -9))
 local counterMusicBox
-local function updateCounter(watch)
+local function updateCounter(watch, hideForPreview)
 	if not counterMusicBox then counterMusicBox = workspace:FindFirstChild("MusicBox") end
 	if counterMusicBox then
 		for _, node in counterMusicBox:GetDescendants() do
-			if node:IsA("BasePart") then node.LocalTransparencyModifier = watch and 1 or 0 end
+			if node:IsA("BasePart") then node.LocalTransparencyModifier = (watch or hideForPreview) and 1 or 0 end
 		end
 	end
-	counterWatch.Parent = watch and workspace or nil
+	counterWatch.Parent = watch and not hideForPreview and workspace or nil
 end
 local previewCamera = Instance.new("Camera")
 previewCamera.Name = "AppraisalCamera"
@@ -316,6 +316,7 @@ local function setOpen(open)
 	viewScrollRevision = nil
 	stage.Visible = open
 	if syncFeedbackVisibility then syncFeedbackVisibility() end
+	updateCounter(isWatch(state), open and state and state.phase == "inspect")
 	if open then stage.CanvasPosition = Vector2.zero end
 	if open then
 		task.defer(function()
@@ -844,7 +845,7 @@ render = function()
 		decline.Visible = state.phase == "inspect" or state.phase == "negotiate" or state.phase == "counter"
 	decline.Text = selectedClue and "← 도구" or "안 살래요"
 	local watch = isWatch(state)
-	updateCounter(watch)
+	updateCounter(watch, stage.Visible and state.phase == "inspect")
 	model = watch and watchModel or musicModel
 	if watch then
 		musicModel.Parent = nil
