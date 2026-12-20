@@ -4,6 +4,14 @@ local luau = require("@lune/luau")
 local roblox = require("@lune/roblox")
 local Drag = require("../src/shared/CurioPreviewDrag")
 local source = fs.readFile("src/client/CurioClient.client.luau")
+local tipLine = assert(source:match('(tip%.Text = %(watch and [^\n]+)'))
+local tipEnv = {tip = {}}
+local renderTip = luau.load("return function(watch) " .. tipLine .. " end", {environment = tipEnv})()
+for _, watch in { false, true } do
+	renderTip(watch)
+	assert(string.find(tipEnv.tip.Text, "상하좌우로 밀어서 돌려봐요", 1, true))
+	assert(string.find(tipEnv.tip.Text, watch and "오래된 회중시계" or "오르골", 1, true))
+end
 local function signal()
 	local result = {}
 	function result:Connect(fn) self.fn = fn end

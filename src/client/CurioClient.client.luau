@@ -984,7 +984,7 @@ render = function()
 				end
 			end
 		else
-			tip.Text = (watch and "오래된 회중시계" or "오르골") .. " · 밀어서 돌려봐요 · 감정 점수는 가격에 영향이 없어요"
+			tip.Text = (watch and "오래된 회중시계" or "오르골") .. " · 상하좌우로 밀어서 돌려봐요 · 감정 점수는 가격에 영향이 없어요"
 			local function clue(key, name, initial, share)
 				local discovered, shared = state.discovered[key], state.disclosed[key]
 				local caption = not discovered and initial or (shared and (share .. " ✓") or (share .. " 알리기"))
