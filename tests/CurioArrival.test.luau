@@ -30,6 +30,11 @@ local function scenario()
 	local original = {DescendantAdded = signal(), DescendantRemoving = signal(), AncestryChanged = signal()}
 	originalPart.owner = original
 	function original:IsA(class) return class == "Model" end
+	function original:FindFirstChild(name)
+		if name == "Body" and not self.missingBody then return originalPart end
+		if name == "Head" and not self.missingHead then return originalPart end
+		if name == "Hair" and not self.missingHair then return originalPart end
+	end
 	function original:Clone() return copy end
 	function original:GetDescendants() return {originalPart} end
 	function original:GetPivot() return 4 end
@@ -84,16 +89,76 @@ assert(not c.arrival:isActive() and c.part.LocalTransparencyModifier == 0.4 and 
 local d = scenario()
 assert(d.arrival:start())
 d.original.removed = true
+d.world.original = nil
 d.original.AncestryChanged:fire()
-assert(not d.arrival:isActive() and d.part.LocalTransparencyModifier == 0.4)
+assert(d.arrival:isActive() and d.part.LocalTransparencyModifier == 0.4)
+local replacement = scenario()
+d.world.original = replacement.original
+d.delayed[2]()
+assert(d.arrival:isActive() and replacement.part.LocalTransparencyModifier == 1)
+d.arrival:finish()
+assert(replacement.part.LocalTransparencyModifier == 0.4)
 local e = scenario()
-e.env.TweenService.Create = function() error("cannot animate") end
-assert(not e.arrival:start() and not e.arrival:isActive() and e.part.LocalTransparencyModifier == 0.4 and e.clone.destroyed)
+local originalCreate, creationAttempts = e.env.TweenService.Create, 0
+e.env.TweenService.Create = function(...)
+	creationAttempts += 1
+	if creationAttempts == 1 then error("temporary failure") end
+	return originalCreate(...)
+end
+assert(e.arrival:start() and e.arrival:isActive() and e.part.LocalTransparencyModifier == 0.4 and e.clone.destroyed)
+e.delayed[2]()
+assert(e.arrival:isActive() and creationAttempts == 2 and e.part.LocalTransparencyModifier == 1)
+e.arrival:finish()
+assert(e.part.LocalTransparencyModifier == 0.4)
 local f = scenario()
 f.world.original = nil
-assert(not f.arrival:start() and not f.arrival:isActive())
+assert(f.arrival:start() and f.arrival:isActive())
+f.world.original = f.original
+f.delayed[2]()
+assert(f.arrival:isActive() and f.part.LocalTransparencyModifier == 1)
+f.arrival:finish()
+assert(f.part.LocalTransparencyModifier == 0.4)
 local g = scenario()
 assert(g.arrival:start())
 g.arrival:destroy()
 assert(not g.arrival:isActive() and g.part.LocalTransparencyModifier == 0.4 and g.updates() == 0)
-print("CurioArrival: per-client visibility, skip, timeout, failure and cleanup passed")
+local delayedModel = scenario()
+delayedModel.world.original = nil
+assert(delayedModel.arrival:start() and delayedModel.arrival:isActive(), "missing customer should be retryable and skippable")
+delayedModel.arrival:finish()
+delayedModel.world.original = delayedModel.original
+delayedModel.delayed[2]()
+assert(not delayedModel.arrival:isActive() and delayedModel.part.LocalTransparencyModifier == 0.4)
+local incomplete = scenario()
+incomplete.original.missingHead = true
+assert(incomplete.arrival:start() and incomplete.arrival:isActive())
+incomplete.original.missingHead = false
+incomplete.delayed[2]()
+assert(incomplete.arrival:isActive() and incomplete.part.LocalTransparencyModifier == 1)
+incomplete.arrival:finish()
+local exhausted = scenario()
+exhausted.world.original = nil
+assert(exhausted.arrival:start())
+for index = 2, 8 do exhausted.delayed[index]() end
+assert(not exhausted.arrival:isActive() and #exhausted.delayed == 8 and exhausted.updates() == 1)
+local duplicate = scenario()
+duplicate.world.original = nil
+assert(duplicate.arrival:start() and duplicate.arrival:start())
+duplicate.world.original = duplicate.original
+duplicate.delayed[2]()
+assert(duplicate.arrival:isActive() and duplicate.part.LocalTransparencyModifier == 0.4)
+duplicate.delayed[4]()
+assert(duplicate.part.LocalTransparencyModifier == 1)
+duplicate.arrival:finish()
+assert(duplicate.part.LocalTransparencyModifier == 0.4)
+local moving = scenario()
+assert(moving.arrival:start())
+local moveNormally = moving.clone.PivotTo
+moving.clone.PivotTo = function() error("temporary pivot failure") end
+moving.driver.Changed:fire(10)
+assert(moving.arrival:isActive() and moving.part.LocalTransparencyModifier == 0.4)
+moving.clone.PivotTo = moveNormally
+moving.delayed[2]()
+assert(moving.arrival:isActive() and moving.part.LocalTransparencyModifier == 1)
+moving.arrival:finish()
+print("CurioArrival: bounded retries, replacement, skip, timeout and isolation passed")
