@@ -25,6 +25,24 @@ for _, watch in { false, true } do
 		end
 	end
 end
+local fitFirst = assert(source:find("local function actionsFitWidth(", 1, true))
+local fitLast = assert(source:find("\nlocal function reflow()", fitFirst, true))
+local measuredWidth, injectedHeight = 0, 59
+local nodes = {}
+for _, label in { "표시 찾기", "자국 찾기", "가격 정하기 →", "● ◆ ●", "세 줄" } do
+	table.insert(nodes, {Text = label, TextSize = 16, Font = "GothamBold", IsA = function(_, class) return class == "TextButton" end})
+end
+local fitEnv = {
+	actions = {GetChildren = function() return nodes end},
+	TextService = {GetTextSize = function(_, _, _, _, bounds) measuredWidth = bounds.X return {Y = injectedHeight} end},
+	Vector2 = {new = function(x, y) return {X = x, Y = y} end},
+}
+local actionsFitWidth = luau.load(source:sub(fitFirst, fitLast - 1) .. "\nreturn actionsFitWidth", {environment = fitEnv})()
+assert(actionsFitWidth(700))
+assert(math.abs(measuredWidth - (700 * 0.44 * 0.31 - 14)) < 0.001)
+injectedHeight = 61
+assert(not actionsFitWidth(700))
+assert(not (require("../src/shared/CurioLayout").useSideBySide(700, 342, true) and actionsFitWidth(700)))
 local function signal()
 	local result = {}
 	function result:Connect(fn) self.fn = fn end

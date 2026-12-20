@@ -572,6 +572,16 @@ local function clueInstruction(s, clue, height)
 	local clueTip = clue == "mark" and (isWatch(s) and "시계의 표시를 살펴보고 같은 모양을 골라 주세요" or "뚜껑의 표시와 같은 모양을 골라요") or "수선 자국은 몇 줄일까요?"
 	return (isWatch(s) and "오래된 회중시계 · " or "") .. clueTip .. "\n상하좌우로 밀어서 돌려봐요" .. (height < 280 and "\n옆 여백을 밀어 보기를 봐요" or "")
 end
+local function actionsFitWidth(width)
+	local buttonWidth = math.max(1, width * 0.44 * 0.31 - 14)
+	for _, node in actions:GetChildren() do
+		if node:IsA("TextButton") and node.Text ~= "" then
+			local measured = TextService:GetTextSize(node.Text, node.TextSize, node.Font, Vector2.new(buttonWidth, 10000))
+			if measured.Y + 12 > 72 then return false end
+		end
+	end
+	return true
+end
 local function reflow()
 	local width, height = stage.AbsoluteSize.X, stage.AbsoluteSize.Y
 	if width < 1 or height < 1 then return end
@@ -581,7 +591,7 @@ local function reflow()
 	local speechWidth = math.max(1, math.min(500, width - 28))
 	local speechHeight = math.max(46, TextService:GetTextSize(speech.Text, speech.TextSize, speech.Font, Vector2.new(speechWidth - 12, 10000)).Y + 16)
 	if selectedClue then tip.Text = clueInstruction(state, selectedClue, height) end
-	local sideBySide = Layout.useSideBySide(width, height, preview.Visible)
+	local sideBySide = Layout.useSideBySide(width, height, preview.Visible) and actionsFitWidth(width)
 	local previewX, previewWidth, actionsX, actionsWidth = Layout.columns(sideBySide)
 	local tipScale = sideBySide and actionsWidth or 0.9
 	local tipWidth = math.max(1, width * tipScale - 12)

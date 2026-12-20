@@ -68,6 +68,9 @@ end
 
 function Layout.initialOffset(positions, viewportHeight)
 	local clipped = (positions.sideBySide and positions.previewBottom or positions.actionsTop + 72) - viewportHeight
+	if positions.sideBySide then
+		return math.clamp(clipped, 0, math.min(positions.speechTop, math.max(0, positions.canvasHeight - viewportHeight)))
+	end
 	-- A small correction reveals the row without skipping a long introduction.
 	if clipped > 0 and clipped <= 48 then
 		return math.clamp(clipped, 0, math.max(0, positions.canvasHeight - viewportHeight))

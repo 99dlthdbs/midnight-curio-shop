@@ -130,3 +130,18 @@ for _, height in { 200, 260, 342 } do
 	assert(p.previewTop >= offset and p.previewBottom <= offset + height)
 	assert(p.actionsTop >= offset and p.actionsTop + 72 <= offset + height)
 end
+
+-- Preserve the start of the message while revealing as much of the preview as possible.
+local clippedPreview = layout.vertical(342, 42, 100, true, true, false, 80, true)
+assert(clippedPreview.previewTop == 232 and clippedPreview.previewBottom == 392)
+local corrected = layout.initialOffset(clippedPreview, 342)
+assert(corrected == 50 and clippedPreview.speechTop >= corrected)
+assert(clippedPreview.previewBottom <= corrected + 342)
+local longSpeech = layout.vertical(342, 42, 180, true, true, false, 80, true)
+local longOffset = layout.initialOffset(longSpeech, 342)
+assert(longOffset == longSpeech.speechTop and longSpeech.previewBottom > longOffset + 342)
+assert(longSpeech.canvasHeight > 342)
+local rotatedLong = layout.vertical(260, 42, 180, true, true, true, 80, true)
+local focusedLong = layout.ensureActionsVisible(rotatedLong, 260, longOffset, true)
+assert(rotatedLong.previewTop >= focusedLong and rotatedLong.previewBottom <= focusedLong + 260)
+assert(not layout.shouldRefocusOnResize(true, true, true))
