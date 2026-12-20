@@ -6,12 +6,15 @@ local resizeStart = assert(source:find('stage:GetPropertyChangedSignal("Absolute
 local resizeEnd = assert(source:find('\nstage:GetPropertyChangedSignal("CanvasPosition")', resizeStart, true))
 local invokeStart = assert(source:find("local offer = 320", 1, true))
 local invokeEnd = assert(source:find("decline.Activated:Connect", invokeStart, true))
-local code = "local state, invoke, displayConfirmed, deferredResize\n" .. source:sub(resizeStart, resizeEnd - 1)
+local noticeStart = assert(source:find("local function updateHeaderNotice()", 1, true))
+local noticeEnd = assert(source:find("\nlocal purse =", noticeStart, true))
+local code = "local state, invoke, displayConfirmed, deferredResize\n" .. source:sub(noticeStart, noticeEnd - 1)
+    .. "\n" .. source:sub(resizeStart, resizeEnd - 1)
     .. "\n" .. source:sub(invokeStart, invokeEnd - 1)
 local function scenario(kind, change)
 local callbacks, calls, focusCount, failFirst = {}, 0, 0, kind == "recover"
 local resizeCallback
-local stage = {Visible = true, CanvasPosition = {Y = 74}, AbsoluteSize = {Y = 278}}
+local stage = {Visible = true, CanvasPosition = {Y = 74}, AbsoluteSize = {Y = 278}, CanvasSize = {Y = {Offset = 600}}}
 function stage:GetPropertyChangedSignal(name)
     assert(name == "AbsoluteSize")
     return {Connect = function(_, fn) resizeCallback = fn end}
@@ -29,7 +32,7 @@ local env = {
     os = {clock = function() return 0 end}, feedback = {}, feedbackText = {}, feedbackNumber = 0,
     feedbackPersistent = false, palette = {teal = 1, gold = 2},
     Rules = {saleSummary = function() return nil end},
-    setInteractive = function() end, setOpen = function() end, updateHeaderNotice = function() end,
+    setOpen = function() end, recoveryNotice = {}, scrollHint = {}, scrollHintText = {},
     focusInitial = function() error("unexpected initial focus") end,
     focusMessage = function() error("unexpected message focus") end,
     focusContent = function() focusCount += 1 stage.CanvasPosition = {Y = 94} end,
@@ -40,6 +43,7 @@ env.remote = {InvokeServer = function(_, action)
     if action ~= "get" then
         coroutine.yield()
         if failFirst then error("lost response") end
+        if kind == "error" and calls == 1 then return {ok = false, state = stateSnapshot, message = "먼저 단서를 찾아봐요."} end
     end
     return {ok = true, state = stateSnapshot, message = "확인했어요."}
 end}
@@ -47,9 +51,11 @@ env.doResize = function() resizeCallback() end
 env.callbacks = callbacks
 local run = luau.load(code .. [[
 render = function() end
+setInteractive = function() updateHeaderNotice() end
 return function(kind, change)
     state = {phase = "inspect", itemId = "musicBox", version = 1, discovered = {mark = false, repair = false}}
     initializationFinished = true
+    if change == "manual-before" then scrollRevision += 1 end
     local request = coroutine.create(function() invoke("disclose", "mark") end)
     assert(coroutine.resume(request))
     assert(pending)
@@ -58,6 +64,14 @@ return function(kind, change)
     if change == "scroll" then scrollRevision += 1 stage.CanvasPosition.Y = 110 end
     if change == "close" then stage.Visible = false viewEpoch += 1 end
     assert(coroutine.resume(request))
+    if kind == "error" then
+        assert(not recovering and statusMessage == "먼저 단서를 찾아봐요.")
+        assert(scrollHint.Visible and scrollHintText.Text == statusMessage)
+        local retry = coroutine.create(function() invoke("disclose", "mark") end)
+        assert(coroutine.resume(retry))
+        assert(coroutine.resume(retry))
+        assert(not recovering)
+    end
     if kind == "recover" then
         assert(recovering and #callbacks == 1)
         if change == "recovery-scroll" then scrollRevision += 1 stage.CanvasPosition.Y = 110 end
@@ -69,6 +83,8 @@ end
 run(kind, change)
 if change == "scroll" or change == "recovery-scroll" then
     assert(focusCount == 0 and stage.CanvasPosition.Y == 110)
+elseif change == "manual-before" or kind == "error" then
+    assert(focusCount == 0 and stage.CanvasPosition.Y == 74)
 elseif change == "close" then
     assert(focusCount == 0 and not stage.Visible)
 else
@@ -76,7 +92,10 @@ else
 end
 end
 for _, kind in {"success", "recover"} do
-    for _, change in {"none", "scroll", "close"} do scenario(kind, change) end
+    for _, change in {"none", "scroll", "close", "manual-before"} do scenario(kind, change) end
 end
 scenario("recover", "recovery-scroll")
+scenario("error", "none")
+scenario("error", "manual-before")
+scenario("error", "scroll")
 print("CurioDeferredResize: response and recovery focus without another resize passed")
