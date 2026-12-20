@@ -1,5 +1,17 @@
 local Rules = {}
 
+function Rules.itemId(state)
+	return state.itemId or "musicBox"
+end
+
+function Rules.itemName(state)
+	return Rules.itemId(state) == "pocketWatch" and "오래된 회중시계" or "오르골"
+end
+
+function Rules.itemObject(state)
+	return Rules.itemName(state) .. (Rules.itemId(state) == "pocketWatch" and "를" or "을")
+end
+
 -- These values describe the publicly explained asking price, not acceptance thresholds.
 function Rules.priceInfo(state)
 	local base, mark, repair = 350, 20, -20
@@ -28,7 +40,7 @@ end
 
 function Rules.newState(waiting)
 	return {
-		version = 0, phase = waiting and "waiting" or "inspect", money = 1000, day = 1,
+		itemId = "musicBox", version = 0, phase = waiting and "waiting" or "inspect", money = 1000, day = 1,
 		discovered = { mark = false, repair = false },
 		disclosed = { mark = false, repair = false },
 		offers = 0, counter = 0, owned = false, appraisalMistakes = 0,
@@ -42,6 +54,7 @@ function Rules.validState(s)
 		return type(n) == "number" and n == n and n % 1 == 0 and n >= min and n <= max
 	end
 	if type(s) ~= "table" then return false end
+	if s.itemId ~= nil and s.itemId ~= "musicBox" and s.itemId ~= "pocketWatch" then return false end
 	local phases = { waiting = true, inspect = true, negotiate = true, counter = true, night = true, sell = true, closed = true }
 	if type(s.phase) ~= "string" or not phases[s.phase] or not integer(s.version, 0, 1000000000) or not integer(s.money, 0, 1000000000)
 		or not integer(s.day, 1, 1000000000) or not integer(s.offers, 0, 3)
@@ -104,15 +117,15 @@ local function bought(state, price)
 	state.hiddenMark = state.discovered.mark and not state.disclosed.mark
 	state.hiddenRepair = state.discovered.repair and not state.disclosed.repair
 	state.phase = "night"
-	return true, price .. "코인에 오르골을 샀어요!"
+	return true, price .. "코인에 " .. Rules.itemObject(state) .. " 샀어요!"
 end
 
 function Rules.apply(state, action, value)
 	if action == "start" and state.phase == "waiting" and value == nil then
 		state.phase = "inspect"
-		return true, "손님의 오르골을 살펴보세요."
+		return true, "손님의 " .. Rules.itemObject(state) .. " 살펴보세요."
 	elseif action == "next" and state.phase == "closed" then
-		state.displayed = state.displayed or (state.result == "display" and 1 or 0)
+		state.itemId = Rules.itemId(state) == "musicBox" and "pocketWatch" or "musicBox"
 		state.phase, state.result = "waiting", ""
 		state.discovered.mark, state.discovered.repair = false, false
 		state.disclosed.mark, state.disclosed.repair = false, false
@@ -123,10 +136,10 @@ function Rules.apply(state, action, value)
 		return true, "새 손님이 기다리고 있어요."
 	elseif action == "answer" and state.phase == "inspect" then
 		if type(value) ~= "table" or (value.clue ~= "mark" and value.clue ~= "repair") then return fail("이 단서는 알 수 없어요.") end
-		local options = value.clue == "mark" and { "dot-diamond-dot", "diamond-dot-diamond", "dot-dot-diamond" } or { "1", "2", "3" }
+		local options = value.clue == "mark" and (Rules.itemId(state) == "pocketWatch" and { "star", "diamond", "circle" } or { "dot-diamond-dot", "diamond-dot-diamond", "dot-dot-diamond" }) or { "1", "2", "3" }
 		if value.answer ~= options[1] and value.answer ~= options[2] and value.answer ~= options[3] then return fail("보기에서 골라주세요.") end
 		if state.discovered[value.clue] then return fail("이미 찾은 단서예요.") end
-		local correct = value.clue == "mark" and "dot-diamond-dot" or "3"
+		local correct = value.clue == "mark" and (Rules.itemId(state) == "pocketWatch" and "star" or "dot-diamond-dot") or "3"
 		if value.answer ~= correct then
 			state.appraisalMistakes = (state.appraisalMistakes or 0) + 1
 			return true, "아쉬워요! 물건을 다시 살펴봐요."
@@ -184,9 +197,9 @@ function Rules.apply(state, action, value)
 		return true, "이번에는 사지 않았어요."
 	elseif action == "observe" and state.phase == "night" then
 		state.observed = true
-		return true, "뚜껑을 열자 불빛이 어두워졌어요!"
+		return true, Rules.itemId(state) == "pocketWatch" and "시계를 열자 불빛이 어두워졌어요!" or "뚜껑을 열자 불빛이 어두워졌어요!"
 	elseif action == "store" and state.phase == "night" then
-		if not state.observed then return fail("먼저 오르골을 열어봐요.") end
+		if not state.observed then return fail("먼저 " .. Rules.itemObject(state) .. " 열어봐요.") end
 		state.stable = true
 		state.day += 1
 		state.phase = "sell"
@@ -202,10 +215,10 @@ function Rules.apply(state, action, value)
 		state.result = value
 		return true, price .. "코인에 팔았어요!"
 	elseif action == "display" and state.phase == "sell" then
-		state.displayed = (state.displayed or 0) + 1
+		if state.displayed ~= nil then state.displayed += 1 end
 		state.phase = "closed"
 		state.result = "display"
-		return true, "오르골을 가게에 전시했어요!"
+		return true, Rules.itemObject(state) .. " 가게에 전시했어요!"
 	end
 	return fail("지금은 할 수 없어요.")
 end

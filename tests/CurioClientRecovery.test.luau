@@ -14,6 +14,7 @@ local function scenario(mode, checks)
         task = { delay = function(delay, fn) table.insert(queue, { at = now + delay, fn = fn }) end },
         speech = { Text = "" }, stage = {}, Vector2 = { zero = 0 },
         setInteractive = function() end, setOpen = function() end,
+        updateHeaderNotice = function() end, os = { clock = function() return now end },
         focusInitial = function() initialFocusCount += 1 end,
         focusContent = function() contentFocusCount += 1 end,
         focusMessage = function() messageFocusCount += 1 end,
@@ -23,7 +24,7 @@ local function scenario(mode, checks)
         pending = false, recovering = false, scrollRevision = 0, viewEpoch = 0,
         statusMessage = "", recoveryDetail = "", retainedSpeech = nil,
         Rules = { priceInfo = function(s) return { mark = 20, repair = -20, expected = 350 + (s.disclosed.mark and 20 or 0) - (s.disclosed.repair and 20 or 0) } end, saleSummary = rules.saleSummary },
-        feedback = {}, feedbackNumber = 0, palette = { teal = 1, gold = 2 },
+        feedback = {}, feedbackText = {}, feedbackNumber = 0, feedbackPersistent = false, palette = { teal = 1, gold = 2 },
         calls = function() return count end,
     }
     env.remote = { InvokeServer = function(_, action)
@@ -406,7 +407,7 @@ end, [[
 
 -- Exercise the actual display rendering decision with local instance doubles.
 local displayStart = assert(string.find(source, "local function displayCount()", 1, true))
-local displayEnd = assert(string.find(source, "\ntask.spawn(function()", displayStart, true))
+local displayEnd = assert(string.find(source, "\nlocal displayRefreshQueued =", displayStart, true))
 local displayCode = string.sub(source, displayStart, displayEnd - 1)
 local displayEnv = {
     displayLabel = {}, displayBillboard = {}, displayModel = {}, displayFolder = {}, purse = {},
@@ -463,21 +464,23 @@ local noticeEnd = assert(string.find(source, "local purse =", noticeStart, true)
 local noticeCode = string.sub(source, noticeStart, noticeEnd - 1)
 local noticeEnv = {
     stage = { Visible = true, CanvasSize = { Y = { Offset = 600 } }, AbsoluteSize = { Y = 260 } },
-    recovering = false, pending = false, statusMessage = "", recoveryNotice = {}, scrollHint = {},
+    recovering = false, pending = false, statusMessage = "", recoveryNotice = {}, scrollHint = {}, feedback = {},
 }
 luau.load(noticeCode .. [[
     updateHeaderNotice()
     assert(scrollHint.Visible and not recoveryNotice.Visible)
     pending = true
+    feedback.Visible = true
     updateHeaderNotice()
-    assert(scrollHint.Visible and string.find(scrollHint.Text, "처리하고 있어요", 1, true))
+    assert(not feedback.Visible and scrollHint.Visible and string.find(scrollHint.Text, "처리하고 있어요", 1, true))
     pending = false
     statusMessage = "다시 제안해 봐요."
     updateHeaderNotice()
     assert(scrollHint.Visible and scrollHint.Text == statusMessage)
     recovering = true
+    feedback.Visible = true
     updateHeaderNotice()
-    assert(recoveryNotice.Visible and not scrollHint.Visible)
+    assert(not feedback.Visible and recoveryNotice.Visible and not scrollHint.Visible)
     stage.Visible = false
     updateHeaderNotice()
     assert(not recoveryNotice.Visible and not scrollHint.Visible)
@@ -496,3 +499,365 @@ assert(clickEnv.speech.Text == "기존 안내" and clickEnv.stage.CanvasPosition
 clickHandler()
 assert(clickEnv.speech.Text == "다시 접속해 주세요." and clickEnv.stage.CanvasPosition == 0)
 print("CurioClient: initial and recovery deadlines passed")
+
+-- A watch reaction follows only the confirmed first answer, never a recovery snapshot.
+local watchBefore = {phase = "inspect", itemId = "pocketWatch", discovered = {mark = false, repair = false}}
+local watchAfter = {phase = "inspect", itemId = "pocketWatch", discovered = {mark = true, repair = false}}
+scenario(function(action, count)
+    if count == 1 then return {ok = true, state = watchBefore} end
+    return {ok = true, state = watchAfter, message = "발견!"}
+end, [[
+    invoke("get")
+    stage.Visible = true
+    stage.CanvasPosition = 225
+    selectedClue = "mark"
+    invoke("answer", {clue = "mark", answer = "star"})
+    assert(feedback.Visible and feedbackText.Text == "★ 별 표시 발견!\n손님: 별 모양을 찾았네요!")
+    assert(contentFocusCalls() == 1 and stage.CanvasPosition == 225)
+    advance(2.5)
+    assert(feedback.Visible)
+    advance(2.5)
+    assert(not feedback.Visible)
+]])
+scenario(function(action, count)
+    if count == 1 then return {ok = true, state = watchBefore} end
+    if count == 2 then error("answer committed but response lost") end
+    return {ok = true, state = watchAfter}
+end, [[
+    invoke("get")
+    invoke("answer", {clue = "mark", answer = "star"})
+    advance(2)
+    assert(state.discovered.mark and not recovering)
+    assert(not string.find(speech.Text, "별 모양을 찾았네요", 1, true))
+    assert(not feedback.Visible)
+]])
+scenario(function(action, count)
+    if count == 1 then return {ok = true, state = watchAfter} end
+    return {ok = false, state = watchAfter, message = "이미 찾은 단서예요."}
+end, [[
+    invoke("get")
+    invoke("answer", {clue = "mark", answer = "star"})
+    assert(not feedback.Visible and not string.find(speech.Text, "별 모양을 찾았네요", 1, true))
+]])
+
+-- The scrollable notice stays in the header, separate from the main action panel.
+assert(string.find(source, 'feedback = Instance.new("ScrollingFrame")', 1, true))
+assert(string.find(source, 'feedback.Position = UDim2.fromOffset(110, 12)', 1, true))
+assert(string.find(source, 'feedback.Parent = gui', 1, true))
+
+scenario(function(action, count)
+    if count == 1 then return {ok = true, state = watchBefore} end
+    if count == 2 then return {ok = true, state = watchAfter, message = "발견!"} end
+    return {ok = false, state = watchAfter, message = "저장에 실패했어요."}
+end, [[
+    invoke("get")
+    stage.Visible = true
+    invoke("answer", {clue = "mark", answer = "star"})
+    assert(feedback.Visible)
+    invoke("disclose", "mark")
+    assert(not feedback.Visible and statusMessage == "저장에 실패했어요.")
+    advance(5)
+    assert(not feedback.Visible and statusMessage == "저장에 실패했어요.")
+]])
+
+scenario(function(action, count)
+    if count == 1 then return {ok = true, state = watchBefore} end
+    coroutine.yield()
+    return {ok = true, state = watchAfter, message = "발견!"}
+end, [[
+    invoke("get")
+    stage.Visible = true
+    stage.CanvasPosition = 225
+    selectedClue = "mark"
+    local request = coroutine.create(function() invoke("answer", {clue = "mark", answer = "star"}) end)
+    assert(coroutine.resume(request))
+    stage.CanvasPosition = 300
+    scrollRevision += 1
+    assert(coroutine.resume(request))
+    assert(stage.CanvasPosition == 300 and contentFocusCalls() == 0)
+    assert(feedback.Visible and string.find(feedbackText.Text, "별 모양을 찾았네요", 1, true))
+]])
+assert(string.find(source, "시계의 표시를 살펴보고 같은 모양을 골라 주세요", 1, true))
+assert(not string.find(source, "시계의 별 표시와 같은 모양", 1, true))
+assert(string.find(source, "item.LocalTransparencyModifier = 0", 1, true))
+
+-- A confirmed response while closed keeps its full viewing time until reopening.
+scenario(function(action, count)
+    if count == 1 then return {ok = true, state = watchBefore} end
+    coroutine.yield()
+    return {ok = true, state = watchAfter, message = "발견!"}
+end, [[
+    invoke("get")
+    stage.Visible = true
+    selectedClue = "mark"
+    local request = coroutine.create(function() invoke("answer", {clue = "mark", answer = "star"}) end)
+    assert(coroutine.resume(request))
+    stage.Visible = false
+    syncFeedbackVisibility()
+    assert(coroutine.resume(request))
+    assert(not feedback.Visible and state.discovered.mark)
+    advance(10)
+    assert(not feedback.Visible)
+    stage.Visible = true
+    syncFeedbackVisibility()
+    assert(feedback.Visible and string.find(feedbackText.Text, "별 모양을 찾았네요", 1, true))
+    advance(2)
+    stage.Visible = false
+    syncFeedbackVisibility()
+    advance(10)
+    stage.Visible = true
+    syncFeedbackVisibility()
+    advance(2.9)
+    assert(feedback.Visible)
+    advance(0.1)
+    assert(not feedback.Visible)
+]])
+-- Recovery and a new request cannot replay a deferred reaction.
+scenario(function(action, count)
+    if count == 1 then return {ok = true, state = watchBefore} end
+    if count == 2 then coroutine.yield(); return {ok = true, state = watchAfter} end
+    return {ok = true, state = watchAfter}
+end, [[
+    invoke("get")
+    stage.Visible = true
+    local request = coroutine.create(function() invoke("answer", {clue = "mark", answer = "star"}) end)
+    assert(coroutine.resume(request))
+    stage.Visible = false
+    syncFeedbackVisibility()
+    assert(coroutine.resume(request))
+    invoke("get")
+    stage.Visible = true
+    syncFeedbackVisibility()
+    assert(not feedback.Visible)
+]])
+
+assert(string.find(source, "stage.Visible = open\n\tif syncFeedbackVisibility then syncFeedbackVisibility() end", 1, true))
+scenario(function(action, count)
+    if count == 1 then return {ok = true, state = watchBefore} end
+    if count == 2 then coroutine.yield(); return {ok = true, state = watchAfter} end
+    return {ok = true, state = {phase = "waiting", itemId = "musicBox", discovered = {mark = false, repair = false}}}
+end, [[
+    invoke("get")
+    stage.Visible = true
+    local request = coroutine.create(function() invoke("answer", {clue = "mark", answer = "star"}) end)
+    assert(coroutine.resume(request))
+    stage.Visible = false
+    syncFeedbackVisibility()
+    assert(coroutine.resume(request))
+    invoke("next")
+    stage.Visible = true
+    syncFeedbackVisibility()
+    assert(not feedback.Visible and state.itemId == "musicBox")
+]])
+
+-- Overflow keeps a confirmed reaction available until the next action.
+scenario(function(action, count)
+    if count == 1 then return {ok = true, state = watchBefore} end
+    if count == 2 then return {ok = true, state = watchAfter, message = "발견!"} end
+    return {ok = false, state = watchAfter, message = "오류"}
+end, [[
+    invoke("get")
+    stage.Visible = true
+    invoke("answer", {clue = "mark", answer = "star"})
+    feedbackPersistent = true
+    feedbackNumber += 1
+    advance(10)
+    assert(feedback.Visible)
+    stage.Visible = false
+    syncFeedbackVisibility()
+    advance(10)
+    stage.Visible = true
+    syncFeedbackVisibility()
+    advance(10)
+    assert(feedback.Visible)
+    invoke("disclose", "mark")
+    assert(not feedback.Visible and statusMessage == "오류")
+]])
+
+-- Confirmed reaction survives another successful action within the same trade.
+scenario(function(action, count)
+    if count == 1 then return {ok = true, state = watchBefore} end
+    if count == 2 then return {ok = true, state = watchAfter, message = "발견!"} end
+    if count == 3 then coroutine.yield(); return {ok = true, state = watchAfter, message = "손님에게 알려줬어요."} end
+    return {ok = true, state = {phase = "waiting", itemId = "musicBox", discovered = {mark = false, repair = false}}}
+end, [[
+    invoke("get")
+    stage.Visible = true
+    invoke("answer", {clue = "mark", answer = "star"})
+    feedbackPersistent = true
+    feedbackNumber += 1
+    feedback.CanvasPosition = 35
+    local request = coroutine.create(function() invoke("disclose", "mark") end)
+    assert(coroutine.resume(request))
+    assert(not feedback.Visible)
+    advance(8)
+    assert(coroutine.resume(request))
+    assert(feedback.Visible and feedback.CanvasPosition == 35)
+    assert(string.find(feedbackText.Text, "별 모양을 찾았네요", 1, true))
+    assert(speech.Text == "손님에게 알려줬어요.")
+    invoke("next")
+    assert(not feedback.Visible)
+]])
+-- A lost response clears the previous reaction and recovery does not replay it.
+scenario(function(action, count)
+    if count == 1 then return {ok = true, state = watchBefore} end
+    if count == 2 then return {ok = true, state = watchAfter, message = "발견!"} end
+    if count == 3 then error("response lost") end
+    return {ok = true, state = watchAfter}
+end, [[
+    invoke("get")
+    stage.Visible = true
+    invoke("answer", {clue = "mark", answer = "star"})
+    feedbackPersistent = true
+    feedbackNumber += 1
+    invoke("disclose", "mark")
+    assert(recovering and not feedback.Visible)
+    advance(2)
+    assert(not recovering and not feedback.Visible and state.discovered.mark)
+]])
+
+-- Other clue feedback remains readable while the earlier reaction is retained.
+scenario(function(action, count)
+    if count == 1 then return {ok = true, state = watchBefore} end
+    if count == 2 then return {ok = true, state = watchAfter, message = "발견!"} end
+    return {ok = true, state = watchAfter, message = "다시 살펴봐요!"}
+end, [[
+    invoke("get")
+    stage.Visible = true
+    invoke("answer", {clue = "mark", answer = "star"})
+    feedbackPersistent = true
+    feedbackNumber += 1
+    invoke("answer", {clue = "repair", answer = "1"})
+    assert(feedback.Visible and string.find(feedbackText.Text, "별 모양을 찾았네요", 1, true))
+    assert(speech.Text == "다시 살펴봐요!")
+]])
+-- Closing while a later action is pending retains the notice scroll in the double.
+scenario(function(action, count)
+    if count == 1 then return {ok = true, state = watchBefore} end
+    if count == 2 then return {ok = true, state = watchAfter} end
+    coroutine.yield()
+    return {ok = true, state = watchAfter, message = "알려줬어요."}
+end, [[
+    invoke("get")
+    stage.Visible = true
+    invoke("answer", {clue = "mark", answer = "star"})
+    feedbackPersistent = true
+    feedbackNumber += 1
+    feedback.CanvasPosition = 31
+    local request = coroutine.create(function() invoke("disclose", "mark") end)
+    assert(coroutine.resume(request))
+    stage.Visible = false
+    syncFeedbackVisibility()
+    assert(coroutine.resume(request) and not feedback.Visible)
+    stage.Visible = true
+    syncFeedbackVisibility()
+    assert(feedback.Visible and feedback.CanvasPosition == 31)
+]])
+
+-- The latest watch answer is first in the notice, with the confirmed reaction retained.
+local watchRepair = {phase = "inspect", itemId = "pocketWatch", discovered = {mark = true, repair = true}}
+scenario(function(action, count)
+    if count == 1 then return {ok = true, state = watchBefore} end
+    if count == 2 then return {ok = true, state = watchAfter, message = "발견!"} end
+    if count == 3 then return {ok = true, state = watchAfter, message = "다시 살펴봐요!"} end
+    if count == 4 then return {ok = true, state = watchRepair, message = "자국 발견!"} end
+    return {ok = false, state = watchRepair, message = "이미 찾은 단서예요."}
+end, [[
+    invoke("get")
+    stage.Visible, stage.CanvasPosition = true, 488
+    stage.AbsoluteSize = {Y = 96}
+    invoke("answer", {clue = "mark", answer = "star"})
+    feedbackPersistent = true
+    feedbackNumber += 1
+    feedback.CanvasPosition = 31
+    local focusBefore = contentFocusCalls()
+    invoke("answer", {clue = "repair", answer = "1"})
+    assert(feedback.Visible and feedback.CanvasPosition == 0 and stage.CanvasPosition == 488)
+    assert(contentFocusCalls() == focusBefore)
+    assert(feedbackText.Text == "자국, 다시 살펴봐요!\n★ 별 표시 발견!\n손님: 별 모양을 찾았네요!")
+    assert(feedback.BackgroundColor3 == palette.gold)
+    feedback.CanvasPosition = 23
+    invoke("answer", {clue = "repair", answer = "3"})
+    assert(feedback.Visible and feedback.CanvasPosition == 0 and state.discovered.repair)
+    assert(feedbackText.Text == "자국 발견!\n★ 별 표시 발견!\n손님: 별 모양을 찾았네요!")
+    assert(feedback.BackgroundColor3 == palette.teal)
+    invoke("answer", {clue = "repair", answer = "3"})
+    assert(not feedback.Visible and statusMessage == "이미 찾은 단서예요.")
+]])
+-- Other items keep their ordinary clue feedback.
+scenario(function(action, count)
+    local before = {phase = "inspect", itemId = "musicBox", discovered = {mark = false, repair = false}}
+    local after = {phase = "inspect", itemId = "musicBox", discovered = {mark = true, repair = false}}
+    return count == 1 and {ok = true, state = before} or {ok = true, state = after}
+end, [[
+    invoke("get")
+    stage.Visible = true
+    invoke("answer", {clue = "mark", answer = "dot-diamond-dot"})
+    assert(feedback.Visible and feedbackText.Text == "★ 표시 발견!")
+]])
+-- A later answer confirmed while closed appears after reopening without replay on recovery.
+scenario(function(action, count)
+    if count == 1 then return {ok = true, state = watchBefore} end
+    if count == 2 then return {ok = true, state = watchAfter} end
+    coroutine.yield()
+    return {ok = true, state = watchAfter, message = "다시 살펴봐요!"}
+end, [[
+    invoke("get")
+    stage.Visible = true
+    invoke("answer", {clue = "mark", answer = "star"})
+    local request = coroutine.create(function() invoke("answer", {clue = "repair", answer = "1"}) end)
+    assert(coroutine.resume(request))
+    stage.Visible = false
+    syncFeedbackVisibility()
+    assert(coroutine.resume(request) and not feedback.Visible)
+    advance(10)
+    stage.Visible = true
+    syncFeedbackVisibility()
+    assert(feedback.Visible and string.find(feedbackText.Text, "자국, 다시 살펴봐요!", 1, true))
+]])
+scenario(function(action, count)
+    if count == 1 then return {ok = true, state = watchBefore} end
+    if count == 2 then return {ok = true, state = watchAfter} end
+    if count == 3 then error("lost answer response") end
+    return {ok = true, state = watchAfter}
+end, [[
+    invoke("get")
+    stage.Visible = true
+    invoke("answer", {clue = "mark", answer = "star"})
+    invoke("answer", {clue = "repair", answer = "1"})
+    assert(recovering and not feedback.Visible)
+    advance(2)
+    assert(not recovering and not feedback.Visible)
+]])
+
+-- An apparent success without a confirmed snapshot cannot create a clue result.
+scenario(function(action, count)
+    if count == 1 then return {ok = true, state = watchBefore} end
+    if count == 2 then return {ok = true, state = watchAfter} end
+    if count == 3 then return {ok = true, message = "발견!"} end
+    return {ok = true, state = watchAfter}
+end, [[
+    invoke("get")
+    stage.Visible = true
+    invoke("answer", {clue = "mark", answer = "star"})
+    invoke("answer", {clue = "repair", answer = "3"})
+    assert(recovering and not feedback.Visible)
+    advance(2)
+    assert(not recovering and not feedback.Visible and not state.discovered.repair)
+]])
+
+-- A new result receives its own reading time even near the earlier deadline.
+scenario(function(action, count)
+    if count == 1 then return {ok = true, state = watchBefore} end
+    return {ok = true, state = watchAfter, message = "다시 살펴봐요!"}
+end, [[
+    invoke("get")
+    stage.Visible = true
+    invoke("answer", {clue = "mark", answer = "star"})
+    advance(4.9)
+    invoke("answer", {clue = "repair", answer = "1"})
+    advance(4.9)
+    assert(feedback.Visible and string.find(feedbackText.Text, "자국, 다시 살펴봐요!", 1, true))
+    advance(0.1)
+    assert(not feedback.Visible)
+]])

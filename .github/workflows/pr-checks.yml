@@ -17,10 +17,23 @@ jobs:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
           persist-credentials: false
+          fetch-depth: 2
+      - name: Resolve the tested merge parent
+        id: tested_base
+        shell: bash
+        run: |
+          set -euo pipefail
+          parents=$(git show -s --format=%P HEAD)
+          set -- $parents
+          if [[ $# -ne 2 ]]; then
+            echo '::error::Expected a pull request merge commit with two parents.'
+            exit 1
+          fi
+          printf 'sha=%s\n' "$1" >> "$GITHUB_OUTPUT"
       - name: Check out PR base for project detection
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
-          ref: ${{ github.event.pull_request.base.sha }}
+          ref: ${{ steps.tested_base.outputs.sha }}
           path: .ci-base
           persist-credentials: false
       - id: detect
@@ -64,5 +77,17 @@ jobs:
           echo "$RUNNER_TEMP/curio-tools" >> "$GITHUB_PATH"
       - name: Build Roblox place
         run: rojo build default.project.json -o "$RUNNER_TEMP/midnight-curio.rbxlx"
-      - name: Test trade rules
-        run: lune run tests/CurioRules.test.luau
+      - name: Test trade, persistence, recovery and layout
+        run: |
+          lune run tests/CurioRules.test.luau
+          lune run tests/CurioServer.mock.test.luau
+          lune run tests/CurioMixedVersion.test.luau
+          lune run tests/CurioClientRecovery.test.luau
+          lune run tests/CurioCounterVisibility.test.luau
+          lune run tests/CurioRepresentativeRefresh.test.luau
+          lune run tests/CurioRepresentativeNested.test.luau
+          lune run tests/CurioFeedbackSizing.test.luau
+          lune run tests/CurioLayout.test.luau
+          lune run tests/CurioPreview.test.luau
+      - name: Test shop layout
+        run: python3 tests/ShopLayout.test.py
