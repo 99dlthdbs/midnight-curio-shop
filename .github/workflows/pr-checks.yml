@@ -111,6 +111,7 @@ jobs:
           lune run tests/CurioFeedbackSizing.test.luau
           lune run tests/CurioLayout.test.luau
           lune run tests/CurioLandscapeAnswers.test.luau
+          lune run tests/CurioLandscapeResize.test.luau
           lune run tests/CurioLongSpeechReflow.test.luau
           lune run tests/CurioStoryOpening.test.luau
           lune run tests/CurioKeyboardEntry.test.luau

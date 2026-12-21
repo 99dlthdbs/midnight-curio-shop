@@ -16,7 +16,7 @@ local function textHeight(text, size, width)
     return lines * 20
 end
 
-for _, width in {240, 320, 360, 500, 568, 580, 599, 600, 677} do
+for _, width in {240, 320, 360, 500, 559, 560, 565, 568, 580, 599, 600, 677} do
     for _, height in {120, 200, 260} do
         for _, item in {"musicBox", "pocketWatch"} do
             for _, clue in {"mark", "repair"} do

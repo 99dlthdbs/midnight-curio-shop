@@ -9,7 +9,7 @@ local last = assert(source:find("\nfocusInitial = function()", first, true))
 local function dim(xs, xo, ys, yo) return {X = {Scale = xs, Offset = xo}, Y = {Scale = ys, Offset = yo}} end
 local function node(text) return {Text = text or "", TextSize = 16, Font = "font", Visible = true} end
 
-for _, width in {640, 677, 678, 772} do
+for _, width in {560, 565, 568, 599, 600, 640, 677, 678, 772} do
     for _, height in {96, 120, 142, 154, 160, 166, 178, 186, 198, 200, 232, 260} do
         for _, item in {"musicBox", "pocketWatch"} do
             for _, clue in {"mark", "repair"} do
@@ -213,7 +213,7 @@ end
 -- pending, recovery, portrait and extremely short screens retain the old path.
 local a = assert(source:find("local function compactClueHeader()", 1, true))
 local b = assert(source:find("\nupdateHeaderNotice = function()", a, true))
-local env = {viewportMeasure = {AbsoluteSize = {X = 678, Y = 316}}, selectedClue = "mark", stage = {Visible = true}, pending = false, recovering = false, helpReading = false}
+local env = {viewportMeasure = {AbsoluteSize = {X = 678, Y = 316}}, selectedClue = "mark", stage = {Visible = true}, pending = false, recovering = false, helpReading = false, Layout = Layout}
 local geometry, flags = luau.load(source:sub(a, b - 1) .. [[
     return compactClueHeader, function(p, r, h, clue) pending, recovering, helpReading, selectedClue = p, r, h, clue end
 ]], {environment = env})()
@@ -224,6 +224,8 @@ flags(false, true, false, "mark") assert(geometry() == nil)
 flags(false, false, true, "mark") assert(geometry() ~= nil)
 flags(false, false, false, nil) assert(geometry() == nil)
 flags(false, false, false, "repair")
+env.viewportMeasure.AbsoluteSize = {X = 565, Y = 338} assert(geometry() ~= nil)
+env.viewportMeasure.AbsoluteSize = {X = 559, Y = 338} assert(geometry() == nil)
 env.viewportMeasure.AbsoluteSize = {X = 320, Y = 568} assert(geometry() == nil)
 env.viewportMeasure.AbsoluteSize = {X = 640, Y = 200} assert(geometry() == nil)
 
@@ -233,6 +235,8 @@ do
     local headerEnd = assert(source:find("\nlocal purse =", b, true))
     local resizeStart = assert(source:find("resizeFeedback = function()", headerEnd, true))
     local resizeEnd = assert(source:find('\nfeedback:GetPropertyChangedSignal("AbsoluteSize")', resizeStart, true))
+    local viewportStart = assert(source:find('viewportMeasure:GetPropertyChangedSignal("AbsoluteSize")', resizeEnd, true))
+    local viewportEnd = assert(source:find("\n-- Stack the status row", viewportStart, true))
     local stage = {Visible = true, CanvasPosition = {Y = 17}, CanvasSize = dim(0, 0, 0, 800),
         AbsoluteSize = {X = 678, Y = 220}, Position = dim(0, 0, 0, 60), Size = dim(1, 0, 1, -60)}
     local close = {}
@@ -249,7 +253,12 @@ do
         Vector2 = {zero = {X = 0, Y = 0}, new = function(x, y) return {X = x, Y = y} end},
         UDim2 = {new = dim, fromOffset = function(x, y) return dim(0, x, 0, y) end},
         TextService = {GetTextSize = function(_, _, size) return {Y = size == 12 and 18 or 100} end}}
-    local run, request, selectClose, persistent, finishClue, backToClue, setHelp = luau.load(source:sub(a, headerEnd - 1) .. "\n" .. source:sub(resizeStart, resizeEnd - 1) .. [[
+    local viewportChanged
+    function e.viewportMeasure:GetPropertyChangedSignal(name)
+        assert(name == "AbsoluteSize") return {Connect = function(_, fn) viewportChanged = fn end}
+    end
+    local run, request, selectClose, persistent, finishClue, backToClue, setHelp = luau.load(source:sub(a, headerEnd - 1) .. "\n" .. source:sub(resizeStart, resizeEnd - 1)
+        .. "\n" .. source:sub(viewportStart, viewportEnd - 1) .. [[
         return updateHeaderNotice, function(p, r) pending, recovering = p, r end,
             function() GuiService.SelectedObject = close end, function() return feedbackPersistent end,
             function() selectedClue = nil end,
@@ -261,6 +270,13 @@ do
     assert(feedback.Size.Y.Offset == 64 and feedback.CanvasSize.Y.Offset == 112 and persistent())
     assert(e.noticeGuide.Visible and e.noticeGuide.Position.X.Offset == feedback.Position.X.Offset)
     assert(stage.CanvasPosition.Y == 17 and stage.Position.Y.Offset >= e.noticeGuide.Position.Y.Offset + 20)
+    e.viewportMeasure.AbsoluteSize = {X = 565, Y = 338}
+    assert(viewportChanged) viewportChanged()
+    assert(feedback.Position.X.Offset == math.floor(565 * 0.64) and feedback.Size.X.Offset == 565 - math.floor(565 * 0.64) - 70,
+        "a later viewport size event must move and resize the notice")
+    assert(stage.CanvasPosition.Y == 17)
+    e.viewportMeasure.AbsoluteSize = {X = 678, Y = 316}
+    viewportChanged()
     local oldHeader = stage.Position.Y.Offset
     setHelp(true) run()
     assert(feedback.Position.X.Offset >= 678 * 0.63 and stage.Position.Y.Offset == oldHeader and stage.CanvasPosition.Y == 17)

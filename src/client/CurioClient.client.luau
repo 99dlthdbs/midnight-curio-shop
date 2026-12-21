@@ -479,7 +479,7 @@ local function compactClueHeader()
 	local showingResult = state and state.phase == "inspect" and feedback and feedback.Visible
 	if not viewportMeasure or (not selectedClue and not showingResult) or not stage.Visible or pending or recovering then return nil end
 	local size = viewportMeasure.AbsoluteSize
-	if size.X < 600 or size.Y < 260 or size.Y > 500 or size.X <= size.Y then return nil end
+	if size.X < Layout.landscapeMinWidth or size.Y < 260 or size.Y > 500 or size.X <= size.Y then return nil end
 	local left = math.floor(size.X * 0.64)
 	return left, math.max(1, size.X - left - 70)
 end
@@ -1149,7 +1149,10 @@ end
 feedback:GetPropertyChangedSignal("AbsoluteSize"):Connect(resizeFeedback)
 scrollHint:GetPropertyChangedSignal("AbsoluteSize"):Connect(resizeFeedback)
 keyboardGuide:GetPropertyChangedSignal("AbsoluteSize"):Connect(resizeFeedback)
-viewportMeasure:GetPropertyChangedSignal("AbsoluteSize"):Connect(resizeFeedback)
+viewportMeasure:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
+	-- The viewport can resize after the stage; refresh horizontal notice geometry too.
+	updateHeaderNotice()
+end)
 -- Stack the status row, message and clue controls so 320px-wide screens do not overlap.
 local positions, lastViewportHeight
 local function clueInstruction(s, clue, height, compact)

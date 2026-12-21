@@ -1,12 +1,15 @@
 local Layout = {}
 Layout.headerHeight = 60
+-- At 560px, each of three 0.31-wide answer targets in the 44% column
+-- remains at least 70px wide, including the music-box symbol pattern.
+Layout.landscapeMinWidth = 560
 
 function Layout.useSideBySide(width, height, showPreview, showingClue)
 	return showPreview and width >= 700 and height <= 500 and showingClue
 end
 
 function Layout.useLandscapeAnswers(width, height, showPreview, showingClue, helpOpen)
-	return showPreview and showingClue and width >= 600 and height >= 96 and height <= 500
+	return showPreview and showingClue and width >= Layout.landscapeMinWidth and height >= 96 and height <= 500
 end
 
 function Layout.columns(sideBySide)
