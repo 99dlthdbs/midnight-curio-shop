@@ -645,7 +645,7 @@ luau.load(noticeCode .. [[
     assert(scrollHint.Visible and not recoveryNotice.Visible)
     state = {phase = "inspect"}
     updateHeaderNotice()
-    assert(scrollHintText.Text == "옆 여백을 밀어 물건, 안내, 도구를 봐요")
+    assert(scrollHintText.Text == "단서를 알리면 희망 가격이 달라질 수 있어요. 옆을 밀어 더 봐요.")
     assert(keyboardGuide.Visible and keyboardGuide.Text == "F6: 선택 시도/해제")
     GuiService.GuiNavigationEnabled = false
     updateHeaderNotice()

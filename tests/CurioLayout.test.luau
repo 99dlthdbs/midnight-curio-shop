@@ -7,9 +7,10 @@ for _, width in {320, 568, 874} do
 		local p = layout.vertical(height, 42, 46, true, true, clue, 40, side)
 		local previewX, previewWidth, controlsX, controlsWidth = layout.rotationPlacement(p, side, 40)
 		assert(previewX + previewWidth / 2 < controlsX - controlsWidth / 2)
-		assert(controlsWidth * width >= 44 and p.canvasHeight >= p.previewTop + 200)
-		assert(math.max(p.previewBottom, p.previewTop + 200) - p.previewTop <= height)
-		if not side and p.tipTop >= p.previewBottom then assert(p.tipTop >= p.previewTop + 200) end
+		local rotationHeight = p.rotationHeight or 200
+		assert(controlsWidth * width >= 44 and p.canvasHeight >= p.previewTop + rotationHeight)
+		assert(math.max(p.previewBottom, p.previewTop + rotationHeight) - p.previewTop <= height)
+		if not side and p.tipTop >= p.previewBottom then assert(p.tipTop >= p.previewTop + rotationHeight) end
 	end
 end
 
@@ -20,7 +21,7 @@ for _, size in { { 260, 70, 180 }, { 320, 42, 80 }, { 320, 70, 180 }, { 342, 42,
 	assert(p.controlsTop >= p.speechTop + speech)
 	assert(p.previewBottom - p.previewTop >= 160)
 	if p.previewFirst then
-		assert(p.speechTop >= p.previewTop + 200)
+		assert(p.speechTop >= p.purseTop + purse and p.purseTop >= math.max(p.previewBottom, p.previewTop + p.rotationHeight))
 		assert(p.tipTop >= p.controlsTop + 54 and p.actionsTop >= p.tipTop + 40)
 	elseif height <= 500 then
 		assert(p.previewTop >= p.controlsTop + 50)
@@ -46,8 +47,7 @@ for _, size in { { 260, 70, 180 }, { 320, 42, 80 }, { 320, 70, 180 }, { 342, 42,
 	local bottomScroll = clue.canvasHeight - height
 	assert(clue.actionsTop >= bottomScroll and clue.actionsTop + 72 <= bottomScroll + height)
 	if height == 402 then
-		-- iPhone landscape: the action row must be visible before scrolling.
-		assert(p.actionsTop >= 0 and p.actionsTop + 72 <= height)
+		assert(p.previewTop >= 0 and p.previewBottom <= height)
 	end
 	for _, showControls in { false, true } do
 		local compact = layout.vertical(height, purse, speech, false, showControls)
@@ -123,7 +123,7 @@ for _, height in {200, 260, 508, 568} do
 end
 
 -- A wide, short view keeps the rotating model beside the selected tools.
-assert(layout.useSideBySide(874, 342, true))
+assert(layout.useSideBySide(874, 342, true, true))
 assert(not layout.useSideBySide(699, 342, true))
 assert(not layout.useSideBySide(874, 501, true))
 assert(not layout.useSideBySide(874, 342, false))
@@ -195,12 +195,37 @@ for _, dimensions in { {772, 196, 80}, {772, 196, 180}, {568, 200, 80}, {568, 26
 	local recoveryScroll = layout.ensureMessageStartVisible(p, height, 0)
 	assert(p.speechTop >= recoveryScroll and p.speechTop < recoveryScroll + height)
 	assert(p.controlsTop >= p.speechTop + speechHeight)
-	assert(p.speechTop >= p.previewTop + 200)
-	local rotationScroll = layout.ensureRotationVisible(p, height, 0, 156, 44)
-	assert(p.previewTop + 156 >= rotationScroll and p.previewTop + 200 <= rotationScroll + height)
+	assert(p.speechTop >= p.purseTop + 42)
+	local rotationScroll = layout.ensureRotationVisible(p, height, 0, 52, 44)
+	assert(p.previewTop + 52 >= rotationScroll and p.previewTop + 96 <= rotationScroll + height)
 	local actionScroll = layout.ensureActionsVisible(p, height, 0, false)
 	assert(p.actionsTop >= actionScroll and p.actionsTop + 72 <= actionScroll + height)
 end
+
+-- The available stage already excludes the fixed header and platform insets.
+for _, width in {320, 390, 772} do
+	for _, height in {96, 120, 160, 196, 260, 342, 500, 640} do
+		local p = layout.vertical(height, 42, 120, true, true, false, 40, false, width)
+		if not p.previewFirst then continue end
+		local x, previewWidth, controlX, controlWidth = layout.rotationPlacement(p, false, 40, width)
+		local start = layout.initialOffset(p, height)
+		assert(p.previewTop >= start and p.previewBottom <= start + height)
+		assert(x + previewWidth / 2 < controlX - controlWidth / 2)
+		assert(p.purseTop >= math.max(p.previewBottom, p.previewTop + p.rotationHeight))
+		for index = 1, 4 do
+			local xScale, xOffset, y, widthScale, widthOffset = layout.rotationButton(index, p.rotationGrid)
+			local buttonWidth = width * controlWidth * widthScale + widthOffset
+			assert(buttonWidth >= 44 and xScale * controlWidth * width + xOffset + buttonWidth <= controlWidth * width + 0.001)
+			local selected = layout.ensureRotationVisible(p, height, start, y, 44)
+			assert(p.previewTop + y >= selected and p.previewTop + y + 44 <= selected + height)
+			if height >= 112 then assert(p.previewTop + y + 44 <= start + height) end
+		end
+	end
+end
+local narrow = layout.vertical(160, 42, 80, true, true, false, 40, false, 280)
+assert(not narrow.rotationGrid and narrow.rotationHeight == 200)
+local lastButton = layout.ensureRotationVisible(narrow, 160, 0, 156, 44)
+assert(narrow.previewTop + 156 >= lastButton and narrow.previewTop + 200 <= lastButton + 160)
 
 -- Entering each item starts at the preview; selecting a clue and rotating the device stay scrollable.
 for _, item in {"musicBox", "pocketWatch"} do

@@ -227,7 +227,7 @@ updateHeaderNotice = function()
 	recoveryNotice.Visible = stage.Visible and recovering
 	local noticeText = pending and "처리하고 있어요. 잠시 기다려 주세요."
 		or (statusMessage ~= "" and statusMessage or (state and state.phase == "inspect"
-			and "옆 여백을 밀어 물건, 안내, 도구를 봐요" or "옆 여백을 밀어 더 봐요"))
+			and "단서를 알리면 희망 가격이 달라질 수 있어요. 옆을 밀어 더 봐요." or "옆 여백을 밀어 더 봐요"))
 	keyboardGuide.Visible = stage.Visible and state ~= nil
 	keyboardGuide.Text = not GuiService.GuiNavigationEnabled and ((pending or recovering) and "선택 불가, 처리 중" or "선택 불가, 터치/마우스")
 		or (recovering and "F6: 안내/닫기 선택 시도/해제" or (pending and "F6: 닫기 선택 시도/해제" or "F6: 선택 시도/해제"))
@@ -479,11 +479,12 @@ rotationControls.BackgroundTransparency = 1
 rotationControls.Visible = false
 rotationControls.Parent = stage
 local directions = {
-	{ "RotateUp", "↑ 위로 돌리기", 0, -30 },
-	{ "RotateDown", "↓ 아래로 돌리기", 0, 30 },
-	{ "RotateLeft", "← 왼쪽으로 돌리기", -30, 0 },
-	{ "RotateRight", "→ 오른쪽으로 돌리기", 30, 0 },
+	{ "RotateUp", "↑ 위로 돌리기", 0, -30, "↑ 위로" },
+	{ "RotateDown", "↓ 아래로 돌리기", 0, 30, "↓ 아래로" },
+	{ "RotateLeft", "← 왼쪽으로 돌리기", -30, 0, "← 왼쪽" },
+	{ "RotateRight", "→ 오른쪽으로 돌리기", 30, 0, "→ 오른쪽" },
 }
+local rotationButtons = {}
 for index, direction in directions do
 	local control = makeButton(rotationControls, direction[1], direction[2], function()
 		if not stage.Visible or not rotationControls.Visible or not preview.Visible or pending or recovering then return end
@@ -495,6 +496,7 @@ for index, direction in directions do
 	control.Position = UDim2.fromOffset(0, (index - 1) * 52)
 	control.Size = UDim2.new(1, 0, 0, 44)
 	control.TextSize = 14
+	table.insert(rotationButtons, control)
 end
 
 local tip = textLabel(stage, "Tip", "상하좌우로 밀어서 돌려봐요")
@@ -773,13 +775,20 @@ local function reflow()
 	local tipScale = sideBySide and actionsWidth or 0.9
 	local tipWidth = math.max(1, width * tipScale - 12)
 	local tipHeight = math.max(40, math.ceil(TextService:GetTextSize(tip.Text, tip.TextSize, tip.Font, Vector2.new(tipWidth, 10000)).Y) + 8)
-	positions = Layout.vertical(height, purseHeight, speechHeight, preview.Visible, decline.Visible or found.Visible, selectedClue ~= nil, tipHeight, sideBySide)
+	positions = Layout.vertical(height, purseHeight, speechHeight, preview.Visible, decline.Visible or found.Visible, selectedClue ~= nil, tipHeight, sideBySide, width)
+	purse.Position = UDim2.new(1, -14, 0, positions.purseTop or 12)
 	if preview.Visible then
 		local rotationX, rotationWidth
-		previewX, previewWidth, rotationX, rotationWidth = Layout.rotationPlacement(positions, sideBySide, tipHeight)
+		previewX, previewWidth, rotationX, rotationWidth = Layout.rotationPlacement(positions, sideBySide, tipHeight, width)
 		rotationControls.Position = UDim2.new(rotationX, 0, 0, positions.previewTop)
 		rotationControls.AnchorPoint = Vector2.new(0.5, 0)
-		rotationControls.Size = UDim2.new(rotationWidth, 0, 0, 200)
+		rotationControls.Size = UDim2.new(rotationWidth, 0, 0, positions.rotationHeight or 200)
+		for index, control in rotationButtons do
+			local xScale, xOffset, y, widthScale, widthOffset = Layout.rotationButton(index, positions.rotationGrid)
+			control.Position = UDim2.new(xScale, xOffset, 0, y)
+			control.Size = UDim2.new(widthScale, widthOffset, 0, 44)
+			control.Text = positions.rotationGrid and directions[index][5] or directions[index][2]
+		end
 	end
 	speech.Position = UDim2.new(0.5, 0, 0, positions.speechTop)
 	speech.Size = UDim2.fromOffset(speechWidth, speechHeight)
@@ -825,18 +834,23 @@ end
 stage:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
 	local oldScroll = stage.CanvasPosition.Y
 	local selected = GuiService.SelectedObject
+	local userScrolled = viewScrollRevision == nil or scrollRevision ~= viewScrollRevision
 	local rotationWasVisible = selected and rotationControls and selected:IsDescendantOf(rotationControls)
 		and lastViewportHeight and selected.AbsolutePosition.Y >= stage.AbsolutePosition.Y
 		and selected.AbsolutePosition.Y + selected.AbsoluteSize.Y <= stage.AbsolutePosition.Y + lastViewportHeight
 	local rowWasVisible = positions and lastViewportHeight
 		and Layout.actionsIntersectViewport(positions, lastViewportHeight, oldScroll)
 	reflow()
-	local userScrolled = viewScrollRevision == nil or scrollRevision ~= viewScrollRevision
 	if stage.Visible and positions and (pending or recovering) then
 		if not deferredResize and Layout.shouldRefocusOnResize(rowWasVisible, selectedClue ~= nil, userScrolled) then
 			deferredResize = {revision = scrollRevision, view = viewEpoch}
 		end
-	elseif stage.Visible and positions and Layout.shouldRefocusOnResize(rowWasVisible, selectedClue ~= nil, userScrolled) then
+	elseif stage.Visible and positions and positions.previewFirst and not userScrolled and not selectedClue
+		and (not selected or selected == close) then
+		stage.CanvasPosition = Vector2.zero
+		viewScrollRevision = scrollRevision
+	elseif stage.Visible and positions and (not selected or selected == close or selected:IsDescendantOf(stage))
+		and Layout.shouldRefocusOnResize(rowWasVisible, selectedClue ~= nil, userScrolled) then
 		local offset = Layout.ensureActionsVisible(positions, stage.AbsoluteSize.Y, stage.CanvasPosition.Y, selectedClue ~= nil)
 		stage.CanvasPosition = Vector2.new(0, offset)
 		viewScrollRevision = scrollRevision
@@ -1311,7 +1325,10 @@ render = function()
 				end
 			end
 		else
-			tip.Text = (watch and "오래된 회중시계" or "오르골") .. " · 상하좌우로 밀어서 돌려봐요 · 감정 점수는 가격에 영향이 없어요"
+			tip.Text = (watch and "오래된 회중시계" or "오르골") .. "\n밀어서 돌려봐요. 점수는 가격에 영향이 없어요."
+			local prices = Rules.priceInfo(state)
+			if state.discovered.mark then tip.Text ..= "\n표시 공개: 희망 가격 " .. string.format("%+d", prices.mark) .. "코인" end
+			if state.discovered.repair then tip.Text ..= "\n자국 공개: 희망 가격 " .. string.format("%+d", prices.repair) .. "코인" end
 			local function clue(key, name, initial, share)
 				local discovered, shared = state.discovered[key], state.disclosed[key]
 				local caption = not discovered and initial or (shared and (share .. " ✓") or (share .. " 알리기"))

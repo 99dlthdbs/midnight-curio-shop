@@ -74,9 +74,21 @@ local tipEnv = {tip = {}}
 local renderTip = luau.load("return function(watch) " .. tipLine .. " end", {environment = tipEnv})()
 for _, watch in { false, true } do
 	renderTip(watch)
-	assert(string.find(tipEnv.tip.Text, "상하좌우로 밀어서 돌려봐요", 1, true))
+	assert(string.find(tipEnv.tip.Text, "밀어서 돌려봐요", 1, true))
+	assert(string.find(tipEnv.tip.Text, "점수는 가격에 영향이 없어요", 1, true))
 	assert(string.find(tipEnv.tip.Text, watch and "오래된 회중시계" or "오르골", 1, true))
 end
+local tipStart = assert(source:find('tip.Text = (watch and ', 1, true))
+local tipEnd = assert(source:find('\n\t\t\tlocal function clue(', tipStart, true))
+local detailEnv = {tip = {}, Rules = rules}
+local showDetail = luau.load("return function(watch, state) " .. source:sub(tipStart, tipEnd - 1) .. " end", {environment = detailEnv})()
+local infoState = rules.newState(false)
+showDetail(false, infoState)
+assert(not detailEnv.tip.Text:find("표시 공개", 1, true) and not detailEnv.tip.Text:find("자국 공개", 1, true))
+infoState.discovered.mark, infoState.discovered.repair = true, true
+showDetail(true, infoState)
+assert(detailEnv.tip.Text:find("표시 공개: 희망 가격 +20코인", 1, true))
+assert(detailEnv.tip.Text:find("자국 공개: 희망 가격 -20코인", 1, true))
 local clueFirst = assert(source:find("local function clueInstruction(", 1, true))
 local clueLast = assert(source:find("\nlocal function reflow()", clueFirst, true))
 local clueInstruction = luau.load(source:sub(clueFirst, clueLast - 1) .. "\nreturn clueInstruction", {environment = {isWatch = function(s) return s.watch end}})()
@@ -167,6 +179,27 @@ end
 assert(rotationResize(180, 160, true) == 190)
 assert(rotationResize(220, 130, true) == 150)
 assert(rotationResize(180, 160, false) == 160)
+
+-- A resize restores the initial item only when the user has not scrolled or selected a control.
+local function compactResize(manual, busy, focused)
+	local callback
+	local compactStage = {Visible = true, AbsoluteSize = {Y = 196}, CanvasPosition = {Y = 312}}
+	function compactStage:GetPropertyChangedSignal() return {Connect = function(_, fn) callback = fn end} end
+	local p = layoutModule.vertical(196, 42, 80, true, true, false, 40, false, 772)
+	local env = {stage = compactStage, Layout = layoutModule, positions = p, lastViewportHeight = 342,
+		GuiService = {SelectedObject = focused and {IsDescendantOf = function() return false end} or nil}, selectedClue = nil,
+		viewScrollRevision = 0, scrollRevision = manual and 1 or 0, pending = busy, recovering = false,
+		reflow = function() end, speech = {TextSize = 16, Font = "GothamBold"},
+		TextService = {GetTextSize = function() return {Y = 20} end},
+		Vector2 = {zero = {X = 0, Y = 0}, new = function(x, y) return {X = x, Y = y} end}}
+	luau.load(source:sub(resizeStart, resizeEnd - 1), {environment = env})()
+	callback()
+	return compactStage.CanvasPosition.Y
+end
+assert(compactResize(false, false, false) == 0)
+assert(compactResize(true, false, false) == 312)
+assert(compactResize(false, true, false) == 312)
+assert(compactResize(false, false, true) == 312)
 local function signal()
 	local result = {}
 	function result:Connect(fn) self.fn = fn end
