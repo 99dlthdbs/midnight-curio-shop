@@ -474,13 +474,23 @@ keyboardGuide.BackgroundColor3 = palette.cream
 keyboardGuide.Visible = false
 keyboardGuide.ZIndex = 10
 rounded(keyboardGuide)
+local customerBubble = textLabel(gui, "CustomerBubble", "이거 봐 주실래요?")
+customerBubble.AnchorPoint = Vector2.new(0.5, 0)
+customerBubble.Position = UDim2.new(0.5, 0, 0, 12)
+customerBubble.Size = UDim2.new(0.35, 0, 0, 42)
+customerBubble.TextSize = 14
+customerBubble.BackgroundTransparency = 0
+customerBubble.BackgroundColor3 = palette.cream
+customerBubble.Visible = false
+customerBubble.ZIndex = 10
+rounded(customerBubble)
 local feedback, feedbackText, syncFeedbackVisibility, resizeFeedback
 local function compactClueHeader()
 	local showingResult = state and state.phase == "inspect" and feedback and feedback.Visible
 	if not viewportMeasure or (not selectedClue and not showingResult) or not stage.Visible or pending or recovering then return nil end
 	local size = viewportMeasure.AbsoluteSize
 	if size.X < Layout.landscapeMinWidth or size.Y < 260 or size.Y > 500 or size.X <= size.Y then return nil end
-	local left = math.floor(size.X * 0.64)
+	local left = math.floor(size.X * 0.72)
 	return left, math.max(1, size.X - left - 70)
 end
 updateHeaderNotice = function()
@@ -491,6 +501,7 @@ updateHeaderNotice = function()
 	local hintCenter = help.Visible and 21 or 48
 	local compactLeft, compactWidth
 	if compactClueHeader then compactLeft, compactWidth = compactClueHeader() end
+	if customerBubble then customerBubble.Visible = compactLeft ~= nil and state and state.phase == "inspect" and not pending and not recovering end
 	if compactLeft then
 		if scrollHint.Size.X.Scale ~= 0 or scrollHint.Size.X.Offset ~= compactWidth then scrollHint.Size = UDim2.new(0, compactWidth, 0, scrollHint.Size.Y.Offset) end
 		if scrollHint.Position.X.Scale ~= 0 or scrollHint.Position.X.Offset ~= compactLeft + compactWidth / 2 then scrollHint.Position = UDim2.new(0, compactLeft + compactWidth / 2, 0, 12) end
@@ -509,10 +520,7 @@ updateHeaderNotice = function()
 	if scrollHintLimit.MaxSize.X ~= maxHintWidth then scrollHintLimit.MaxSize = Vector2.new(maxHintWidth, 10000) end
 	local noticeText = pending and "처리하고 있어요. 잠시 기다려 주세요."
 		or (statusMessage ~= "" and statusMessage or (state and state.phase == "inspect"
-			and "이거 봐 주실래요?" or "옆 여백을 밀어 더 봐요"))
-	if customerStory and state and state.phase == "inspect" and not pending and not recovering then
-		noticeText = statusMessage ~= "" and (statusMessage .. "\n손님: " .. customerStory.text) or ("손님: " .. customerStory.text)
-	end
+			and (compactLeft and "화면 옆을 밀어 더 봐요" or "이거 봐 주실래요?") or "옆 여백을 밀어 더 봐요"))
 	local gamepad = isGamepadInput(UserInputService:GetLastInputType())
 	local selected = GuiService.SelectedObject
 	local ownSelection = selected and (selected == close or selected == help or selected == helpPanel or selected == recoveryNotice
@@ -527,7 +535,7 @@ updateHeaderNotice = function()
 		scrollHint.CanvasPosition = Vector2.zero
 	end
 	scrollHint.Visible = stage.Visible and not recovering and not (feedback and feedback.Visible)
-		and (pending or statusMessage ~= "" or (state and state.phase == "inspect") or stage.CanvasSize.Y.Offset > stage.AbsoluteSize.Y)
+		and (pending or statusMessage ~= "" or (state and state.phase == "inspect" and not compactLeft) or stage.CanvasSize.Y.Offset > stage.AbsoluteSize.Y)
 	if resizeFeedback then resizeFeedback() end
 end
 local purse = textLabel(stage, "Money", "")
@@ -1001,7 +1009,7 @@ local function setOpen(open)
 	if open and camera then
 		cameraState = { cameraType = camera.CameraType, subject = camera.CameraSubject, cframe = camera.CFrame, character = player.Character }
 		camera.CameraType = Enum.CameraType.Scriptable
-		cameraTween = TweenService:Create(camera, TweenInfo.new(0.45), { CFrame = CFrame.lookAt(Vector3.new(0, 7, -14), Vector3.new(0, 4, -5)) })
+		cameraTween = TweenService:Create(camera, TweenInfo.new(0.45), { CFrame = CFrame.lookAt(Vector3.new(0, 6.5, -11.8), Vector3.new(0, 2.5, -5)) })
 		cameraTween:Play()
 	elseif camera and cameraState then
 		camera.CameraType = cameraState.cameraType
@@ -1143,7 +1151,11 @@ resizeFeedback = function()
 	if stage.Size.Y.Offset ~= -headerHeight then stage.Size = UDim2.new(1, 0, 1, -headerHeight) end
 	if helpPanel then
 		helpPanel.Position = UDim2.fromOffset(12, headerHeight + 4)
-		helpPanel.Size = UDim2.new(0.2, 0, 1, -headerHeight - 16)
+		if selectedClue and viewportMeasure.AbsoluteSize.X >= Layout.landscapeMinWidth and viewportHeight <= 500 then
+			helpPanel.Size = UDim2.new(0.2, 0, 0, math.max(44, viewportHeight - headerHeight - 84))
+		else
+			helpPanel.Size = UDim2.new(0.2, 0, 1, -headerHeight - 16)
+		end
 	end
 end
 feedback:GetPropertyChangedSignal("AbsoluteSize"):Connect(resizeFeedback)
@@ -1158,13 +1170,13 @@ local positions, lastViewportHeight
 local function clueInstruction(s, clue, height, compact)
 	if compact then
 		local question = clue == "mark" and (isWatch(s) and "시계 표시와 같은 모양을 골라요" or "뚜껑 표시와 같은 모양을 골라요") or "수선 자국은 몇 줄일까요?"
-		return question .. "\n상하좌우로 밀어 돌려봐요" .. (height < 280 and "\n옆 여백을 밀어 더 봐요" or "")
+		return question .. "\n밀어 돌려봐요"
 	end
 	local clueTip = clue == "mark" and (isWatch(s) and "시계의 표시를 살펴보고 같은 모양을 골라 주세요" or "뚜껑의 표시와 같은 모양을 골라요") or "수선 자국은 몇 줄일까요?"
 	return (isWatch(s) and "오래된 회중시계 · " or "") .. clueTip .. "\n상하좌우로 밀어서 돌려봐요" .. (height < 280 and "\n옆 여백을 밀어 보기를 봐요" or "")
 end
-local function actionsFitWidth(width)
-	local buttonWidth = math.max(1, math.min(820, width * 0.44) * 0.31 - 14)
+local function actionsFitWidth(width, composition)
+	local buttonWidth = composition and 68 or math.max(1, math.min(820, width * 0.44) * 0.31 - 14)
 	for _, node in actions:GetChildren() do
 		if node:IsA("TextButton") and node.Text ~= "" then
 			local measured = TextService:GetTextSize(node.Text, node.TextSize, node.Font, Vector2.new(buttonWidth, 10000))
@@ -1195,11 +1207,13 @@ reflow = function()
 	local speechHeight = math.max(46, TextService:GetTextSize(speech.Text, speech.TextSize, speech.Font, Vector2.new(speechWidth - 12, 10000)).Y + 16)
 	local landscapeAnswers = Layout.useLandscapeAnswers(width, height, preview.Visible, selectedClue ~= nil, helpReading)
 	if selectedClue then tip.Text = clueInstruction(state, selectedClue, height, landscapeAnswers) end
-	local landscapeRow = landscapeAnswers and actionsFitWidth(width)
-	local landscapeHeight = landscapeAnswers and not landscapeRow and measuredAnswerHeight(math.min(820, width * 0.44) - 12, 72, 3) or nil
+	local landscapeRow = landscapeAnswers and actionsFitWidth(width, true)
+	local landscapeHeight = landscapeAnswers and not landscapeRow and measuredAnswerHeight(math.min(820, width * 0.76) - 12, 72, 3) or nil
 	local sideBySide = landscapeAnswers or (Layout.useSideBySide(width, height, preview.Visible, selectedClue ~= nil) and actionsFitWidth(width))
 	local previewX, previewWidth, actionsX, actionsWidth = Layout.columns(sideBySide)
-	local tipScale = sideBySide and actionsWidth or 0.9
+	local compositionTipX, compositionTipWidth
+	if landscapeAnswers then previewX, previewWidth, actionsX, actionsWidth, compositionTipX, compositionTipWidth = Layout.appraisalCompositionColumns() end
+	local tipScale = compositionTipWidth or (sideBySide and actionsWidth or 0.9)
 	local tipWidth = math.max(1, width * tipScale - 12)
 	local tipHeight = math.max(40, math.ceil(TextService:GetTextSize(tip.Text, tip.TextSize, tip.Font, Vector2.new(tipWidth, 10000)).Y) + 8)
 	local needsPriceGuidance = state and state.discovered and (state.discovered.mark or state.discovered.repair)
@@ -1208,7 +1222,7 @@ reflow = function()
 		previewX, previewWidth = Layout.previewFirstColumns(positions.sideTools)
 		if positions.sideTools then actionsX, actionsWidth = 0.88, 0.2 end
 	end
-	local tipX = actionsX
+	local tipX = compositionTipX or actionsX
 	local helpVertical, helpRowHeight, panelRight = false, 44, nil
 	if helpReading then
 		local panelWidth = helpPanel.AbsoluteSize.X
@@ -1217,7 +1231,7 @@ reflow = function()
 		panelRight = panelLeft + panelWidth
 		previewX, previewWidth = Layout.avoidHelpPanel(width, previewX, previewWidth, panelRight)
 		actionsX, actionsWidth = Layout.avoidHelpPanel(width, actionsX, actionsWidth, panelRight)
-		tipX, tipScale = Layout.avoidHelpPanel(width, actionsX, tipScale, panelRight)
+		tipX, tipScale = Layout.avoidHelpPanel(width, tipX, tipScale, panelRight)
 		tipWidth = math.max(1, width * tipScale - 12)
 		tipHeight = math.max(40, math.ceil(TextService:GetTextSize(tip.Text, tip.TextSize, tip.Font, Vector2.new(tipWidth, 10000)).Y) + 8)
 		positions = Layout.vertical(height, purseHeight, speechHeight, preview.Visible, decline.Visible or found.Visible, selectedClue ~= nil, tipHeight, sideBySide, width, needsPriceGuidance, helpReading, landscapeAnswers, landscapeRow, landscapeHeight)
@@ -1264,13 +1278,19 @@ reflow = function()
 	layout.FillDirection = verticalActions and Enum.FillDirection.Vertical or Enum.FillDirection.Horizontal
 	for _, node in actions:GetChildren() do
 		if node:IsA("TextButton") then
-			node.Size = verticalActions and UDim2.new(1, 0, 0, positions.landscapeAnswers and positions.landscapeRowHeight or positions.sideTools and 44 or helpRowHeight) or UDim2.new(0.31, -6, 1, 0)
+			node.Size = verticalActions and UDim2.new(1, 0, 0, helpVertical and helpRowHeight or positions.landscapeAnswers and positions.landscapeRowHeight or positions.sideTools and 44 or helpRowHeight) or UDim2.new(0.31, -6, 1, 0)
 			if node:GetAttribute("AnswerClue") then
 				local face = node:FindFirstChild("CompactFace")
 				if face then
-					local inset = positions.landscapeAnswers and not helpReading and 3 or 0
-					face.Position = UDim2.fromOffset(inset, inset)
-					face.Size = UDim2.new(1, -2 * inset, 1, -2 * inset)
+					local compactFace = positions.landscapeAnswers and not verticalActions
+					face.AnchorPoint = compactFace and Vector2.new(0.5, 0.5) or Vector2.zero
+					if compactFace then
+						face.Position = UDim2.fromScale(0.5, 0.5)
+						face.Size = UDim2.fromOffset(math.min(76, math.max(44, math.min(820, width * actionsWidth) * 0.31 - 12)), 66)
+					else
+						face.Position = UDim2.fromOffset(0, 0)
+						face.Size = UDim2.new(1, 0, 1, 0)
+					end
 				end
 			end
 		end

@@ -41,11 +41,11 @@ for _, width in {560, 565, 568, 599, 600, 640, 677, 678, 772} do
                     isWatch = function(s) return s.itemId == "pocketWatch" end, updateHeaderNotice = function() end,
                     TextService = {GetTextSize = function(_, text, _, _, bounds)
                         for _, answer in answers do if text == answer then table.insert(measuredWidths, bounds.X) return {Y = fits and 32 or 100} end end
-                        if text:find("상하좌우", 1, true) then return {Y = measuredTipHeight} end
+                        if text:find("밀어", 1, true) then return {Y = measuredTipHeight} end
                         return {Y = 32}
                     end},
                     Vector2 = {new = function(x, y) return {X = x, Y = y} end},
-                    UDim2 = {new = dim, fromOffset = function(x, y) return dim(0, x, 0, y) end},
+                    UDim2 = {new = dim, fromOffset = function(x, y) return dim(0, x, 0, y) end, fromScale = function(x, y) return dim(x, 0, y, 0) end},
                     Enum = {FillDirection = {Vertical = "vertical", Horizontal = "horizontal"}}}
                 env.found.Visible = false
                 local api = luau.load(source:sub(first, last - 1) .. "\nreturn reflow, function() return positions end, function(v) helpReading = v end", {environment = env})
@@ -57,18 +57,17 @@ for _, width in {560, 565, 568, 599, 600, 640, 677, 678, 772} do
                 assert(env.layout.FillDirection == (fits and "horizontal" or "vertical"))
                 local question = clue == "repair" and "수선 자국은 몇 줄일까요?"
                     or item == "pocketWatch" and "시계 표시와 같은 모양을 골라요" or "뚜껑 표시와 같은 모양을 골라요"
-                assert(env.tip.Text:sub(1, #question) == question and env.tip.Text:find("상하좌우", 1, true))
-                local previewRight = (env.preview.Position.X.Scale + env.preview.Size.X.Scale / 2) * width
-                local actionsLeft = (env.actions.Position.X.Scale - env.actions.Size.X.Scale / 2) * width
-                assert(previewRight < actionsLeft and env.preview.Size.Y.Offset == math.min(160, height))
+                assert(env.tip.Text:sub(1, #question) == question and env.tip.Text:find("밀어", 1, true))
+                assert(env.preview.Position.X.Scale == 0.5 and p.actionsTop >= p.previewBottom + 8)
+                assert(p.actionsTop >= p.tipTop + env.tip.Size.Y.Offset + 8)
                 local buttonWidth = buttons[1].Size.X.Scale * (env.actions.Size.X.Scale * width) + buttons[1].Size.X.Offset
                 local buttonHeight = buttons[1].Size.Y.Scale * env.actions.Size.Y.Offset + buttons[1].Size.Y.Offset
                 assert(buttonWidth >= 44 and buttonHeight >= 44)
-                assert(buttons[1].face.Position.X.Offset == 3 and buttons[1].face.Size.X.Offset == -6)
+                if fits then assert(buttons[1].face.Position.X.Scale == 0.5 and buttons[1].face.Size.X.Offset <= buttonWidth) end
                 local required = (fits and 32 or 100) + (item == "musicBox" and clue == "mark" and 28 or 12)
                 assert(buttonHeight - 6 >= required, "text and symbol space fit inside the visible face")
                 if not fits then
-                    assert(math.abs(measuredWidths[#measuredWidths] - (width * 0.44 - 12)) < 0.001, "fallback measures the full answer width")
+                    assert(math.abs(measuredWidths[#measuredWidths] - (math.min(820, width * 0.76) - 12)) < 0.001, "fallback measures the full answer width")
                     assert(p.actionsHeight == 3 * buttonHeight + 16)
                 end
                 if fits then assert(3 * buttonWidth + 16 <= env.actions.Size.X.Scale * width, "answer hit areas must not overlap") end
@@ -76,7 +75,7 @@ for _, width in {560, 565, 568, 599, 600, 640, 677, 678, 772} do
                 assert(p.previewTop >= scroll and p.previewBottom <= scroll + height)
                 assert(p.tipTop >= scroll and p.tipTop < scroll + height, "the question starts in the first view")
                 if env.tip.Size.Y.Offset <= height then assert(p.tipTop + env.tip.Size.Y.Offset <= scroll + height) end
-                if fits and height >= env.tip.Size.Y.Offset + 80 then assert(p.actionsTop + p.actionsHeight <= scroll + height) end
+                if fits and p.actionsTop + p.actionsHeight - p.tipTop <= height then assert(p.actionsTop + p.actionsHeight <= scroll + height) end
                 local bottom = p.canvasHeight - height
                 assert(p.actionsTop + p.actionsHeight <= bottom + height, "last answer is reachable by scrolling")
                 if not fits then
@@ -91,7 +90,7 @@ for _, width in {560, 565, 568, 599, 600, 640, 677, 678, 772} do
                 end
                 assert(stage.CanvasPosition.Y == 19, "reflow must preserve the manual scroll")
                 setHelp(true) run()
-                assert(buttons[1].face.Position.X.Offset == 0 and buttons[1].face.Size.X.Offset == 0, "help retains the full face for text")
+                if fits then assert(buttons[1].face.Position.X.Scale == 0.5 and buttons[1].face.Size.X.Offset <= buttonWidth) end
                 assert(stage.CanvasPosition.Y == 19, "opening help must not make reflow discard manual scroll")
                 assert(math.abs(env.tip.Position.X.Scale - originalTipX) < 0.00001 and math.abs(env.tip.Size.X.Scale - originalTipWidth) < 0.00001 and env.tip.Size.Y.Offset == originalTipHeight,
                     "landscape information must preserve the already clear question geometry")
@@ -117,7 +116,7 @@ for _, width in {560, 565, 568, 599, 600, 640, 677, 678, 772} do
                 assert(helpPositions.previewTop >= scroll and helpPositions.previewBottom <= scroll + height,
                     "opening information after automatic focus leaves the item visible")
                 if env.tip.Size.Y.Offset <= height then assert(helpPositions.tipTop + env.tip.Size.Y.Offset <= scroll + height) end
-                if fits and height >= env.tip.Size.Y.Offset + 80 then assert(helpPositions.actionsTop + helpPositions.actionsHeight <= scroll + height) end
+                if fits and helpPositions.actionsTop + helpPositions.actionsHeight - helpPositions.tipTop <= height then assert(helpPositions.actionsTop + helpPositions.actionsHeight <= scroll + height) end
                end
               end
             end
@@ -134,7 +133,7 @@ do
     local node = {Text = "점, 마름모, 점", TextSize = 14, ZIndex = 2,
         SetAttribute = function(self, key, value) self[key] = value end}
     local visualEnv = {textLabel = function(_, name, label) assert(name == "CompactFace") face = {Text = label} return face end,
-        UDim2 = {new = dim, fromOffset = function(x, y) return dim(0, x, 0, y) end},
+        UDim2 = {new = dim, fromOffset = function(x, y) return dim(0, x, 0, y) end, fromScale = function(x, y) return dim(x, 0, y, 0) end},
         Enum = {TextYAlignment = {Bottom = "bottom", Center = "center"}}, palette = {cream = 1}, rounded = function() end}
     local visual = luau.load(source:sub(visualStart, visualEnd - 1) .. "\nreturn compactAnswer", {environment = visualEnv})()
     visual(node, true)
@@ -251,7 +250,7 @@ do
         Layout = Layout, GuiService = {GuiNavigationEnabled = true},
         UserInputService = {GetLastInputType = function() return "Mouse" end}, isGamepadInput = function() return false end,
         Vector2 = {zero = {X = 0, Y = 0}, new = function(x, y) return {X = x, Y = y} end},
-        UDim2 = {new = dim, fromOffset = function(x, y) return dim(0, x, 0, y) end},
+        UDim2 = {new = dim, fromOffset = function(x, y) return dim(0, x, 0, y) end, fromScale = function(x, y) return dim(x, 0, y, 0) end},
         TextService = {GetTextSize = function(_, _, size) return {Y = size == 12 and 18 or 100} end}}
     local viewportChanged
     function e.viewportMeasure:GetPropertyChangedSignal(name)
@@ -272,7 +271,7 @@ do
     assert(stage.CanvasPosition.Y == 17 and stage.Position.Y.Offset >= e.noticeGuide.Position.Y.Offset + 20)
     e.viewportMeasure.AbsoluteSize = {X = 565, Y = 338}
     assert(viewportChanged) viewportChanged()
-    assert(feedback.Position.X.Offset == math.floor(565 * 0.64) and feedback.Size.X.Offset == 565 - math.floor(565 * 0.64) - 70,
+    assert(feedback.Position.X.Offset == math.floor(565 * 0.72) and feedback.Size.X.Offset == 565 - math.floor(565 * 0.72) - 70,
         "a later viewport size event must move and resize the notice")
     assert(stage.CanvasPosition.Y == 17)
     e.viewportMeasure.AbsoluteSize = {X = 678, Y = 316}

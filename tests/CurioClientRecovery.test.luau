@@ -834,14 +834,14 @@ luau.load(noticeCode .. [[
     state = {phase = "inspect"}
     updateHeaderNotice()
     assert(scrollHintText.Text == "이거 봐 주실래요?" and help.Visible)
-    -- Confirmed stories occupy the fixed header before any tool is selected.
+    -- The short greeting leaves the confirmed story accessible in information.
     for _, story in {"이 오르골 소리를 들으며 잠들곤 했어요.", "이 시계는 소중한 약속을 떠올리게 해요."} do
         customerStory = {text = story}
         updateHeaderNotice()
-        assert(scrollHint.Visible and scrollHintText.Text == "손님: " .. story)
+        assert(scrollHint.Visible and scrollHintText.Text == "이거 봐 주실래요?")
         statusMessage = "다시 살펴봐요."
         updateHeaderNotice()
-        assert(scrollHintText.Text == statusMessage .. "\n손님: " .. story)
+        assert(scrollHintText.Text == statusMessage)
         pending = true updateHeaderNotice()
         assert(not scrollHintText.Text:find(story, 1, true))
         pending = false statusMessage = ""

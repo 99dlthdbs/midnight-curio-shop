@@ -47,7 +47,7 @@ for _, item in {"musicBox", "pocketWatch"} do
                 isWatch = function(s) return s.itemId == "pocketWatch" end, updateHeaderNotice = function() end,
                 TextService = {GetTextSize = function() return {Y = 32} end},
                 Vector2 = {new = function(x, y) return {X = x, Y = y} end},
-                UDim2 = {new = dim, fromOffset = function(x, y) return dim(0, x, 0, y) end},
+                UDim2 = {new = dim, fromOffset = function(x, y) return dim(0, x, 0, y) end, fromScale = function(x, y) return dim(x, 0, y, 0) end},
                 Enum = {FillDirection = {Vertical = "vertical", Horizontal = "horizontal"}}}
             env.found.Visible = false
             local run, getPositions = luau.load(source:sub(a, b - 1) .. "\n" .. source:sub(c, d - 1)
@@ -61,11 +61,13 @@ for _, item in {"musicBox", "pocketWatch"} do
                 changed()
                 local p = getPositions()
                 assert(p.landscapeAnswers and p.landscapeRow and p.tipTop == original.tipTop and p.previewTop == original.previewTop)
-                assert(stage.CanvasPosition.Y == scroll, mode .. " must preserve the current scroll")
-                if mode ~= "manual" then
-                    assert(p.tipTop >= scroll and p.tipTop + env.tip.Size.Y.Offset <= scroll + 198)
-                    assert(p.previewTop >= scroll and p.previewBottom <= scroll + 198)
-                    assert(p.actionsTop >= scroll and p.actionsTop + p.actionsHeight <= scroll + 198)
+                local current = stage.CanvasPosition.Y
+                if mode == "manual" or mode == "pending" or mode == "recovering" then
+                    assert(current == scroll, mode .. " must preserve the current scroll")
+                else
+                    assert(p.tipTop >= current and p.tipTop + env.tip.Size.Y.Offset <= current + 198)
+                    assert(p.previewTop >= current and p.previewBottom <= current + 198)
+                    assert(p.actionsTop >= current and p.actionsTop + p.actionsHeight <= current + 198)
                 end
                 local panelRight = 12 + width * 0.2
                 local previewLeft = (env.preview.Position.X.Scale - env.preview.Size.X.Scale / 2) * width

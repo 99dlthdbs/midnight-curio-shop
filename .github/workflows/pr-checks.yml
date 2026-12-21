@@ -120,4 +120,6 @@ jobs:
           lune run tests/CurioRotationWiring.test.luau
           lune run tests/CurioCameraFit.test.luau
       - name: Test shop layout
-        run: python3 tests/ShopLayout.test.py
+        run: |
+          python3 tests/ShopLayout.test.py
+          python3 tests/CurioSceneGeometry.test.py

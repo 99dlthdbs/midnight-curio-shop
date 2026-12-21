@@ -29,7 +29,7 @@ for _, width in {320, 568, 772} do
             end}}
         local run, setStatus = luau.load(source:sub(a, b - 1) .. source:sub(c, d - 1) .. "\nreturn updateHeaderNotice, function(value) statusMessage = value end", {environment = env})()
         run()
-        assert(hint.Visible and env.scrollHintText.Text == "손님: " .. story)
+        assert(hint.Visible and env.scrollHintText.Text == "이거 봐 주실래요?")
         assert(hint.Position.Y.Offset == 12 and hint.Position.Y.Offset + hint.Size.Y.Offset <= stage.Position.Y.Offset)
         assert(hint.CanvasSize.Y.Offset >= env.scrollHintText.Size.Y.Offset + 12)
         if width >= 568 then assert(hint.CanvasSize.Y.Offset <= hint.Size.Y.Offset, "short landscape story fits without scrolling under the test measurement")
@@ -44,9 +44,10 @@ for _, width in {320, 568, 772} do
         local status = string.rep("오류 안내 ", 25)
         setStatus(status)
         run()
-        assert(env.scrollHintText.Text:sub(1, #status) == status and env.scrollHintText.Text:find(story, 1, true))
+        assert(env.scrollHintText.Text == status)
         assert(hint.CanvasSize.Y.Offset > hint.Size.Y.Offset and env.noticeGuide.Visible and env.noticeGuide.Text:find("안내 안", 1, true))
         assert(hint.CanvasSize.Y.Offset - hint.Size.Y.Offset >= 0 and stage.CanvasPosition.Y == 0)
     end
 end
-print("CurioStoryOpening: fixed header story, scroll guidance and preview-first actions passed with text doubles")
+assert(source:find('"손님 이야기\\n" .. customerStory.text', 1, true), "the complete story remains available in information")
+print("CurioStoryOpening: short greeting, story access, scroll guidance and preview-first actions passed with text doubles")

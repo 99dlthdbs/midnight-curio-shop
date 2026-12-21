@@ -17,6 +17,10 @@ function Layout.columns(sideBySide)
 	return 0.5, 0.7, 0.5, 0.96
 end
 
+function Layout.appraisalCompositionColumns()
+	return 0.5, 0.44, 0.5, 0.96, 0.86, 0.24
+end
+
 function Layout.previewFirstColumns(sideTools)
 	return 0.5, sideTools and 0.54 or 0.9
 end
@@ -92,15 +96,16 @@ function Layout.vertical(viewportHeight, purseHeight, speechHeight, showPreview,
 		local top = contentTop + 8
 		local rowHeight = math.max(72, landscapeAnswerHeight or 72)
 		local actionsHeight = landscapeRow and 72 or 3 * rowHeight + 2 * 8
-		local previewBottom = top + math.min(160, viewportHeight)
+		local previewHeight = math.min(190, math.max(80, viewportHeight - 80))
+		local previewBottom = top + previewHeight
 		local tipTop = top
-		local actionsTop = tipTop + tipHeight + 8
+		local actionsTop = top + math.max(previewHeight + 8, tipHeight + 8, viewportHeight - 72)
 		return {
 			speechTop = speechTop, controlsTop = controlsTop,
 			previewTop = top, previewBottom = previewBottom,
 			tipTop = tipTop, actionsTop = actionsTop, actionsHeight = actionsHeight,
 			sideBySide = true, landscapeAnswers = true, landscapeRow = landscapeRow, landscapeRowHeight = rowHeight,
-			canvasHeight = math.max(viewportHeight, previewBottom + 12, actionsTop + actionsHeight + 12),
+			canvasHeight = math.max(viewportHeight, previewBottom + 12, tipTop + tipHeight + 12, actionsTop + actionsHeight + 12),
 		}
 	end
 	if showPreview and showingClue and viewportWidth and (viewportWidth <= 500 or (helpOpen and viewportWidth < 700 and viewportHeight <= 260)) then

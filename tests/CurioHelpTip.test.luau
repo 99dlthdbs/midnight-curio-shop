@@ -48,14 +48,14 @@ for _, width in {240, 320, 360, 500, 559, 560, 565, 568, 580, 599, 600, 677} do
                             isWatch = function(s) return s.itemId == "pocketWatch" end, updateHeaderNotice = function() end,
                             TextService = {GetTextSize = function(_, text, size, _, bounds)
                                 if answers[text] then return {Y = long and 100 or 32} end
-                                if text:find("상하좌우", 1, true) then
+                                if text:find("밀어", 1, true) then
                                     table.insert(tipBounds, bounds.X)
                                     return {Y = injectedTipHeight or textHeight(text, size, bounds.X)}
                                 end
                                 return {Y = 32}
                             end},
                             Vector2 = {new = function(x, y) return {X = x, Y = y} end},
-                            UDim2 = {new = dim, fromOffset = function(x, y) return dim(0, x, 0, y) end},
+                            UDim2 = {new = dim, fromOffset = function(x, y) return dim(0, x, 0, y) end, fromScale = function(x, y) return dim(x, 0, y, 0) end},
                             Enum = {FillDirection = {Vertical = "vertical", Horizontal = "horizontal"}}}
                         env.found.Visible = discovered
                         local run, getPositions = luau.load(source:sub(first, last - 1) .. "\nreturn reflow, function() return positions end", {environment = env})()
