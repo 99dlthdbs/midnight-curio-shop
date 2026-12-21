@@ -8,4 +8,18 @@ function CameraFit.distance(width, height, fieldOfView, radius, minimum)
     return math.max(minimum, radius / math.sin(limiting))
 end
 
+-- Fit all projected corners at the current rotation, with a little breathing room.
+function CameraFit.pointsDistance(width, height, fieldOfView, points, direction, right, up, minimum)
+    if width <= 0 or height <= 0 or #points == 0 then return minimum end
+    local vertical = math.tan(math.rad(fieldOfView / 2))
+    local horizontal = vertical * width / height
+    local distance = minimum
+    for _, point in points do
+        local depth = point:Dot(direction)
+        distance = math.max(distance, depth + 1.1 * math.abs(point:Dot(right)) / horizontal,
+            depth + 1.1 * math.abs(point:Dot(up)) / vertical)
+    end
+    return distance
+end
+
 return CameraFit

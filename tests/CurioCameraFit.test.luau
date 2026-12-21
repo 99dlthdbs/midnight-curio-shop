@@ -25,7 +25,35 @@ for _, part in parts do
     end end end
 end
 -- Allow an additional 0.2 studs for a model pivot that is not exactly at the origin.
-for _, item in {music, watch} do assert(maxRadius[item] + 0.2 <= 3.2, tostring(maxRadius[item])) end
+assert(maxRadius[music] + 0.2 <= 2.95, tostring(maxRadius[music]))
+assert(maxRadius[watch] + 0.2 <= 2.5, tostring(maxRadius[watch]))
+local direction = roblox.Vector3.new(6, 4.5, 7).Unit
+local axes = roblox.CFrame.lookAt(direction, roblox.Vector3.zero)
+for _, item in {music, watch} do
+    for _, yaw in {0, 45, 90, 180, 270} do for _, pitch in {0, 45, 90, 180} do
+        local transform = roblox.CFrame.Angles(math.rad(pitch), math.rad(yaw), 0)
+        local corners = {}
+        for _, part in parts do if part.Parent == item then
+            local o = part.Orientation or roblox.Vector3.zero
+            local partFrame = roblox.CFrame.new(part.Position) * roblox.CFrame.Angles(math.rad(o.X), math.rad(o.Y), math.rad(o.Z))
+            for _, x in {-1, 1} do for _, y in {-1, 1} do for _, z in {-1, 1} do
+                table.insert(corners, transform:PointToWorldSpace(partFrame:PointToWorldSpace(roblox.Vector3.new(x * part.Size.X / 2, y * part.Size.Y / 2, z * part.Size.Z / 2))))
+            end end end
+        end end
+        for _, aspect in {0.5, 1, 2} do
+            local distance = fit.pointsDistance(200 * aspect, 200, 50, corners, direction, axes.RightVector, axes.UpVector, 0)
+            local tangent = math.tan(math.rad(25))
+            for _, p in corners do
+                local depth = distance - p:Dot(direction)
+                assert(depth > 0 and math.abs(p:Dot(axes.RightVector)) <= depth * tangent * aspect / 1.1 + 0.00001)
+                assert(math.abs(p:Dot(axes.UpVector)) <= depth * tangent / 1.1 + 0.00001)
+            end
+            if yaw == 0 and pitch == 0 and aspect == 2 then
+                assert(distance < fit.distance(400, 200, 50, 3.2, 0), "initial orientation should use the available preview area")
+            end
+        end
+    end end
+end
 local minimum = math.sqrt(6 * 6 + 4.5 * 4.5 + 7 * 7)
 for _, aspect in {0.25, 0.5, 1, 2, 4} do
     local width, height = 200 * aspect, 200
@@ -43,14 +71,25 @@ function viewport:GetPropertyChangedSignal(name)
     return {Connect = function(_, fn) resize = fn end}
 end
 local camera = {FieldOfView = 50}
-luau.load(source:sub(cameraStart, cameraEnd - 1), {environment = {preview = viewport, previewCamera = camera,
-    Vector3 = roblox.Vector3, CFrame = roblox.CFrame, CameraFit = fit}})()
+local env = {preview = viewport, previewCamera = camera, state = {itemId = "musicBox"},
+    isWatch = function(state) return state.itemId == "pocketWatch" end,
+    Vector3 = roblox.Vector3, CFrame = roblox.CFrame, CameraFit = fit}
+local refit, setItem, setModel = luau.load(source:sub(cameraStart, cameraEnd - 1) .. "\nreturn fitPreviewCamera, function(value) state = {itemId = value} end, function(value) model = value end", {environment = env})()
 local original = camera.CFrame.Position.Magnitude
 local oldMinimum = math.sqrt(6 * 6 + 4.5 * 4.5 + 7 * 7)
 assert(original < oldMinimum * 0.8, "the new framing should enlarge both items")
-assert(original * math.sin(math.rad(25)) >= 3.2 - 0.000001, "rotated model corners must stay in frame")
+assert(original * math.sin(math.rad(25)) >= 2.95 - 0.000001, "rotated music-box corners must stay in frame")
+setItem("pocketWatch")
+refit()
+assert(camera.CFrame.Position.Magnitude < original, "the smaller watch gets a closer frame")
+assert(camera.CFrame.Position.Magnitude * math.sin(math.rad(25)) >= 2.5 - 0.000001, "rotated watch corners must stay in frame")
 viewport.AbsoluteSize = {X = 80, Y = 200}
 resize()
 assert(camera.CFrame.Position.Magnitude > original)
-assert(math.abs(camera.CFrame.Position.Magnitude - fit.distance(80, 200, 50, 3.2, 0)) < 0.0001)
+assert(math.abs(camera.CFrame.Position.Magnitude - fit.distance(80, 200, 50, 2.5, 0)) < 0.0001)
+local testPart = {Size = roblox.Vector3.new(4, 1.5, 2.6), CFrame = roblox.CFrame.new(), IsA = function(_, name) return name == "BasePart" end}
+setModel({GetDescendants = function() return {testPart} end})
+viewport.AbsoluteSize = {X = 400, Y = 200}
+refit()
+assert(camera.CFrame.Position.Magnitude < fit.distance(400, 200, 50, 3.2, 0), "runtime uses the current model corners")
 print("CurioCameraFit: item bounds and aspect ratio framing passed with geometry doubles")

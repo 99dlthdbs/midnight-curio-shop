@@ -95,17 +95,18 @@ function Layout.vertical(viewportHeight, purseHeight, speechHeight, showPreview,
 	if landscapeAnswers then
 		local top = contentTop + 8
 		local rowHeight = math.max(72, landscapeAnswerHeight or 72)
-		local actionsHeight = landscapeRow and 72 or 3 * rowHeight + 2 * 8
-		local previewHeight = math.min(190, math.max(80, viewportHeight - 80))
+		local actionsHeight = landscapeRow and 48 or 3 * rowHeight + 2 * 8
+		-- Leave a visible lower margin for platform insets and scaled clipping.
+		local previewHeight = math.min(190, math.max(80, viewportHeight - 76))
 		local previewBottom = top + previewHeight
 		local tipTop = top
-		local actionsTop = top + math.max(previewHeight + 8, tipHeight + 8, viewportHeight - 72)
+		local actionsTop = top + math.max(previewHeight + 8, tipHeight + 8, viewportHeight - 68)
 		return {
 			speechTop = speechTop, controlsTop = controlsTop,
 			previewTop = top, previewBottom = previewBottom,
 			tipTop = tipTop, actionsTop = actionsTop, actionsHeight = actionsHeight,
 			sideBySide = true, landscapeAnswers = true, landscapeRow = landscapeRow, landscapeRowHeight = rowHeight,
-			canvasHeight = math.max(viewportHeight, previewBottom + 12, tipTop + tipHeight + 12, actionsTop + actionsHeight + 12),
+			canvasHeight = math.max(viewportHeight, previewBottom + 12, tipTop + tipHeight + 12, actionsTop + actionsHeight + 24),
 		}
 	end
 	if showPreview and showingClue and viewportWidth and (viewportWidth <= 500 or (helpOpen and viewportWidth < 700 and viewportHeight <= 260)) then
@@ -230,7 +231,9 @@ function Layout.ensureActionsVisible(positions, viewportHeight, currentScroll, s
 	local current = math.clamp(currentScroll, 0, maxScroll)
 	local actionHeight = positions.actionsHeight or 72
 	if positions.landscapeAnswers then
-		if positions.tipTop >= current and positions.actionsTop + actionHeight <= current + viewportHeight then return current end
+		local rowEnd = positions.actionsTop + actionHeight
+		local margin = rowEnd - positions.tipTop <= viewportHeight - 20 and 20 or 0
+		if positions.tipTop >= current and rowEnd <= current + viewportHeight - margin then return current end
 		return math.clamp(positions.tipTop, 0, maxScroll)
 	end
 	if positions.guidanceBeforeActions and positions.actionsTop + actionHeight - positions.tipTop <= viewportHeight then

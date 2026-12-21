@@ -217,9 +217,10 @@ local pivot = roblox.CFrame.new(2, 3, 4)
 local model = {}
 function model:GetPivot() return pivot end
 function model:PivotTo(value) pivot = value end
+local refits = 0
 local env = {PreviewDrag = Drag, preview = preview, stage = stage, UserInputService = service,
 	Enum = {UserInputType = types, UserInputState = {Cancel = "cancel"}},
-	model = model, previewCamera = {CFrame = roblox.CFrame.new()}, CFrame = roblox.CFrame}
+	model = model, previewCamera = {CFrame = roblox.CFrame.new()}, CFrame = roblox.CFrame, fitPreviewCamera = function() refits += 1 end}
 local first = assert(source:find("local drag = PreviewDrag.new()", 1, true))
 local last = assert(source:find("\nlocal rotationEntryName", first, true))
 luau.load(source:sub(first, last - 1), {environment = env})()
@@ -236,6 +237,7 @@ assert(pivot == roblox.CFrame.new(2, 3, 4))
 touch.Position = {X = 30, Y = 50}
 changed:fire(touch)
 assert(pivot.Position == roblox.Vector3.new(2, 3, 4) and pivot ~= roblox.CFrame.new(2, 3, 4))
+assert(refits == 1, "dragging refits the rotated model")
 local afterVertical = pivot
 touch.Position = {X = 50, Y = 50}
 changed:fire(touch)
@@ -294,7 +296,7 @@ local modelStart = assert(source:find("local watch = isWatch(state)", renderStar
 local modelEnd = assert(source:find("\n\tfor _, mark in watch and watchRepairMarks", modelStart, true))
 local musicModel, watchModel, itemViewport = {}, {}, {}
 local modelEnv = {musicModel = musicModel, watchModel = watchModel, preview = itemViewport, stage = {Visible = true}, updateCounter = function() end,
-	isWatch = function(s) return s.itemId == "pocketWatch" end}
+	isWatch = function(s) return s.itemId == "pocketWatch" end, fitPreviewCamera = function() end}
 local selectModel = luau.load("return function(state) " .. source:sub(modelStart, modelEnd - 1)
 	.. "\nreturn model end", {environment = modelEnv})()
 for _, item in {"musicBox", "pocketWatch", "musicBox"} do

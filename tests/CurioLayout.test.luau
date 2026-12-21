@@ -50,7 +50,7 @@ for _, height in {96, 120} do
 	local p = layout.vertical(height, 42, 46, true, true, true, 60, sideBySide, 640, false, false, true, true)
 	local scroll = layout.ensureActionsVisible(p, height, 0, true)
 	assert(sideBySide and p.tipTop == scroll and p.previewBottom <= scroll + height)
-	assert(p.actionsTop + 72 <= p.canvasHeight)
+	assert(p.actionsTop + p.actionsHeight <= p.canvasHeight)
 end
 local tiny = layout.vertical(260, 42, 80, true, true, true)
 local tinyScroll = layout.scrollOffset(tiny, 260, true)

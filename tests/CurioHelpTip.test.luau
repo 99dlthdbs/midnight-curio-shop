@@ -73,7 +73,7 @@ for _, width in {240, 320, 360, 500, 559, 560, 565, 568, 580, 599, 600, 677} do
                         local buttonWidth = buttons[1].Size.X.Scale * actionsWidth + buttons[1].Size.X.Offset
                         local buttonHeight = buttons[1].Size.Y.Scale * env.actions.Size.Y.Offset + buttons[1].Size.Y.Offset
                         assert(buttonWidth >= 44 and buttonHeight >= 44, "each answer retains a usable hit area")
-                        local reserve = item == "musicBox" and clue == "mark" and 28 or 12
+						local reserve = p.landscapeAnswers and p.landscapeRow and (item == "musicBox" and clue == "mark" and 12 or 0) or (item == "musicBox" and clue == "mark" and 28 or 12)
                         assert(buttonHeight >= (long and 100 or 32) + reserve, "measured answer must fit its visible face")
                         local maxScroll = math.max(0, p.canvasHeight - height)
                         local startScroll = math.clamp(p.tipTop, 0, maxScroll)

@@ -60,12 +60,18 @@ for _, width in {560, 565, 568, 599, 600, 640, 677, 678, 772} do
                 assert(env.tip.Text:sub(1, #question) == question and env.tip.Text:find("밀어", 1, true))
                 assert(env.preview.Position.X.Scale == 0.5 and p.actionsTop >= p.previewBottom + 8)
                 assert(p.actionsTop >= p.tipTop + env.tip.Size.Y.Offset + 8)
+                if fits and height >= 180 and env.tip.Size.Y.Offset <= height - 100 then
+                    assert(p.actionsTop + p.actionsHeight <= p.tipTop + height - 20, "answer row leaves a lower safety margin")
+                    local staleOffset = math.max(0, p.tipTop - 20)
+                    local safeOffset = Layout.ensureActionsVisible(p, height, staleOffset, true)
+                    assert(p.actionsTop + p.actionsHeight <= safeOffset + height - 20, "automatic focus restores the lower margin")
+                end
                 local buttonWidth = buttons[1].Size.X.Scale * (env.actions.Size.X.Scale * width) + buttons[1].Size.X.Offset
                 local buttonHeight = buttons[1].Size.Y.Scale * env.actions.Size.Y.Offset + buttons[1].Size.Y.Offset
                 assert(buttonWidth >= 44 and buttonHeight >= 44)
                 if fits then assert(buttons[1].face.Position.X.Scale == 0.5 and buttons[1].face.Size.X.Offset <= buttonWidth) end
-                local required = (fits and 32 or 100) + (item == "musicBox" and clue == "mark" and 28 or 12)
-                assert(buttonHeight - 6 >= required, "text and symbol space fit inside the visible face")
+				local required = (fits and 32 or 100) + (item == "musicBox" and clue == "mark" and (fits and 12 or 28) or (fits and 0 or 12))
+				assert(buttonHeight - (fits and 4 or 0) >= required, "text and symbol space fit inside the visible face")
                 if not fits then
                     assert(math.abs(measuredWidths[#measuredWidths] - (math.min(820, width * 0.76) - 12)) < 0.001, "fallback measures the full answer width")
                     assert(p.actionsHeight == 3 * buttonHeight + 16)

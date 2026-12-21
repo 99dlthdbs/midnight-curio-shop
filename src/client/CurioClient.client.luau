@@ -476,9 +476,9 @@ keyboardGuide.ZIndex = 10
 rounded(keyboardGuide)
 local customerBubble = textLabel(gui, "CustomerBubble", "이거 봐 주실래요?")
 customerBubble.AnchorPoint = Vector2.new(0.5, 0)
-customerBubble.Position = UDim2.new(0.5, 0, 0, 12)
-customerBubble.Size = UDim2.new(0.35, 0, 0, 42)
-customerBubble.TextSize = 14
+customerBubble.Position = UDim2.new(0.3, 0, 0, 0)
+customerBubble.Size = UDim2.fromOffset(124, 24)
+customerBubble.TextSize = 12
 customerBubble.BackgroundTransparency = 0
 customerBubble.BackgroundColor3 = palette.cream
 customerBubble.Visible = false
@@ -774,7 +774,23 @@ local previewDirection = Vector3.new(6, 4.5, 7).Unit
 local previewMinimumDistance = 0
 local function fitPreviewCamera()
 	local size = preview.AbsoluteSize
-	local distance = CameraFit.distance(size.X, size.Y, previewCamera.FieldOfView, 3.2, previewMinimumDistance)
+	-- Bounds include clearance for every rotation of the current model.
+	local radius = state and isWatch(state) and 2.5 or 2.95
+	local distance = CameraFit.distance(size.X, size.Y, previewCamera.FieldOfView, radius, previewMinimumDistance)
+	if model and model.GetDescendants and size.X > 0 and size.Y > 0 then
+		local corners = {}
+		for _, part in model:GetDescendants() do
+			if part:IsA("BasePart") then
+				for _, x in {-1, 1} do for _, y in {-1, 1} do for _, z in {-1, 1} do
+					table.insert(corners, part.CFrame:PointToWorldSpace(Vector3.new(x * part.Size.X / 2, y * part.Size.Y / 2, z * part.Size.Z / 2)))
+				end end end
+			end
+		end
+		if #corners > 0 then
+			local axes = CFrame.lookAt(previewDirection, Vector3.zero)
+			distance = CameraFit.pointsDistance(size.X, size.Y, previewCamera.FieldOfView, corners, previewDirection, axes.RightVector, axes.UpVector, previewMinimumDistance)
+		end
+	end
 	previewCamera.CFrame = CFrame.lookAt(previewDirection * distance, Vector3.zero)
 end
 preview:GetPropertyChangedSignal("AbsoluteSize"):Connect(fitPreviewCamera)
@@ -819,6 +835,7 @@ UserInputService.InputChanged:Connect(function(input)
 	local rotation = CFrame.fromAxisAngle(previewCamera.CFrame.UpVector, math.rad(dx * 0.5))
 		* CFrame.fromAxisAngle(previewCamera.CFrame.RightVector, math.rad(dy * 0.5))
 	model:PivotTo(CFrame.new(pivot.Position) * rotation * (pivot - pivot.Position))
+	fitPreviewCamera()
 end)
 UserInputService.InputEnded:Connect(function(input)
 	if input == dragInput then stopDrag() end
@@ -871,6 +888,7 @@ rotationMode = RotationMode.new({
         local rotation = CFrame.fromAxisAngle(previewCamera.CFrame.UpVector, math.rad(dx * 0.5))
             * CFrame.fromAxisAngle(previewCamera.CFrame.RightVector, math.rad(dy * 0.5))
         model:PivotTo(CFrame.new(pivot.Position) * rotation * (pivot - pivot.Position))
+        fitPreviewCamera()
     end,
     changed = function() if updateHeaderNotice then updateHeaderNotice() end end,
 })
@@ -1176,11 +1194,13 @@ local function clueInstruction(s, clue, height, compact)
 	return (isWatch(s) and "오래된 회중시계 · " or "") .. clueTip .. "\n상하좌우로 밀어서 돌려봐요" .. (height < 280 and "\n옆 여백을 밀어 보기를 봐요" or "")
 end
 local function actionsFitWidth(width, composition)
-	local buttonWidth = composition and 68 or math.max(1, math.min(820, width * 0.44) * 0.31 - 14)
+	local buttonWidth = composition and 96 or math.max(1, math.min(820, width * 0.44) * 0.31 - 14)
 	for _, node in actions:GetChildren() do
 		if node:IsA("TextButton") and node.Text ~= "" then
 			local measured = TextService:GetTextSize(node.Text, node.TextSize, node.Font, Vector2.new(buttonWidth, 10000))
-			if measured.Y + (node:GetAttribute("HasSymbols") and 28 or 12) > 66 then return false end
+			if composition then
+				if measured.Y + (node:GetAttribute("HasSymbols") and 12 or 0) > 44 then return false end
+			elseif measured.Y + (node:GetAttribute("HasSymbols") and 28 or 12) > 66 then return false end
 		end
 	end
 	return true
@@ -1286,10 +1306,17 @@ reflow = function()
 					face.AnchorPoint = compactFace and Vector2.new(0.5, 0.5) or Vector2.zero
 					if compactFace then
 						face.Position = UDim2.fromScale(0.5, 0.5)
-						face.Size = UDim2.fromOffset(math.min(76, math.max(44, math.min(820, width * actionsWidth) * 0.31 - 12)), 66)
+						face.Size = UDim2.fromOffset(math.min(104, math.max(44, math.min(820, width * actionsWidth) * 0.31 - 12)), 44)
 					else
 						face.Position = UDim2.fromOffset(0, 0)
 						face.Size = UDim2.new(1, 0, 1, 0)
+					end
+					for shapeIndex = 1, 3 do
+						local shape = node:FindFirstChild("Symbol" .. shapeIndex)
+						if shape then
+							shape.Position = UDim2.new(0.5, (shapeIndex - 2) * (compactFace and 14 or 25), 0, compactFace and 7 or 15)
+							shape.Size = UDim2.fromOffset(compactFace and 8 or 14, compactFace and 8 or 14)
+						end
 					end
 				end
 			end
@@ -1853,6 +1880,7 @@ render = function()
 		watchModel.Parent = nil
 		musicModel.Parent = preview
 	end
+	fitPreviewCamera()
 	for _, mark in watch and watchRepairMarks or musicRepairMarks do mark.Transparency = (state.discovered.repair or selectedClue == "repair") and 0 or 1 end
 	found.Visible = state.discovered.mark or state.discovered.repair
 	found.Text = (state.discovered.mark and "★ 표시  " or "") .. (state.discovered.repair and "★ 자국" or "")
