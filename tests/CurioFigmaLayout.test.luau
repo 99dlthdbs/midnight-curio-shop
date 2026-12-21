@@ -1,0 +1,68 @@
+-- Geometry and injected text-height checks, not engine font or Studio evidence.
+local Layout = require("../prototypes/CurioFigmaLayout")
+
+local function inside(r, width, height)
+	return r.x >= 0 and r.y >= 0 and r.x + r.width <= width and r.y + r.height <= height
+end
+local function overlap(a, b)
+	return a.x < b.x + b.width and b.x < a.x + a.width and a.y < b.y + b.height and b.y < a.y + a.height
+end
+local function onScreen(panel, child)
+	return {x = panel.x + child.x, y = panel.y + child.y, width = child.width, height = child.height}
+end
+
+for _, dimensions in {{565, 338}, {677, 338}} do
+	local width, height = dimensions[1], dimensions[2]
+	local expectedRight = width == 565 and 432 or 544
+	for _, item in {"musicBox", "pocketWatch"} do
+		for _, clue in {"mark", "repair"} do
+			-- Test labels are deliberately external; the layout never chooses answers.
+			for _, heights in {{44, 44, 44}, {44, 100, 54}} do
+				local plan = assert(Layout.plan(width, height, {questionHeight = 14, answerHeights = heights}))
+				assert(plan.clueBoard.x == 14 and plan.clueBoard.y == 70 and plan.clueBoard.width == 99)
+				assert(plan.answerPanel.x == expectedRight and plan.answerPanel.y == 67 and plan.answerPanel.height == 179)
+				assert(inside(plan.clueBoard, width, height) and inside(plan.answerPanel, width, height))
+				assert(inside(plan.priceHit, width, height) and plan.priceHit.width >= 44 and plan.priceHit.height >= 44)
+				assert(not overlap(plan.clueBoard, plan.itemReference) and not overlap(plan.answerPanel, plan.itemReference))
+				assert(not overlap(plan.bubble, plan.customerReference) and not overlap(plan.balance, plan.bubble))
+				for index, button in plan.tools do
+					assert(inside(button, width, height) and button.width >= 44 and button.height >= 44)
+					if index > 1 then assert(not overlap(button, plan.tools[index - 1])) end
+				end
+				local maxScroll = plan.answerMaxScroll
+				for index, answer in plan.answers do
+					assert(answer.width >= 44 and answer.height >= 44 and answer.height >= heights[index])
+					if index > 1 then assert(not overlap(answer, plan.answers[index - 1])) end
+					local scrollAtStart = math.clamp(answer.y, 0, maxScroll)
+					local scrollAtEnd = math.clamp(answer.y + answer.height - plan.answerPanel.height, 0, maxScroll)
+					assert(answer.y >= scrollAtStart and answer.y < scrollAtStart + plan.answerPanel.height)
+					assert(answer.y + answer.height <= scrollAtEnd + plan.answerPanel.height)
+				end
+				if heights[2] == 44 then
+					assert(maxScroll == 0 and onScreen(plan.answerPanel, plan.answers[1]).y == 101)
+				else
+					assert(maxScroll > 0, item .. " " .. clue .. " long text remains scrollable")
+				end
+			end
+		end
+	end
+end
+
+-- Oversized question and answer remain readable through the panel's scroll range.
+local long = assert(Layout.plan(565, 338, {questionHeight = 180, answerHeights = {250, 44, 44}}))
+assert(long.answerMaxScroll > 0 and long.question.y + long.question.height <= long.answerContentHeight)
+assert(long.answers[1].y >= long.question.y + long.question.height)
+for _, answer in long.answers do
+	local start = math.clamp(answer.y, 0, long.answerMaxScroll)
+	local finish = math.clamp(answer.y + answer.height - long.answerPanel.height, 0, long.answerMaxScroll)
+	assert(answer.y >= start and answer.y < start + long.answerPanel.height)
+	assert(answer.y + answer.height <= finish + long.answerPanel.height)
+end
+
+for _, size in {{560, 338}, {678, 338}, {640, 339}, {640, 96}, {640, 120}, {320, 568}} do
+	assert(Layout.plan(size[1], size[2], {questionHeight = 14, answerHeights = {44, 44, 44}}) == nil)
+end
+for _, invalid in {{}, {questionHeight = 0 / 0, answerHeights = {44, 44, 44}}, {questionHeight = 14, answerHeights = {44, -1, 44}}} do
+	assert(Layout.plan(565, 338, invalid) == nil)
+end
+print("CurioFigmaLayout: reference geometry, touch boundaries and measured overflow passed with doubles")
