@@ -253,7 +253,7 @@ do
         selectedClue = "mark", state = {phase = "inspect"}, pending = false, recovering = false, helpReading = false,
         feedback = feedback, feedbackText = {Text = "긴 결과", TextSize = 14, Font = "font"}, feedbackNumber = 0, feedbackPersistent = false,
         scrollHint = hint, scrollHintText = {Text = "", TextSize = 14, Font = "font"}, scrollHintLimit = {MaxSize = {X = 10000}},
-        statusMessage = "", recoveryNotice = {}, help = {}, close = close,
+        statusMessage = "", recoveryNotice = {}, help = {}, close = close, customerBubble = {},
         keyboardGuide = {Visible = false, Size = dim(1, -124, 0, 24), AbsoluteSize = {X = 175}}, noticeGuide = {},
         Layout = Layout, GuiService = {GuiNavigationEnabled = true},
         UserInputService = {GetLastInputType = function() return "Mouse" end}, isGamepadInput = function() return false end,
@@ -296,6 +296,18 @@ do
     assert(feedback.Visible and feedback.Position.X.Offset >= 678 * 0.63, "confirmed discovery retains the side notice")
     expireFeedback() run()
     assert(hint.Position.X.Offset >= 678 * 0.72, "the basic screen remains compact after feedback expires")
+    for _, item in {"musicBox", "pocketWatch"} do
+        for _, clue in {"mark", "repair"} do
+            e.state.itemId = item
+            e.state.discovered = {mark = clue == "mark", repair = clue == "repair"}
+            run()
+            assert(e.customerBubble.Visible and e.help.Visible and e.customerBubble.Text == "공개 가격은\n가격·사연에서",
+                "confirmed discovery points to the available price and story panel")
+        end
+    end
+    e.state.discovered = {mark = false, repair = false}
+    run()
+    assert(e.customerBubble.Text == "이거 봐 주실래요?", "undiscovered clues do not receive a discovery prompt")
     backToClue() run()
     assert(e.noticeGuide.Visible and hint.Visible, "overflowing answers have a scroll cue before any response")
     request(true, false) run()

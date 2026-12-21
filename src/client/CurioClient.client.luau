@@ -500,7 +500,11 @@ updateHeaderNotice = function()
 	local hintCenter = help.Visible and 21 or 48
 	local compactLeft, compactWidth
 	if compactClueHeader then compactLeft, compactWidth = compactClueHeader() end
-	if customerBubble then customerBubble.Visible = compactLeft ~= nil and state and state.phase == "inspect" and not pending and not recovering end
+	if customerBubble then
+		customerBubble.Visible = compactLeft ~= nil and state and state.phase == "inspect" and not pending and not recovering
+		local discovered = state and state.discovered
+		customerBubble.Text = discovered and (discovered.mark or discovered.repair) and "공개 가격은\n가격·사연에서" or "이거 봐 주실래요?"
+	end
 	if compactLeft then
 		if scrollHint.Size.X.Scale ~= 0 or scrollHint.Size.X.Offset ~= compactWidth then scrollHint.Size = UDim2.new(0, compactWidth, 0, scrollHint.Size.Y.Offset) end
 		if scrollHint.Position.X.Scale ~= 0 or scrollHint.Position.X.Offset ~= compactLeft + compactWidth / 2 then scrollHint.Position = UDim2.new(0, compactLeft + compactWidth / 2, 0, 12) end
@@ -843,7 +847,7 @@ UserInputService.WindowFocusReleased:Connect(stopDrag)
 
 local rotationEntryName, rotationMoveName, rotationExitName = "CurioPreviewEnter", "CurioPreviewMove", "CurioPreviewExit"
 local rotationPriority = Enum.ContextActionPriority.High.Value
-local windowFocused = true
+local windowFocused, windowFocusRevision = true, 0
 local function resultFor(handled)
     return handled and Enum.ContextActionResult.Sink or Enum.ContextActionResult.Pass
 end
@@ -903,7 +907,7 @@ preview.SelectionGained:Connect(function(direction)
     if updateHeaderNotice then updateHeaderNotice() end
 end)
 preview.SelectionLost:Connect(function() rotationMode:blur() if updateHeaderNotice then updateHeaderNotice() end end)
-UserInputService.WindowFocusReleased:Connect(function() windowFocused = false rotationMode:blur() end)
+UserInputService.WindowFocusReleased:Connect(function() windowFocused = false windowFocusRevision += 1 rotationMode:blur() end)
 UserInputService.WindowFocused:Connect(function()
     windowFocused = true
     if GuiService.SelectedObject == preview then rotationMode:focus() end
@@ -1610,9 +1614,10 @@ invoke = function(action, value)
 	local requestScrollRevision, requestView = scrollRevision, viewEpoch
 	local recoveryFocusUnchanged = not (action == "get" and recovering and recoverySelectionRevision ~= nil)
 		or selectionRevision == recoverySelectionRevision
-	local requestFocus, focusWatch, focusChanged
+	local requestFocus, focusWatch, focusChanged, externalFocus
 	if stage.Visible and state then
 		local selected = GuiService.SelectedObject
+		externalFocus = selected and gui and not selected:IsDescendantOf(gui)
 		if selected and selected:IsDescendantOf(actions) and selected.Active and selected.Selectable then
 			requestFocus = {name = selected.Name, clue = selected:GetAttribute("AnswerClue"), selectedClue = selectedClue}
 		end
@@ -1627,6 +1632,7 @@ invoke = function(action, value)
 	local thisRequest = requestNumber
 	setInteractive()
 	local requestSelectionRevision = selectionRevision
+	local requestWindowFocusRevision = windowFocusRevision
 	if requestFocus and GuiService.SelectedObject == close then
 		focusWatch = GuiService:GetPropertyChangedSignal("SelectedObject"):Connect(function() focusChanged = true end)
 		activeFocusWatch = focusWatch
@@ -1794,7 +1800,12 @@ invoke = function(action, value)
 		if keyboardEntry then keyboardEntry:transfer(recoveryNotice, close) end
 		GuiService.SelectedObject = close
 	end
-	local focusUnchanged = recoveryFocusUnchanged and selectionRevision == requestSelectionRevision and not focusChanged
+	local focusUnchanged = not externalFocus and recoveryFocusUnchanged and selectionRevision == requestSelectionRevision and not focusChanged
+		and (not requestFocus or (windowFocused and windowFocusRevision == requestWindowFocusRevision
+			and GuiService.GuiNavigationEnabled and not GuiService.MenuIsOpen and UserInputService:GetFocusedTextBox() == nil))
+	local restoreRequestFocus = requestFocus and focusUnchanged and result.ok and samePhase and not recovering
+		and stage.Visible and viewEpoch == requestView and scrollRevision == requestScrollRevision
+		and state.itemId == previousItemId and state.day == previousDay
 	if state then render() end
 	if result.ok and feedbackRemaining then syncFeedbackVisibility() end
 	local focused = false
@@ -1819,12 +1830,17 @@ invoke = function(action, value)
 		deferredResize = nil
 	end
 	setInteractive()
-	if requestFocus and not focusChanged and result.ok and samePhase and not recovering
-		and stage.Visible and viewEpoch == requestView and selectedClue == requestFocus.selectedClue
-		and scrollRevision == requestScrollRevision
-		and state.itemId == previousItemId and state.day == previousDay
-		and GuiService.SelectedObject == close then
-		local target = restoredAction(actions, requestFocus.name, requestFocus.clue, selectedClue)
+	if restoreRequestFocus and not focusChanged and stage.Visible and viewEpoch == requestView
+		and GuiService.GuiNavigationEnabled and not GuiService.MenuIsOpen and windowFocused
+		and UserInputService:GetFocusedTextBox() == nil and GuiService.SelectedObject == close then
+		local target
+		if focused and (correct or clueResolved) and requestFocus.clue == requestFocus.selectedClue
+			and requestFocus.clue and selectedClue == nil and state.phase == "inspect" and state.discovered[requestFocus.clue]
+			and preview.Visible and preview.Active and preview.Selectable and preview.Parent then
+			target = preview
+		elseif selectedClue == requestFocus.selectedClue then
+			target = restoredAction(actions, requestFocus.name, requestFocus.clue, selectedClue)
+		end
 		if target then
 			if keyboardEntry then keyboardEntry:transfer(close, target) end
 			GuiService.SelectedObject = target

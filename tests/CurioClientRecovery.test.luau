@@ -280,14 +280,18 @@ for _, change in {"none", "moved", "moved-back", "scroll", "reopen", "phase", "i
         local replacement = {Name = "Answer2", Active = true, Selectable = changed ~= "disabled", GetAttribute = function() return false end}
         actions = {FindFirstChild = function(_, name) return name == "Answer2" and replacement or nil end}
         close = {}
-        GuiService = {SelectedObject = original, GetPropertyChangedSignal = function()
+        GuiService = {SelectedObject = original, GuiNavigationEnabled = true, MenuIsOpen = false, GetPropertyChangedSignal = function()
             return {Connect = function(_, fn) listener = fn connected = true return {Disconnect = function() connected = false end} end}
         end}
         local transfers = 0
-        keyboardEntry = {transfer = function(_, from, to) assert(from == close and to == replacement) transfers += 1 end}
+        preview = {Visible = true, Active = true, Selectable = true, Parent = stage}
+        windowFocused = true
+        UserInputService = {GetFocusedTextBox = function() return nil end}
+        keyboardEntry = {transfer = function(_, from, to) assert(from == close and to == (changed == "resolved" and preview or replacement)) transfers += 1 end}
         restoredAction = testedRestoreAction
         render = function() end
         setInteractive = function() if pending then GuiService.SelectedObject = close end end
+        if changed == "resolved" then focusPreview = function() scrollRevision += 1 end end
         local request = coroutine.create(function() invoke("answer", {clue = "mark", answer = "diamond"}) end)
         assert(coroutine.resume(request) and pending and GuiService.SelectedObject == close and connected)
         if changed == "moved" or changed == "moved-back" then
@@ -301,9 +305,86 @@ for _, change in {"none", "moved", "moved-back", "scroll", "reopen", "phase", "i
         assert(coroutine.resume(request))
         assert(not connected)
         if changed == "none" then assert(GuiService.SelectedObject == replacement and transfers == 1)
+        elseif changed == "resolved" then assert(GuiService.SelectedObject == preview and transfers == 1, "confirmed answer restores the preview even after automatic scrolling")
         else assert(GuiService.SelectedObject ~= replacement and transfers == 0) end
     ]])
 end
+-- Confirmed answers restore the app-owned target only while the request context survives.
+for _, item in {"musicBox", "pocketWatch"} do
+    for _, clue in {"mark", "repair"} do
+        for _, change in {"none", "autoscroll", "moved", "moved-back", "scroll", "reopen", "item", "day", "phase", "reject", "lost", "timeout", "menu", "textbox", "nav", "window", "window-back", "disabled", "unparented"} do
+            scenario(function(action, count)
+                if count == 1 then return {ok = true, state = {phase = "inspect", itemId = item, day = 1, discovered = {mark = false, repair = false}}} end
+                coroutine.yield()
+                if change == "lost" then error("response lost") end
+                local found = {mark = false, repair = false}
+                found[clue] = change ~= "reject"
+                return {ok = change ~= "reject", state = {phase = change == "phase" and "closed" or "inspect",
+                    itemId = change == "item" and (item == "musicBox" and "pocketWatch" or "musicBox") or item,
+                    day = change == "day" and 2 or 1, discovered = found}}
+            end, [[
+                invoke("get")
+                stage.Visible = true
+                selectedClue = ]] .. string.format("%q", clue) .. [[
+                local change = ]] .. string.format("%q", change) .. [[
+                local listener, connected
+                local original = {Name = "Answer2", Active = true, Selectable = true,
+                    IsDescendantOf = function() return true end, GetAttribute = function() return selectedClue end}
+                local external = {}
+                actions = {FindFirstChild = function() return nil end}
+                close = {}
+                preview = {Visible = true, Active = true, Selectable = true, Parent = stage}
+                GuiService = {SelectedObject = original, GuiNavigationEnabled = true, MenuIsOpen = false,
+                    GetPropertyChangedSignal = function() return {Connect = function(_, fn)
+                        listener = fn connected = true return {Disconnect = function() connected = false end}
+                    end} end}
+                local textFocus
+                UserInputService = {GetFocusedTextBox = function() return textFocus end}
+                windowFocused = true windowFocusRevision = 0
+                local transfers = 0
+                keyboardEntry = {transfer = function(_, from, to) assert(from == close and to == preview) transfers += 1 end}
+                render = function() end
+                setInteractive = function() if pending then GuiService.SelectedObject = close end end
+                if change == "autoscroll" then focusPreview = function() scrollRevision += 1 end end
+                local request = coroutine.create(function() invoke("answer", {clue = selectedClue}) end)
+                assert(coroutine.resume(request) and pending and GuiService.SelectedObject == close and connected)
+                if change == "moved" or change == "moved-back" then
+                    GuiService.SelectedObject = external listener()
+                    if change == "moved-back" then GuiService.SelectedObject = close listener() end
+                elseif change == "scroll" then scrollRevision += 1
+                elseif change == "reopen" then viewEpoch += 1
+                elseif change == "menu" then GuiService.MenuIsOpen = true
+                elseif change == "textbox" then textFocus = external
+                elseif change == "nav" then GuiService.GuiNavigationEnabled = false
+                elseif change == "window" then windowFocused = false
+                elseif change == "window-back" then windowFocusRevision += 1
+                elseif change == "disabled" then preview.Selectable = false
+                elseif change == "unparented" then preview.Parent = nil
+                elseif change == "timeout" then advance(15) end
+                assert(coroutine.resume(request))
+                if change == "none" or change == "autoscroll" then
+                    assert(GuiService.SelectedObject == preview and transfers == 1, "confirmed answer returns to preview")
+                else
+                    assert(GuiService.SelectedObject ~= preview and transfers == 0, "a changed context must not be taken over")
+                end
+            ]])
+        end
+    end
+end
+scenario(function(action, count)
+    return {ok = true, state = {phase = "inspect", itemId = "musicBox", day = 1,
+        discovered = {mark = count > 1, repair = false}}}
+end, [[
+    invoke("get")
+    stage.Visible = true
+    selectedClue = "mark"
+    gui = {}
+    local external = {IsDescendantOf = function() return false end}
+    GuiService.SelectedObject = external
+    invoke("answer", {clue = "mark"})
+    assert(GuiService.SelectedObject == external and previewFocusCalls() == 0,
+        "an existing external selection must not be displaced or auto-scrolled")
+]])
 scenario(function(action)
     return {ok = true, state = action == "start" and inspectState or waitingState}
 end, [[
