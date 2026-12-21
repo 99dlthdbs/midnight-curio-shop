@@ -66,17 +66,28 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          curl -fsSL --retry 3 -o /tmp/rojo.zip https://github.com/rojo-rbx/rojo/releases/download/v7.4.4/rojo-7.4.4-linux-x86_64.zip
+          curl -fsSL --retry 3 -o /tmp/rojo.zip https://github.com/rojo-rbx/rojo/releases/download/v7.7.1/rojo-7.7.1-linux-x86_64.zip
           curl -fsSL --retry 3 -o /tmp/lune.zip https://github.com/lune-org/lune/releases/download/v0.8.9/lune-0.8.9-linux-x86_64.zip
-          echo '784e2cd42af3d565826c4910df94f45080fc7ed6206eb6808dbc79b516323652  /tmp/rojo.zip' | sha256sum --check
+          curl -fsSL --retry 3 -o /tmp/lune-reader.zip https://github.com/lune-org/lune/releases/download/v0.11.2/lune-0.11.2-linux-x86_64.zip
+          echo '00feb4fa0829a1dd72b49df2639da519a352bfe13cadcd83969e2ba2bb5693c4  /tmp/rojo.zip' | sha256sum --check
           echo 'eb30bdde967ba97951a4e0cafa0a197396ddd68dfc58e1b60349129c178eee8b  /tmp/lune.zip' | sha256sum --check
+          echo '319d7ffaca3a0c18ce3bea918f05a9c4d92baec66b9dde4b497d528bdead6b7e  /tmp/lune-reader.zip' | sha256sum --check
           mkdir -p "$RUNNER_TEMP/curio-tools"
           unzip -q /tmp/rojo.zip -d "$RUNNER_TEMP/curio-tools"
           unzip -q /tmp/lune.zip -d "$RUNNER_TEMP/curio-tools"
+          mkdir -p "$RUNNER_TEMP/curio-reader"
+          unzip -q /tmp/lune-reader.zip -d "$RUNNER_TEMP/curio-reader"
           chmod +x "$RUNNER_TEMP/curio-tools/rojo" "$RUNNER_TEMP/curio-tools/lune"
+          chmod +x "$RUNNER_TEMP/curio-reader/lune"
           echo "$RUNNER_TEMP/curio-tools" >> "$GITHUB_PATH"
       - name: Build Roblox place
-        run: rojo build default.project.json -o "$RUNNER_TEMP/midnight-curio.rbxlx"
+        run: sh scripts/build-place.sh "$RUNNER_TEMP/midnight-curio.rbxlx"
+      - name: Verify serialized and decoded lighting
+        run: |
+          python3 tests/LightingXml.test.py "$RUNNER_TEMP/midnight-curio.rbxlx"
+          "$RUNNER_TEMP/curio-reader/lune" run tests/LightingRead.test.luau "$RUNNER_TEMP/midnight-curio.rbxlx"
+      - name: Verify syncback guard on a disposable project
+        run: python3 tests/LightingSyncback.test.py
       - name: Test trade, persistence, recovery and layout
         run: |
           lune run tests/CurioRules.test.luau

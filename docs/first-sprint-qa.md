@@ -1,6 +1,6 @@
 # 첫 거래와 저장 검증
 
-`lune run tests/CurioLayout.test.luau`, `lune run tests/CurioRules.test.luau`, `lune run tests/CurioServer.mock.test.luau`는 각각 배치 계산, 거래 규칙과 실제 서버 스크립트를 모의 DataStore로 검사한다. 서버 테스트는 잘못된 저장, 중복 버전, 진행 중 중복 요청, 저장 후 응답 실패, 저장 전 실패, UpdateAsync 콜백 재시도 충돌, 재접속과 요청 제한을 포함한다. 실제 Roblox 렌더링·네트워크나 DataStore 검증은 아니다. `rojo build default.project.json -o /tmp/curio-test.rbxlx`로 빌드한다.
+`lune run tests/CurioLayout.test.luau`, `lune run tests/CurioRules.test.luau`, `lune run tests/CurioServer.mock.test.luau`는 각각 배치 계산, 거래 규칙과 실제 서버 스크립트를 모의 DataStore로 검사한다. 서버 테스트는 잘못된 저장, 중복 버전, 진행 중 중복 요청, 저장 후 응답 실패, 저장 전 실패, UpdateAsync 콜백 재시도 충돌, 재접속과 요청 제한을 포함한다. 실제 Roblox 렌더링·네트워크나 DataStore 검증은 아니다. `sh scripts/build-place.sh /tmp/curio-test.rbxlx`로 빌드한다.
 
 Studio는 기존 세션을 사용하지 않는다. 별도 테스트 place와 계정 및 데이터 네임스페이스를 조율한 후에만 게시 환경에서 저장과 재접속을 확인한다. Studio에서는 서버가 임시 메모리를 사용하므로 Studio 재시작으로 영속성을 검증할 수 없다. 기존 자동 Studio 스크립트는 Studio 프로세스를 실행하므로 다른 세션에 영향을 주지 않는 독립 환경에서만 실행한다.
 
