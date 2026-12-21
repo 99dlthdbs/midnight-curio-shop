@@ -716,6 +716,14 @@ luau.load(noticeCode .. [[
     feedback.Visible = true
     updateHeaderNotice()
     assert(feedback.Visible and not scrollHint.Visible and keyboardGuide.Visible and keyboardGuide.Text == "F6: 선택 시도/해제")
+    -- A short stage can show the disclosure row with the tip above the viewport.
+    -- The fixed price help remains available even while discovery feedback is shown.
+    stage.AbsoluteSize.Y = 96
+    stage.CanvasPosition = {Y = 482}
+    state.discovered = {mark = true, repair = true}
+    updateHeaderNotice()
+    assert(help.Visible and feedback.Visible and feedback.Size.X.Offset == -178)
+    assert(stage.CanvasPosition.Y == 482, "the price help must not move a user scroll")
     GuiService.GuiNavigationEnabled = false
     updateHeaderNotice()
     assert(feedback.Visible and keyboardGuide.Text == "선택 불가, 터치/마우스")
@@ -783,7 +791,7 @@ assert(helpEnv.speech.Text:find("I 위, K 아래, J 왼쪽, L 오른쪽", 1, tru
 assert(helpFocus == 1)
 assert(helpFace.Text == "닫기")
 showHelp()
-assert(helpEnv.speech.Text == "원래 대사" and helpFace.Text == "?")
+assert(helpEnv.speech.Text == "원래 대사" and helpFace.Text == "가격\n도움" and helpEnv.help.Text == "가격 도움말")
 showHelp()
 helpEnv.speech.Text = "새 오류 안내"
 dismissHelp()

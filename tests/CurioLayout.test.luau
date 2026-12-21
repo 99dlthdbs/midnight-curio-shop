@@ -96,6 +96,13 @@ local hiddenAdjusted = layout.ensureActionsVisible(hiddenAfter, 260, 0, true)
 assert(hiddenAfter.actionsTop >= hiddenAdjusted and hiddenAfter.actionsTop + 72 <= hiddenAdjusted + 260)
 print("CurioLayout: vertical layout scenarios passed")
 
+-- In a very short viewport a long price tip and action row cannot both fit.
+-- Price help is fixed in the header, so the user can open it at the action row.
+local extreme = layout.vertical(96, 42, 80, true, true, false, 170, false, 320, true)
+local extremeScroll = layout.ensureActionsVisible(extreme, 96, 0, false)
+assert(extreme.guidanceBeforeActions and extreme.tipTop < extremeScroll)
+assert(extreme.actionsTop >= extremeScroll and extreme.actionsTop + extreme.actionsHeight <= extremeScroll + 96)
+
 -- Opening uses the actual available stage, with separated, reachable tool targets.
 for _, dimensions in { {772, 196}, {568, 196}, {390, 342}, {360, 520}, {320, 196} } do
 	local width, height = dimensions[1], dimensions[2]

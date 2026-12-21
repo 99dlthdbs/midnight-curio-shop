@@ -143,14 +143,14 @@ close.ZIndex = 10
 close.Visible = false
 local showHelp
 local dismissHelp
-local help = makeButton(gui, "AppraisalHelp", "도움말", function() if showHelp then showHelp() end end)
+local help = makeButton(gui, "AppraisalHelp", "가격 도움말", function() if showHelp then showHelp() end end)
 help.AnchorPoint = Vector2.new(1, 0)
 help.Position = UDim2.new(1, -14, 0, 12)
 help.Size = UDim2.fromOffset(44, 44)
 help.TextSize = 12
 help.ZIndex = 10
 help.Visible = false
-compactVisual(help, "?", false)
+compactVisual(help, "가격\n도움", false)
 keyboardEntry = KeyboardEntry.new({
 	getSelected = function() return GuiService.SelectedObject end,
 	setSelected = function(node) GuiService.SelectedObject = node end,
@@ -327,9 +327,9 @@ dismissHelp = function(restoreScroll)
 	clearHelpScroll()
 	if speech.Text == helpText then speech.Text = helpPreviousSpeech end
 	helpPreviousSpeech, helpText = nil, nil
-	help.Text = "도움말"
+	help.Text = "가격 도움말"
 	local face = help:FindFirstChild("CompactFace")
-	if face then face.Text = "?" end
+	if face then face.Text = "가격\n도움" end
 	if restore then
 		local maxY = math.max(0, stage.CanvasSize.Y.Offset - stage.AbsoluteSize.Y)
 		stage.CanvasPosition = Vector2.new(saved.position.X, math.clamp(saved.position.Y, 0, maxY))
@@ -1494,8 +1494,8 @@ render = function()
 		else
 			tip.Text = (watch and "오래된 회중시계" or "오르골") .. "\n밀어서 돌려봐요. 점수는 가격에 영향이 없어요."
 			local prices = Rules.priceInfo(state)
-			if state.discovered.mark then tip.Text ..= "\n표시 공개: 희망 가격 " .. string.format("%+d", prices.mark) .. "코인" end
-			if state.discovered.repair then tip.Text ..= "\n자국 공개: 희망 가격 " .. string.format("%+d", prices.repair) .. "코인" end
+			if state.discovered.repair then tip.Text = "자국 공개: 희망 가격 " .. string.format("%+d", prices.repair) .. "코인\n" .. tip.Text end
+			if state.discovered.mark then tip.Text = "표시 공개: 희망 가격 " .. string.format("%+d", prices.mark) .. "코인\n" .. tip.Text end
 			local function clue(key, name, initial, share)
 				local discovered, shared = state.discovered[key], state.disclosed[key]
 				local caption = not discovered and initial or (shared and (share .. " 공개 취소") or (share .. " 알리기"))

@@ -102,6 +102,10 @@ infoState.discovered.mark, infoState.discovered.repair = true, true
 showDetail(true, infoState)
 assert(detailEnv.tip.Text:find("표시 공개: 희망 가격 +20코인", 1, true))
 assert(detailEnv.tip.Text:find("자국 공개: 희망 가격 -20코인", 1, true))
+assert(detailEnv.tip.Text:find("표시 공개: 희망 가격 +20코인", 1, true) == 1)
+infoState.discovered.mark = false
+showDetail(false, infoState)
+assert(detailEnv.tip.Text:find("자국 공개: 희망 가격 -20코인", 1, true) == 1)
 local clueFirst = assert(source:find("local function clueInstruction(", 1, true))
 local clueLast = assert(source:find("\nlocal function reflow()", clueFirst, true))
 local clueInstruction = luau.load(source:sub(clueFirst, clueLast - 1) .. "\nreturn clueInstruction", {environment = {isWatch = function(s) return s.watch end}})()
