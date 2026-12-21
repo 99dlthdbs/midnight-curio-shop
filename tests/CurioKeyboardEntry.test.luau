@@ -44,6 +44,14 @@ route.entry:begin(false)
 assert(route.selected() == nil, "F6 exits after navigation through the scrolling panel")
 route.entry:release()
 
+local handoff = scenario()
+handoff.entry:begin(false) handoff.entry:release()
+handoff.entry:relinquish()
+assert(handoff.selected() == handoff.close, "changing input must not clear the selected object")
+handoff.entry:begin(false)
+assert(handoff.selected() == handoff.close, "F6 must not claim a relinquished selection")
+handoff.entry:release()
+
 local noticeRoute = scenario()
 noticeRoute.entry:begin(false) noticeRoute.entry:release()
 noticeRoute.select(noticeRoute.notice)
@@ -237,6 +245,13 @@ stageGained:fire("none")
 began:fire(key, false)
 assert(guiService.SelectedObject == env.stage, "a manual panel selection must not be claimed")
 ended:fire(key)
+guiService.SelectedObject = nil
+selectedChanged:fire()
+began:fire(key, false) ended:fire(key)
+assert(guiService.SelectedObject == close)
+device:fire("Enum.UserInputType.Gamepad1")
+began:fire({UserInputType = "Enum.UserInputType.Gamepad1"}, false)
+assert(guiService.SelectedObject == close, "gamepad input must preserve selection")
 guiService.SelectedObject = nil
 selectedChanged:fire()
 for _, busy in {"pending", "recovering"} do

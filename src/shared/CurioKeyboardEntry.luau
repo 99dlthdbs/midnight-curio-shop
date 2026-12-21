@@ -4,6 +4,9 @@ local KeyboardEntry = {}
 function KeyboardEntry.new(env)
 	local owner, held, suspended = nil, false, nil
 	local controller = {}
+	function controller:relinquish()
+		owner, suspended = nil, nil
+	end
 	function controller:cancel()
 		local selected = env.getSelected()
 		if owner and selected == owner then env.setSelected(nil) end

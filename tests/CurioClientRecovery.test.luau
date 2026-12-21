@@ -572,7 +572,7 @@ luau.load(displayCode .. [[
 
 local interactiveStart = assert(string.find(source, "setInteractive = function()", 1, true))
 local interactiveEnd = assert(string.find(source, "\nlocal offer = 320", interactiveStart, true))
-local unavailable = {IsA = function() return true end, GetAttribute = function() return true end}
+local unavailable = {IsA = function() return true end, GetAttribute = function(_, name) return name == "Unavailable" end}
 local available = {IsA = function() return true end, GetAttribute = function() return false end}
 local interactiveEnv = {
     pending = false, recovering = false, intro = {}, preview = {}, stage = {}, start = {}, GuiService = {},
@@ -607,6 +607,18 @@ local recoveredEnv = {
 }
 luau.load(string.sub(source, interactiveStart, interactiveEnd - 1) .. "\nsetInteractive()", {environment = recoveredEnv})()
 assert(not recoveryChoice.Visible and recoveredService.SelectedObject == safeClose and transferCount == 1)
+local helpChoice = {Visible = true, IsA = function() return true end, GetAttribute = function() return false end, IsDescendantOf = function() return true end}
+local helpService = {SelectedObject = helpChoice}
+local helpTransfers = 0
+local helpSelectionEnv = {
+    pending = false, recovering = false, intro = {}, preview = {}, stage = {Visible = true}, start = {}, close = safeClose, help = helpChoice,
+    GuiService = helpService, arrival = {isActive = function() return false end},
+    gui = {GetDescendants = function() return {safeClose, helpChoice} end},
+    keyboardEntry = {transfer = function(_, from, to) assert(from == helpChoice and to == safeClose) helpTransfers += 1 end},
+    updateHeaderNotice = function() helpChoice.Visible = false end, updateDisplay = function() end,
+}
+luau.load(string.sub(source, interactiveStart, interactiveEnd - 1) .. "\nsetInteractive()", {environment = helpSelectionEnv})()
+assert(helpService.SelectedObject == safeClose and helpTransfers == 1)
 assert(string.find(source, 'accept:SetAttribute("Unavailable", state.money < state.counter)', 1, true))
 local activeArrival = true
 local startButton = {IsA = function(_, name) return name == "TextButton" end, GetAttribute = function() return false end}
@@ -637,7 +649,8 @@ local noticeEnd = assert(string.find(source, "local purse =", noticeStart, true)
 local noticeCode = string.sub(source, noticeStart, noticeEnd - 1)
 local noticeEnv = {
     stage = { Visible = true, CanvasSize = { Y = { Offset = 600 } }, AbsoluteSize = { Y = 260 } },
-    recovering = false, pending = false, statusMessage = "", recoveryNotice = {}, scrollHint = {}, scrollHintText = {}, feedback = {}, keyboardGuide = {}, GuiService = {GuiNavigationEnabled = true},
+    recovering = false, pending = false, statusMessage = "", recoveryNotice = {}, help = {}, scrollHint = {Size = {X = {Offset = -124}, Y = {Offset = 42}}}, scrollHintText = {}, feedback = {}, keyboardGuide = {}, GuiService = {GuiNavigationEnabled = true},
+    UDim2 = {new = function(_, x, _, y) return {X = {Offset = x}, Y = {Offset = y}} end},
     Vector2 = {zero = 0},
 }
 luau.load(noticeCode .. [[
@@ -645,7 +658,7 @@ luau.load(noticeCode .. [[
     assert(scrollHint.Visible and not recoveryNotice.Visible)
     state = {phase = "inspect"}
     updateHeaderNotice()
-    assert(scrollHintText.Text == "단서를 알리면 희망 가격이 달라질 수 있어요. 옆을 밀어 더 봐요.")
+    assert(scrollHintText.Text == "손님: 이 물건 좀 봐 주실래요?" and help.Visible)
     assert(keyboardGuide.Visible and keyboardGuide.Text == "F6: 선택 시도/해제")
     GuiService.GuiNavigationEnabled = false
     updateHeaderNotice()
@@ -706,6 +719,22 @@ setClickRecovering(false)
 clickEnv.stage.CanvasPosition = 100
 clickHandler()
 assert(clickEnv.stage.CanvasPosition == 100)
+
+local helpStart = assert(source:find("showHelp = function()", 1, true))
+local helpEnd = assert(source:find("\npreview =", helpStart, true))
+local helpFocus = 0
+local helpEnv = {stage = {Visible = true}, state = {phase = "inspect", disclosed = {mark = false, repair = false}}, speech = {}, Rules = rules,
+    focusMessage = function() helpFocus += 1 end}
+local showHelp, setHelpBusy = luau.load(source:sub(helpStart, helpEnd - 1)
+    .. "\nreturn showHelp, function(value) pending = value end", {environment = helpEnv})()
+showHelp()
+assert(helpEnv.speech.Text:find("희망 가격 +20코인", 1, true))
+assert(helpEnv.speech.Text:find("희망 가격 -20코인", 1, true))
+assert(helpEnv.speech.Text:find("취소", 1, true) and helpEnv.speech.Text:find("점수는 가격에 영향이 없어요", 1, true))
+assert(helpFocus == 1)
+setHelpBusy(true)
+showHelp()
+assert(helpFocus == 1)
 print("CurioClient: initial and recovery deadlines passed")
 
 -- A watch reaction follows only the confirmed first answer, never a recovery snapshot.
