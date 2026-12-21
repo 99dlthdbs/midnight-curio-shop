@@ -112,6 +112,29 @@ for _, item in {"musicBox", "pocketWatch", "legacy", "unknown"} do
     ]])
 end
 
+-- The customer line survives local clue selection and confirmed answers, but not recovery or a different transaction.
+for _, item in {"musicBox", "pocketWatch"} do
+    local waiting = {phase = "waiting", itemId = item, day = 4, discovered = {mark = false, repair = false}, disclosed = {mark = false, repair = false}}
+    local inspect = {phase = "inspect", itemId = item, day = 4, discovered = {mark = false, repair = false}, disclosed = {mark = false, repair = false}}
+    local other = {phase = "inspect", itemId = item == "musicBox" and "pocketWatch" or "musicBox", day = 4, discovered = {mark = false, repair = false}, disclosed = {mark = false, repair = false}}
+    scenario(function(action, count)
+        if count == 1 then return {ok = true, state = waiting} end
+        if count == 2 then return {ok = true, state = inspect, message = "물건을 살펴보세요."} end
+        if count == 3 then return {ok = true, state = inspect, message = "다시 살펴봐요."} end
+        return {ok = true, state = other, message = "새 물건"}
+    end, [[
+        invoke("get") invoke("start")
+        local story = customerStory.text
+        assert(story and customerStory.itemId == ]] .. string.format("%q", item) .. [[)
+        selectedClue = "mark" -- local tool selection sends no request
+        assert(calls() == 2 and customerStory.text == story)
+        invoke("answer", {clue = "mark", answer = "star"})
+        assert(calls() == 3 and customerStory.text == story and not speech.Text:find(story, 1, true))
+        invoke("answer", {clue = "mark", answer = "star"})
+        assert(customerStory == nil)
+    ]])
+end
+
 scenario(function(action, count)
     if count == 1 then return {ok = true, state = waitingState, message = "기다려요."} end
     if count == 2 then return {ok = true, state = inspectState, message = "살펴보세요."} end
@@ -122,7 +145,7 @@ end, [[
     invoke("start")
     assert(string.find(speech.Text, "잠들곤 했어요.", 1, true))
     invoke("answer", {clue = "mark", answer = "diamond"})
-    assert(recovering and not string.find(speech.Text, "잠들곤 했어요.", 1, true))
+    assert(recovering and customerStory == nil and not string.find(speech.Text, "잠들곤 했어요.", 1, true))
     advance(2)
     assert(not recovering and not string.find(speech.Text, "잠들곤 했어요.", 1, true))
 ]])
@@ -808,6 +831,20 @@ luau.load(noticeCode .. [[
     state = {phase = "inspect"}
     updateHeaderNotice()
     assert(scrollHintText.Text == "이거 봐 주실래요?" and help.Visible)
+    -- Confirmed stories occupy the fixed header before any tool is selected.
+    for _, story in {"이 오르골 소리를 들으며 잠들곤 했어요.", "이 시계는 소중한 약속을 떠올리게 해요."} do
+        customerStory = {text = story}
+        updateHeaderNotice()
+        assert(scrollHint.Visible and scrollHintText.Text == "손님: " .. story)
+        statusMessage = "다시 살펴봐요."
+        updateHeaderNotice()
+        assert(scrollHintText.Text == statusMessage .. "\n손님: " .. story)
+        pending = true updateHeaderNotice()
+        assert(not scrollHintText.Text:find(story, 1, true))
+        pending = false statusMessage = ""
+    end
+    customerStory = nil
+    updateHeaderNotice()
     assert(scrollHintLimit.MaxSize.X == 360 and scrollHint.Position.X.Offset == 21)
     for _, width in {320, 360, 772, 1200} do
         local center = width * scrollHint.Position.X.Scale + scrollHint.Position.X.Offset
@@ -940,6 +977,7 @@ for _, item in {"musicBox", "pocketWatch"} do
         stage.CanvasPosition = {X = 0, Y = 123}
         showHelp()
         assert(helpPanel.Visible and speech.Text:find(story, 1, true))
+        assert(helpPanelText.Text:find(story, 1, true), "help retains a readable story path")
         assert(stage.CanvasPosition.Y == 123)
         invoke("answer", {clue = "mark", answer = "star"})
         assert(recovering and not helpPanel.Visible)
@@ -953,6 +991,30 @@ for _, item in {"musicBox", "pocketWatch"} do
         assert(speech.Text:find("물건을 살펴보세요.", 1, true))
     ]], source:sub(helpStart, helpEnd - 1))
 end
+-- Reading again remains local after an answer, including while result feedback is visible.
+for _, item in {"musicBox", "pocketWatch"} do
+    local waiting = {phase = "waiting", itemId = item, day = 3, discovered = {mark = false, repair = false}, disclosed = {mark = false, repair = false}}
+    local inspect = {phase = "inspect", itemId = item, day = 3, discovered = {mark = false, repair = false}, disclosed = {mark = false, repair = false}}
+    scenario(function(action, count)
+        if count == 1 then return {ok = true, state = waiting} end
+        return {ok = true, state = inspect, message = action == "start" and "살펴보세요." or "다시 살펴봐요."}
+    end, [[
+        invoke("get") invoke("start")
+        local story = customerStory.text
+        selectedClue = "mark"
+        invoke("answer", {clue = "mark", answer = "star"})
+        assert(customerStory.text == story and not speech.Text:find(story, 1, true))
+        local before, mainScroll = calls(), stage.CanvasPosition.Y
+        feedback.Visible = true
+        showHelp()
+        assert(helpPanel.Visible and helpPanelText.Text:find(story, 1, true))
+        assert(helpPanelText.Text:find("표시 공개 +20코인", 1, true) and calls() == before)
+        assert(stage.CanvasPosition.Y == mainScroll)
+        showHelp()
+        assert(not helpPanel.Visible and customerStory.text == story and calls() == before)
+    ]], source:sub(helpStart, helpEnd - 1))
+end
+
 scenario(function(action, count)
     if count == 1 or action == "get" then return {ok = true, state = {phase = "inspect", itemId = "musicBox", discovered = {mark = true, repair = false}, disclosed = {mark = false, repair = false}}} end
     error("response lost")
@@ -985,7 +1047,7 @@ assert(helpEnv.helpPanelText.Text:find("I 위, K 아래, J 왼쪽, L 오른쪽",
 assert(helpFocus == 0)
 assert(helpFace.Text == "닫기")
 showHelp()
-assert(helpEnv.speech.Text == "원래 대사" and helpFace.Text == "가격\n도움" and helpEnv.help.Text == "가격 도움말")
+assert(helpEnv.speech.Text == "원래 대사" and helpFace.Text == "가격\n사연" and helpEnv.help.Text == "가격과 손님 이야기")
 showHelp()
 helpEnv.speech.Text = "새 오류 안내"
 dismissHelp()

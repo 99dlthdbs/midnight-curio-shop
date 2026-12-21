@@ -40,6 +40,8 @@ local queueHelpFocus
 local displayConfirmed = false
 local arrivalMessage = "손님: 안녕하세요! 이 물건 좀 봐 주실래요?"
 local statusMessage, recoveryDetail, retainedSpeech = "", "", nil
+-- Transient only: a confirmed customer story belongs to this inspect session.
+local customerStory
 local function recordSelectionScroll(node, retainPrior, guardScroll)
 	baselineGeneration = (baselineGeneration or 0) + 1
 	local generation = baselineGeneration
@@ -280,14 +282,14 @@ close.ZIndex = 10
 close.Visible = false
 local showHelp
 local dismissHelp
-local help = makeButton(gui, "AppraisalHelp", "가격 도움말", function() if showHelp then showHelp() end end)
+local help = makeButton(gui, "AppraisalHelp", "가격과 손님 이야기", function() if showHelp then showHelp() end end)
 help.AnchorPoint = Vector2.new(1, 0)
 help.Position = UDim2.new(1, -14, 0, 12)
 help.Size = UDim2.fromOffset(44, 44)
 help.TextSize = 12
 help.ZIndex = 10
 help.Visible = false
-compactVisual(help, "가격\n도움", false)
+compactVisual(help, "가격\n사연", false)
 helpPanel = Instance.new("ScrollingFrame")
 helpPanel.Name = "PriceHelpPanel"
 helpPanel.Position = UDim2.fromOffset(12, 64)
@@ -474,6 +476,9 @@ updateHeaderNotice = function()
 	local noticeText = pending and "처리하고 있어요. 잠시 기다려 주세요."
 		or (statusMessage ~= "" and statusMessage or (state and state.phase == "inspect"
 			and "이거 봐 주실래요?" or "옆 여백을 밀어 더 봐요"))
+	if customerStory and state and state.phase == "inspect" and not pending and not recovering then
+		noticeText = statusMessage ~= "" and (statusMessage .. "\n손님: " .. customerStory.text) or ("손님: " .. customerStory.text)
+	end
 	local gamepad = isGamepadInput(UserInputService:GetLastInputType())
 	local selected = GuiService.SelectedObject
 	local ownSelection = selected and (selected == close or selected == help or selected == helpPanel or selected == recoveryNotice
@@ -530,9 +535,9 @@ dismissHelp = function(refocusSelection)
 		GuiService.SelectedObject = target
 	end
 	helpPanel.Visible = false
-	help.Text = "가격 도움말"
+	help.Text = "가격과 손님 이야기"
 	local face = help:FindFirstChild("CompactFace")
-	if face then face.Text = "가격\n도움" end
+	if face then face.Text = "가격\n사연" end
 	if reflow then reflow() end
 	if updateHeaderNotice then updateHeaderNotice() end
 	if queueHelpFocus then queueHelpFocus(focusTicket, false) end
@@ -548,6 +553,7 @@ showHelp = function()
 	helpText = "손님 희망가\n표시 공개 " .. string.format("%+d", prices.mark) .. "코인\n"
 		.. "자국 공개 " .. string.format("%+d", prices.repair) .. "코인\n"
 		.. "감정 중 다시 눌러 공개를 취소해요. 점수는 가격에 영향이 없어요.\n\n"
+		.. (customerStory and ("손님 이야기\n" .. customerStory.text .. "\n\n") or "")
 		.. "F6: 선택 시작/해제. 물건 선택 후 Enter: 돌리기. I 위, K 아래, J 왼쪽, L 오른쪽. Esc 또는 Enter: 끝내기."
 	helpPanelText.Text = helpText
 	helpPanel.CanvasPosition = Vector2.zero
@@ -1404,6 +1410,7 @@ local recoveryNumber = 0
 local recoveryScrollRevision, recoveryView
 local activeFocusWatch
 local function stopWaiting(initial)
+	customerStory = nil
 	if activeFocusWatch then activeFocusWatch:Disconnect() activeFocusWatch = nil end
 	clearFeedback()
 	requestNumber += 1
@@ -1422,6 +1429,7 @@ task.delay(15, function()
 	if not initializationFinished and not waitingExpired then stopWaiting(true) end
 end)
 local function startRecovery(requestScrollRevision, requestView)
+	customerStory = nil
 	if dismissHelp then dismissHelp() end
 	focusContextRevision = (focusContextRevision or 0) + 1
 	if not recovering and state then retainedSpeech = speech.Text end
@@ -1438,6 +1446,7 @@ end
 invoke = function(action, value)
 	if waitingExpired or pending or (recovering and action ~= "get") then return end
 	if dismissHelp then dismissHelp() end
+	if action == "get" or action == "decline" or action == "negotiate" or action == "next" then customerStory = nil end
 	if storySuffix then
 		if string.sub(speech.Text, -#storySuffix) == storySuffix then
 			speech.Text = string.sub(speech.Text, 1, #speech.Text - #storySuffix)
@@ -1520,6 +1529,9 @@ invoke = function(action, value)
 	local wasFound = action == "answer" and state and state.discovered[value.clue]
 	displayConfirmed = result.ok == true and type(result.state) == "table"
 	if result.state then state = result.state end
+	if customerStory and (not state or state.phase ~= "inspect" or (state.itemId or "musicBox") ~= customerStory.itemId or state.day ~= customerStory.day) then
+		customerStory = nil
+	end
 	local clueResolved = selectedClue and state and result.state
 		and (state.phase ~= "inspect" or state.discovered[selectedClue])
 	if clueResolved then selectedClue = nil end
@@ -1593,6 +1605,7 @@ invoke = function(action, value)
 		local story = (state.itemId == nil or state.itemId == "musicBox") and "이 오르골 소리를 들으며 잠들곤 했어요."
 			or (state.itemId == "pocketWatch" and "이 시계는 소중한 약속을 떠올리게 해요." or nil)
 		if story then
+			customerStory = {text = story, itemId = state.itemId or "musicBox", day = state.day}
 			storySuffix = "\n" .. story
 			speech.Text ..= storySuffix
 		end
