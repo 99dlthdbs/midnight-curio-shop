@@ -96,13 +96,24 @@ jobs:
           lune run tests/CurioServer.mock.test.luau
           lune run tests/CurioMixedVersion.test.luau
           lune run tests/CurioClientRecovery.test.luau
+          lune run tests/CurioCompactClueActions.test.luau
+          lune run tests/CurioHelpScroll.test.luau
+          lune run tests/CurioHelpControls.test.luau
+          lune run tests/CurioHelpFocus.test.luau
+          lune run tests/CurioHelpResizeFocus.test.luau
+          lune run tests/CurioHelpResizeToggle.test.luau
           lune run tests/CurioDeferredResize.test.luau
           lune run tests/CurioCounterVisibility.test.luau
           lune run tests/CurioRepresentativeRefresh.test.luau
           lune run tests/CurioRepresentativeNested.test.luau
           lune run tests/CurioFeedbackSizing.test.luau
           lune run tests/CurioLayout.test.luau
+          lune run tests/CurioLongSpeechReflow.test.luau
+          lune run tests/CurioStoryOpening.test.luau
           lune run tests/CurioKeyboardEntry.test.luau
           lune run tests/CurioPreview.test.luau
+          lune run tests/CurioRotationMode.test.luau
+          lune run tests/CurioRotationWiring.test.luau
+          lune run tests/CurioCameraFit.test.luau
       - name: Test shop layout
         run: python3 tests/ShopLayout.test.py
