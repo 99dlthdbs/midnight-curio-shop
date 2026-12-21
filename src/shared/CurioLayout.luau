@@ -22,6 +22,25 @@ function Layout.avoidHelpPanel(width, center, span, panelRight)
 	return (left + right) / (2 * width), (right - left) / width
 end
 
+function Layout.expandHelpActions(positions, height)
+	local oldHeight = positions.actionsHeight or 72
+	local extra = math.max(0, height - oldHeight)
+	if extra == 0 then return end
+	local afterRow = positions.actionsTop + oldHeight
+	for _, key in {"tipTop", "purseTop", "speechTop", "controlsTop"} do
+		if positions[key] and positions[key] >= afterRow then positions[key] += extra end
+	end
+	positions.actionsHeight = height
+	positions.canvasHeight += extra
+end
+
+function Layout.helpActionStack(width, span, sideTools, count, hasSymbols)
+	local rowHeight = hasSymbols and 72 or 44
+	local minimumWidth = hasSymbols and 70 or 44
+	local vertical = not sideTools and count > 0 and width * span * 0.31 - 6 < minimumWidth
+	return vertical, count * rowHeight + math.max(0, count - 1) * 8, rowHeight
+end
+
 -- Heights here are measured text boxes, including padding.
 function Layout.vertical(viewportHeight, purseHeight, speechHeight, showPreview, showControls, showingClue, tipHeight, sideBySide, viewportWidth, needsPriceGuidance)
 	tipHeight = tipHeight or 40

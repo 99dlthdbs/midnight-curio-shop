@@ -30,7 +30,7 @@ local cas = {
     UnbindAction = function(_, name) bindings[name] = nil end,
 }
 local pivot = roblox.CFrame.new()
-local env = {RotationMode = mode, ContextActionService = cas, preview = preview, stage = stage,
+local env = {RotationMode = mode, ContextActionService = cas, preview = preview, stage = stage, rotationBackHandled = {},
     state = {phase = "inspect"}, GuiService = guiService, UserInputService = service,
     keyboardEntry = {selectionGained = function() end}, keyboardModifierDown = function() return false end,
     previewCamera = {CFrame = roblox.CFrame.new()}, model = {GetPivot = function() return pivot end, PivotTo = function(_, value) pivot = value end},
@@ -51,7 +51,8 @@ for _, key in {keys.I, keys.J, keys.K, keys.L} do
     assert(bindings.CurioPreviewMove.fn("", "begin", {KeyCode = key}) == "sink" and pivot ~= before)
     assert(guiService.SelectedObject == preview)
 end
-assert(bindings.CurioPreviewExit.fn("", "begin") == "sink")
+assert(bindings.CurioPreviewExit.fn("", "begin", {KeyCode = keys.Escape}) == "sink")
+assert(env.rotationBackHandled[keys.Escape], "the same keypress cannot also dismiss help")
 assert(not bindings.CurioPreviewMove and bindings.CurioPreviewEnter and guiService.SelectedObject == preview)
 bindings.CurioPreviewEnter.fn("", "begin")
 device:fire()

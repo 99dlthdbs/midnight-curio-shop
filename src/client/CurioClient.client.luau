@@ -30,6 +30,7 @@ local palette = {
 }
 local pending, recovering = false, false
 local helpReading = false
+local rotationBackHandled = {}
 local state, invoke, stage, preview, keyboardEntry, updateHeaderNotice, recoveryNotice, focusMessage, rotationMode, helpPanel, reflow, stopDrag
 local scrollRevision, initialScrollRevision, viewScrollRevision, viewEpoch = 0, nil, nil, 0
 local displayConfirmed = false
@@ -224,9 +225,11 @@ end
 connectKeyboard(UserInputService.InputBegan, function(input, processed)
 	local selected = GuiService.SelectedObject
 	local helpBack = input.KeyCode == Enum.KeyCode.Escape or input.KeyCode == Enum.KeyCode.ButtonB
-	if helpReading and helpBack and not processed and not GuiService.MenuIsOpen
+	local ownHelpSelection = helpReading and helpBack and selected and (selected == help or selected == helpPanel or selected == close
+		or selected == recoveryNotice or selected == stage or selected == preview or selected:IsDescendantOf(stage))
+	if helpReading and helpBack and not processed and not pending and not recovering and stage.Visible and not GuiService.MenuIsOpen
 		and UserInputService:GetFocusedTextBox() == nil and not keyboardModifierDown()
-		and (selected == help or selected == helpPanel) then
+		and not (rotationMode and rotationMode:isActive()) and not rotationBackHandled[input.KeyCode] and ownHelpSelection then
 		if dismissHelp then dismissHelp() end
 	end
 	if input.UserInputType == Enum.UserInputType.Keyboard then
@@ -242,15 +245,16 @@ connectKeyboard(UserInputService.InputBegan, function(input, processed)
 	end
 end)
 connectKeyboard(UserInputService.InputEnded, function(input)
+	rotationBackHandled[input.KeyCode] = nil
 	if input.UserInputType == Enum.UserInputType.Keyboard and input.KeyCode == Enum.KeyCode.F6 then keyboardEntry:release() end
 end)
-connectKeyboard(UserInputService.WindowFocusReleased, function() keyboardEntry:windowLost() end)
+connectKeyboard(UserInputService.WindowFocusReleased, function() table.clear(rotationBackHandled) keyboardEntry:windowLost() end)
 connectKeyboard(UserInputService.LastInputTypeChanged, function(inputType)
 	if isGamepadInput(inputType) then keyboardEntry:relinquish()
 	elseif inputType ~= Enum.UserInputType.Keyboard then keyboardEntry:cancel() end
 end)
-connectKeyboard(UserInputService.TextBoxFocused, function() keyboardEntry:cancel() end)
-connectKeyboard(GuiService.MenuOpened, function() keyboardEntry:cancel() end)
+connectKeyboard(UserInputService.TextBoxFocused, function() table.clear(rotationBackHandled) keyboardEntry:cancel() end)
+connectKeyboard(GuiService.MenuOpened, function() table.clear(rotationBackHandled) keyboardEntry:cancel() end)
 connectKeyboard(GuiService:GetPropertyChangedSignal("SelectedObject"), function()
 	keyboardEntry:selectionChanged()
 	if updateHeaderNotice then updateHeaderNotice() end
@@ -648,8 +652,12 @@ rotationMode = RotationMode.new({
         end, false, rotationPriority, Enum.KeyCode.Up, Enum.KeyCode.Down, Enum.KeyCode.Left, Enum.KeyCode.Right,
             Enum.KeyCode.DPadUp, Enum.KeyCode.DPadDown, Enum.KeyCode.DPadLeft, Enum.KeyCode.DPadRight,
             Enum.KeyCode.I, Enum.KeyCode.J, Enum.KeyCode.K, Enum.KeyCode.L)
-        ContextActionService:BindActionAtPriority(rotationExitName, function(_, inputState)
-            return resultFor(leave(inputState == Enum.UserInputState.Begin))
+        ContextActionService:BindActionAtPriority(rotationExitName, function(_, inputState, input)
+            local began = inputState == Enum.UserInputState.Begin
+            if began and rotationMode:isActive() then rotationBackHandled[input.KeyCode] = true end
+            local handled = leave(began)
+            if not handled then rotationBackHandled[input.KeyCode] = nil end
+            return resultFor(handled)
         end, false, rotationPriority, Enum.KeyCode.Escape, Enum.KeyCode.ButtonB)
     end,
     unbindMovement = function()
@@ -704,7 +712,7 @@ actions.Size = UDim2.new(0.96, 0, 0, 72)
 actions.BackgroundTransparency = 1
 actions.Parent = stage
 local actionLimit = Instance.new("UISizeConstraint")
-actionLimit.MaxSize = Vector2.new(820, 200)
+actionLimit.MaxSize = Vector2.new(820, 10000)
 actionLimit.Parent = actions
 local layout = Instance.new("UIListLayout")
 layout.FillDirection = Enum.FillDirection.Horizontal
@@ -975,17 +983,26 @@ reflow = function()
 	local tipHeight = math.max(40, math.ceil(TextService:GetTextSize(tip.Text, tip.TextSize, tip.Font, Vector2.new(tipWidth, 10000)).Y) + 8)
 	local needsPriceGuidance = state and state.discovered and (state.discovered.mark or state.discovered.repair)
 	positions = Layout.vertical(height, purseHeight, speechHeight, preview.Visible, decline.Visible or found.Visible, selectedClue ~= nil, tipHeight, sideBySide, width, needsPriceGuidance)
-	purse.Position = UDim2.new(1, -14, 0, positions.purseTop or 12)
 	if positions.previewFirst then
 		previewX, previewWidth = Layout.previewFirstColumns(positions.sideTools)
 		if positions.sideTools then actionsX, actionsWidth = 0.88, 0.2 end
 	end
+	local helpVertical, helpRowHeight = false, 44
 	if helpReading then
 		local panelWidth = helpPanel.AbsoluteSize.X
 		if panelWidth <= 0 then panelWidth = math.clamp(width * 0.2, 108, 160) end
 		local panelLeft = helpPanel.AbsolutePosition.X - stage.AbsolutePosition.X
 		previewX, previewWidth = Layout.avoidHelpPanel(width, previewX, previewWidth, panelLeft + panelWidth)
+		actionsX, actionsWidth = Layout.avoidHelpPanel(width, actionsX, actionsWidth, panelLeft + panelWidth)
+		local count, hasSymbols = 0, false
+		for _, node in actions:GetChildren() do
+			if node:IsA("TextButton") then count += 1 hasSymbols = hasSymbols or node:GetAttribute("HasSymbols") == true end
+		end
+		local neededHeight
+		helpVertical, neededHeight, helpRowHeight = Layout.helpActionStack(width, actionsWidth, positions.sideTools, count, hasSymbols)
+		if helpVertical then Layout.expandHelpActions(positions, neededHeight) end
 	end
+	purse.Position = UDim2.new(1, -14, 0, positions.purseTop or 12)
 	speech.Position = UDim2.new(0.5, 0, 0, positions.speechTop)
 	speech.Size = UDim2.fromOffset(speechWidth, speechHeight)
 	decline.Position = UDim2.fromOffset(14, positions.controlsTop)
@@ -1001,10 +1018,10 @@ reflow = function()
 	actions.AnchorPoint = Vector2.new(0.5, 0)
 	actions.Position = UDim2.new(actionsX, 0, 0, positions.actionsTop)
 	actions.Size = UDim2.new(actionsWidth, 0, 0, positions.actionsHeight or 72)
-	layout.FillDirection = positions.sideTools and Enum.FillDirection.Vertical or Enum.FillDirection.Horizontal
+	layout.FillDirection = (positions.sideTools or helpVertical) and Enum.FillDirection.Vertical or Enum.FillDirection.Horizontal
 	for _, node in actions:GetChildren() do
 		if node:IsA("TextButton") then
-			node.Size = positions.sideTools and UDim2.new(1, 0, 0, 44) or UDim2.new(0.31, -6, 1, 0)
+			node.Size = (positions.sideTools or helpVertical) and UDim2.new(1, 0, 0, positions.sideTools and 44 or helpRowHeight) or UDim2.new(0.31, -6, 1, 0)
 		end
 	end
 	stage.CanvasSize = UDim2.fromOffset(0, positions.canvasHeight)

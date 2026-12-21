@@ -94,6 +94,30 @@ for _, viewportWidth in {240, 320, 360, 568, 600, 772} do
             local safeX, safeSpan = layout.avoidHelpPanel(viewportWidth, x, span, panelRight)
             assert(safeSpan * viewportWidth >= 44, "preview input must remain usable for each actual layout")
             assert((safeX - safeSpan / 2) * viewportWidth >= panelRight + 8 - 0.0001)
+            local actionX, actionSpan = select(3, layout.columns(side))
+            if p.sideTools then actionX, actionSpan = 0.88, 0.2 end
+            local safeActionX, safeActionSpan = layout.avoidHelpPanel(viewportWidth, actionX, actionSpan, panelRight)
+            local actionWidth = safeActionSpan * viewportWidth
+            assert((safeActionX - safeActionSpan / 2) * viewportWidth >= panelRight + 8 - 0.0001)
+            if p.sideTools then
+                assert(actionWidth >= 44)
+            else
+                for _, hasSymbols in {false, true} do
+                    local vertical, needed, rowHeight = layout.helpActionStack(viewportWidth, safeActionSpan, false, 3, hasSymbols)
+                    local minimum = hasSymbols and 70 or 44
+                    if vertical then
+                        assert(actionWidth >= minimum, "stacked actions and their symbols must fit")
+                        assert(rowHeight == (hasSymbols and 72 or 44))
+                        local copy = table.clone(p)
+                        layout.expandHelpActions(copy, needed)
+                        assert(copy.actionsHeight >= needed and copy.canvasHeight >= copy.actionsTop + needed)
+                        if copy.tipTop >= copy.actionsTop then assert(copy.tipTop >= copy.actionsTop + copy.actionsHeight) end
+                        if copy.purseTop and copy.purseTop >= copy.actionsTop then assert(copy.purseTop >= copy.actionsTop + copy.actionsHeight) end
+                    else
+                        assert(actionWidth * 0.31 - 6 >= minimum)
+                    end
+                end
+            end
         end
     end
 end

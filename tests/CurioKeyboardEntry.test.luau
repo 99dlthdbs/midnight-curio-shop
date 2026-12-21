@@ -225,6 +225,9 @@ local env = {KeyboardEntry = KeyboardEntry, GuiService = guiService, UserInputSe
 	stage = {Visible = true, SelectionGained = stageGained}, state = {phase = "inspect"}, close = close, recoveryNotice = recoveryNotice, gui = {Destroying = guiDestroyed}, script = {Destroying = scriptDestroyed},
     Enum = {UserInputType = {Keyboard = "keyboard"}, KeyCode = keyCodes, GuiNavigationDirection = {None = "none"}}}
 env.help, env.helpPanel = {}, {}
+env.preview, env.rotationBackHandled = {}, {}
+local active = false
+env.rotationMode = {isActive = function() return active end, exit = function() active = false end}
 local dismissed = 0
 env.dismissHelp = function() dismissed += 1 end
 local setBusy, wiredEntry, setHelp = luau.load(source:sub(first, last - 1) .. "\nreturn function(p, r) pending = p recovering = r end, keyboardEntry, function(v) helpReading = v end", {environment = env})()
@@ -235,18 +238,43 @@ began:fire(escape, true)
 guiService.MenuIsOpen = true began:fire(escape, false) guiService.MenuIsOpen = false
 inputService.textbox = {} began:fire(escape, false) inputService.textbox = nil
 inputService.modifier = "LeftShift" began:fire(escape, false) inputService.modifier = nil
-guiService.SelectedObject = {} began:fire(escape, false)
+guiService.SelectedObject = {IsDescendantOf = function() return false end} began:fire(escape, false)
 assert(dismissed == 0, "processed, menu, text, modifier and external selection must be respected")
 guiService.SelectedObject = env.helpPanel began:fire(escape, false)
 assert(dismissed == 1)
 guiService.SelectedObject = env.help
 local backButton = {UserInputType = "Enum.UserInputType.Gamepad1", KeyCode = "ButtonB"}
 began:fire(backButton, true)
-guiService.SelectedObject = {} began:fire(backButton, false)
+guiService.SelectedObject = {IsDescendantOf = function() return false end} began:fire(backButton, false)
 assert(dismissed == 1, "processed B and external selection must not dismiss the panel")
 guiService.SelectedObject = env.help
 began:fire(backButton, false)
 assert(dismissed == 2, "unprocessed B is a candidate, not engine verification")
+local stageAction = {IsDescendantOf = function(_, parent) return parent == env.stage end}
+guiService.SelectedObject = stageAction
+began:fire(escape, false)
+assert(dismissed == 3, "own tool selections can close help")
+guiService.SelectedObject = env.preview
+active = true
+began:fire(escape, false)
+assert(dismissed == 3, "rotation must end before help can close")
+active = false
+env.rotationBackHandled.Escape = true
+began:fire(escape, false)
+assert(dismissed == 3, "a key already handled by rotation must not close help")
+ended:fire(escape)
+began:fire(escape, false)
+assert(dismissed == 4, "a later back press can close help")
+active = true
+began:fire(backButton, false)
+assert(dismissed == 4, "B must also leave rotation before closing help")
+active = false
+env.rotationBackHandled.ButtonB = true
+began:fire(backButton, false)
+assert(dismissed == 4, "a B press already handled by rotation must not close help")
+ended:fire(backButton)
+began:fire(backButton, false)
+assert(dismissed == 5)
 setHelp(false) guiService.SelectedObject = nil
 began:fire(key, false)
 assert(guiService.SelectedObject == close)
