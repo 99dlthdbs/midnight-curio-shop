@@ -20,7 +20,7 @@ local stage = {Visible = true, AbsolutePosition = {Y = 0}, AbsoluteSize = {Y = 1
 local service = {WindowFocusReleased = lost, WindowFocused = regained, TextBoxFocused = textFocus,
     LastInputTypeChanged = device, GetFocusedTextBox = function(self) return self.textbox end}
 local guiService = {SelectedObject = preview, GuiNavigationEnabled = true, MenuIsOpen = false, MenuOpened = menu}
-local names = {"Return", "KeypadEnter", "Space", "ButtonA", "Escape", "ButtonB", "Up", "Down", "Left", "Right", "DPadUp", "DPadDown", "DPadLeft", "DPadRight"}
+local names = {"Return", "KeypadEnter", "Space", "ButtonA", "Escape", "ButtonB", "Up", "Down", "Left", "Right", "DPadUp", "DPadDown", "DPadLeft", "DPadRight", "I", "J", "K", "L"}
 local keys = {} for _, key in names do keys[key] = key end
 local bindings = {}
 local cas = {
@@ -45,6 +45,12 @@ assert(bindings.CurioPreviewEnter.fn("", "begin") == "sink")
 assert(bindings.CurioPreviewMove and bindings.CurioPreviewExit)
 local before = pivot
 assert(bindings.CurioPreviewMove.fn("", "begin", {KeyCode = keys.DPadUp}) == "sink" and pivot ~= before)
+for _, key in {keys.I, keys.J, keys.K, keys.L} do
+    assert(table.find(bindings.CurioPreviewMove.keys, key))
+    before = pivot
+    assert(bindings.CurioPreviewMove.fn("", "begin", {KeyCode = key}) == "sink" and pivot ~= before)
+    assert(guiService.SelectedObject == preview)
+end
 assert(bindings.CurioPreviewExit.fn("", "begin") == "sink")
 assert(not bindings.CurioPreviewMove and bindings.CurioPreviewEnter and guiService.SelectedObject == preview)
 bindings.CurioPreviewEnter.fn("", "begin")

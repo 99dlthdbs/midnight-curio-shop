@@ -53,6 +53,12 @@ local function scenario(mode, checks, prelude)
     if prelude then
         env.help = {FindFirstChild = function() return nil end}
         env.stage.Visible = true
+        env.stage.CanvasPosition = {X = 0, Y = 0}
+        env.stage.AbsoluteSize = {X = 320, Y = 200}
+        env.stage.CanvasSize = {Y = {Offset = 500}}
+        env.stage.GetPropertyChangedSignal = function() return {Connect = function() return {Disconnect = function() end} end} end
+        env.GuiService.GetPropertyChangedSignal = env.stage.GetPropertyChangedSignal
+        env.Vector2.new = function(x, y) return {X = x, Y = y} end
     end
     local program = prelude and ("local state, invoke, displayConfirmed\n" .. prelude .. "\n" .. string.sub(source, first, last - 1)) or snippet
     luau.load(program .. "\nrender = function() end\n" .. checks, { environment = env })()
@@ -657,6 +663,8 @@ local noticeEnv = {
     recovering = false, pending = false, statusMessage = "", recoveryNotice = {}, help = {}, scrollHint = {Size = {X = {Offset = -124}, Y = {Offset = 42}}}, scrollHintText = {}, feedback = {Size = {X = {Offset = -124}, Y = {Offset = 42}}}, keyboardGuide = {}, GuiService = {GuiNavigationEnabled = true},
     UDim2 = {new = function(_, x, _, y) return {X = {Offset = x}, Y = {Offset = y}} end},
     Vector2 = {zero = 0},
+    UserInputService = {GetLastInputType = function() return "Keyboard" end},
+    isGamepadInput = function(input) return input == "Gamepad1" end,
 }
 luau.load(noticeCode .. [[
     updateHeaderNotice()
@@ -667,6 +675,20 @@ luau.load(noticeCode .. [[
     assert(feedback.Size.X.Offset == -178 and scrollHint.Size.X.Offset == -178)
     assert(110 + 320 + feedback.Size.X.Offset <= 320 - 58, "discovery feedback must not overlap help")
     assert(keyboardGuide.Visible and keyboardGuide.Text == "F6: 선택 시도/해제")
+    preview = {} GuiService.SelectedObject = preview
+    updateHeaderNotice()
+    assert(keyboardGuide.Text == "Enter: 돌리기")
+    rotationMode = {isActive = function() return true end}
+    updateHeaderNotice()
+    assert(keyboardGuide.Text:find("I 위, K 아래, J 왼쪽, L 오른쪽", 1, true))
+    UserInputService.GetLastInputType = function() return "Gamepad1" end
+    updateHeaderNotice()
+    assert(keyboardGuide.Text == "A/B: 끝내기")
+    rotationMode = nil
+    updateHeaderNotice()
+    assert(keyboardGuide.Text == "A: 돌리기")
+    preview = nil GuiService.SelectedObject = nil
+    UserInputService.GetLastInputType = function() return "Keyboard" end
     GuiService.GuiNavigationEnabled = false
     updateHeaderNotice()
     assert(keyboardGuide.Text == "선택 불가, 터치/마우스")
@@ -746,8 +768,10 @@ end, [[
 ]], source:sub(helpStart, helpEnd - 1))
 local helpFocus = 0
 local helpFace = {}
-local helpEnv = {stage = {Visible = true}, state = {phase = "inspect", disclosed = {mark = false, repair = false}}, speech = {Text = "원래 대사"}, Rules = rules,
+local signal = function() return {Connect = function() return {Disconnect = function() end} end} end
+local helpEnv = {stage = {Visible = true, CanvasPosition = {X = 0, Y = 0}, AbsoluteSize = {X = 320, Y = 200}, CanvasSize = {Y = {Offset = 500}}, GetPropertyChangedSignal = signal}, state = {phase = "inspect", disclosed = {mark = false, repair = false}}, speech = {Text = "원래 대사"}, Rules = rules,
     help = {FindFirstChild = function() return helpFace end},
+    GuiService = {GetPropertyChangedSignal = signal}, Vector2 = {new = function(x, y) return {X = x, Y = y} end},
     focusMessage = function() helpFocus += 1 end}
 local showHelp, dismissHelp, setHelpBusy = luau.load(source:sub(helpStart, helpEnd - 1)
     .. "\nreturn showHelp, dismissHelp, function(value) pending = value end", {environment = helpEnv})()
@@ -755,6 +779,7 @@ showHelp()
 assert(helpEnv.speech.Text:find("희망 가격 +20코인", 1, true))
 assert(helpEnv.speech.Text:find("희망 가격 -20코인", 1, true))
 assert(helpEnv.speech.Text:find("취소", 1, true) and helpEnv.speech.Text:find("점수는 가격에 영향이 없어요", 1, true))
+assert(helpEnv.speech.Text:find("I 위, K 아래, J 왼쪽, L 오른쪽", 1, true))
 assert(helpFocus == 1)
 assert(helpFace.Text == "닫기")
 showHelp()

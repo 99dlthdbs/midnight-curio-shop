@@ -30,6 +30,7 @@ local palette = {
 }
 local pending, recovering = false, false
 local state, invoke, stage, preview, keyboardEntry, updateHeaderNotice, recoveryNotice, focusMessage, rotationMode
+local scrollRevision, initialScrollRevision, viewScrollRevision, viewEpoch = 0, nil, nil, 0
 local displayConfirmed = false
 local arrivalMessage = "손님: 안녕하세요! 이 물건 좀 봐 주실래요?"
 local statusMessage, recoveryDetail, retainedSpeech = "", "", nil
@@ -269,9 +270,10 @@ updateHeaderNotice = function()
 	local noticeText = pending and "처리하고 있어요. 잠시 기다려 주세요."
 		or (statusMessage ~= "" and statusMessage or (state and state.phase == "inspect"
 			and "손님: 이 물건 좀 봐 주실래요?" or "옆 여백을 밀어 더 봐요"))
+	local gamepad = isGamepadInput(UserInputService:GetLastInputType())
 	keyboardGuide.Visible = stage.Visible and state ~= nil
-	keyboardGuide.Text = rotationMode and rotationMode:isActive() and "방향키/십자키 회전, Esc/B 종료"
-		or preview and GuiService.SelectedObject == preview and "Enter/A: 회전 시작"
+	keyboardGuide.Text = rotationMode and rotationMode:isActive() and (gamepad and "A/B: 끝내기" or "I 위, K 아래, J 왼쪽, L 오른쪽\nEsc/Enter: 끝내기")
+		or preview and GuiService.SelectedObject == preview and (gamepad and "A: 돌리기" or "Enter: 돌리기")
 		or not GuiService.GuiNavigationEnabled and ((pending or recovering) and "선택 불가, 처리 중" or "선택 불가, 터치/마우스")
 		or (recovering and "F6: 안내/닫기 선택 시도/해제" or (pending and "F6: 닫기 선택 시도/해제" or "F6: 선택 시도/해제"))
 	if scrollHintText.Text ~= noticeText then
@@ -309,27 +311,55 @@ recoveryNotice.Activated:Connect(function()
 	end
 end)
 local helpPreviousSpeech, helpText
-dismissHelp = function()
+local helpScroll
+local function clearHelpScroll()
+	if not helpScroll then return end
+	for _, connection in helpScroll.connections do connection:Disconnect() end
+	helpScroll = nil
+end
+dismissHelp = function(restoreScroll)
 	if helpPreviousSpeech == nil then return end
+	local saved = helpScroll
+	local restore = restoreScroll and saved and not saved.changed and stage.Visible and not pending and not recovering
+		and state == saved.state and state.phase == "inspect" and viewEpoch == saved.view
+		and GuiService.SelectedObject == saved.selected and stage.CanvasPosition == saved.helpPosition
+		and stage.AbsoluteSize == saved.size and speech.Text == helpText
+	clearHelpScroll()
 	if speech.Text == helpText then speech.Text = helpPreviousSpeech end
 	helpPreviousSpeech, helpText = nil, nil
 	help.Text = "도움말"
 	local face = help:FindFirstChild("CompactFace")
 	if face then face.Text = "?" end
+	if restore then
+		local maxY = math.max(0, stage.CanvasSize.Y.Offset - stage.AbsoluteSize.Y)
+		stage.CanvasPosition = Vector2.new(saved.position.X, math.clamp(saved.position.Y, 0, maxY))
+		viewScrollRevision = scrollRevision
+	end
 end
 showHelp = function()
 	if not stage.Visible or not state or state.phase ~= "inspect" or pending or recovering then return end
-	if helpPreviousSpeech ~= nil then dismissHelp() return end
+	if helpPreviousSpeech ~= nil then dismissHelp(true) return end
+	if rotationMode then rotationMode:exit() end
 	local prices = Rules.priceInfo(state)
+	local previousPosition = stage.CanvasPosition
 	helpPreviousSpeech = speech.Text
 	helpText = "표시 공개: 희망 가격 " .. string.format("%+d", prices.mark) .. "코인\n"
 		.. "수선 자국 공개: 희망 가격 " .. string.format("%+d", prices.repair) .. "코인\n"
-		.. "감정 중 다시 눌러 공개를 취소할 수 있어요. 점수는 가격에 영향이 없어요."
+		.. "감정 중 다시 눌러 공개를 취소할 수 있어요. 점수는 가격에 영향이 없어요.\n"
+		.. "물건 선택 후 Enter: 돌리기. I 위, K 아래, J 왼쪽, L 오른쪽. Esc 또는 Enter: 끝내기."
 	speech.Text = helpText
 	help.Text = "도움말 닫기"
 	local face = help:FindFirstChild("CompactFace")
 	if face then face.Text = "닫기" end
 	if focusMessage then focusMessage() end
+	local saved = {position = previousPosition, helpPosition = stage.CanvasPosition, size = stage.AbsoluteSize,
+		selected = GuiService.SelectedObject, state = state, view = viewEpoch, changed = false, connections = {}}
+	helpScroll = saved
+	local function changed() saved.changed = true end
+	for _, property in {"CanvasPosition", "AbsoluteSize", "CanvasSize"} do
+		table.insert(saved.connections, stage:GetPropertyChangedSignal(property):Connect(changed))
+	end
+	table.insert(saved.connections, GuiService:GetPropertyChangedSignal("SelectedObject"):Connect(changed))
 end
 
 preview = Instance.new("ViewportFrame")
@@ -571,7 +601,8 @@ rotationMode = RotationMode.new({
         ContextActionService:BindActionAtPriority(rotationMoveName, function(_, inputState, input)
             return resultFor(move(inputState == Enum.UserInputState.Begin, input.KeyCode))
         end, false, rotationPriority, Enum.KeyCode.Up, Enum.KeyCode.Down, Enum.KeyCode.Left, Enum.KeyCode.Right,
-            Enum.KeyCode.DPadUp, Enum.KeyCode.DPadDown, Enum.KeyCode.DPadLeft, Enum.KeyCode.DPadRight)
+            Enum.KeyCode.DPadUp, Enum.KeyCode.DPadDown, Enum.KeyCode.DPadLeft, Enum.KeyCode.DPadRight,
+            Enum.KeyCode.I, Enum.KeyCode.J, Enum.KeyCode.K, Enum.KeyCode.L)
         ContextActionService:BindActionAtPriority(rotationExitName, function(_, inputState)
             return resultFor(leave(inputState == Enum.UserInputState.Begin))
         end, false, rotationPriority, Enum.KeyCode.Escape, Enum.KeyCode.ButtonB)
@@ -582,10 +613,10 @@ rotationMode = RotationMode.new({
     end,
     rotate = function(key)
         local dx, dy = 0, 0
-        if key == Enum.KeyCode.Up or key == Enum.KeyCode.DPadUp then dy = -30
-        elseif key == Enum.KeyCode.Down or key == Enum.KeyCode.DPadDown then dy = 30
-        elseif key == Enum.KeyCode.Left or key == Enum.KeyCode.DPadLeft then dx = -30
-        elseif key == Enum.KeyCode.Right or key == Enum.KeyCode.DPadRight then dx = 30 end
+        if key == Enum.KeyCode.Up or key == Enum.KeyCode.DPadUp or key == Enum.KeyCode.I then dy = -30
+        elseif key == Enum.KeyCode.Down or key == Enum.KeyCode.DPadDown or key == Enum.KeyCode.K then dy = 30
+        elseif key == Enum.KeyCode.Left or key == Enum.KeyCode.DPadLeft or key == Enum.KeyCode.J then dx = -30
+        elseif key == Enum.KeyCode.Right or key == Enum.KeyCode.DPadRight or key == Enum.KeyCode.L then dx = 30 end
         local pivot = model:GetPivot()
         local rotation = CFrame.fromAxisAngle(previewCamera.CFrame.UpVector, math.rad(dx * 0.5))
             * CFrame.fromAxisAngle(previewCamera.CFrame.RightVector, math.rad(dy * 0.5))
@@ -610,7 +641,7 @@ UserInputService.WindowFocused:Connect(function()
     if GuiService.SelectedObject == preview then rotationMode:focus() end
 end)
 UserInputService.TextBoxFocused:Connect(function() rotationMode:exit() end)
-UserInputService.LastInputTypeChanged:Connect(function() rotationMode:exit() end)
+UserInputService.LastInputTypeChanged:Connect(function() rotationMode:exit() if updateHeaderNotice then updateHeaderNotice() end end)
 GuiService.MenuOpened:Connect(function() rotationMode:exit() end)
 gui.Destroying:Connect(function() rotationMode:blur() end)
 script.Destroying:Connect(function() rotationMode:blur() end)
@@ -646,7 +677,6 @@ local selectedClue
 local feedbackNumber = 0
 local feedbackPersistent = false
 local focusContent, focusInitial
-local scrollRevision, initialScrollRevision, viewScrollRevision, viewEpoch = 0, nil, nil, 0
 local deferredResize
 local setInteractive
 local arrival = Arrival.new({
