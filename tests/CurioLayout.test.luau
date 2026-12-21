@@ -3,7 +3,7 @@ local layout = require("../src/shared/CurioLayout")
 for _, width in {320, 568, 874} do
 	for _, clue in {false, true} do
 		local height = 260
-		local side = layout.useSideBySide(width, height, true)
+		local side = layout.useSideBySide(width, height, true, clue)
 		local p = layout.vertical(height, 42, 46, true, true, clue, 40, side)
 		local previewX, previewWidth, controlsX, controlsWidth = layout.rotationPlacement(p, side, 40)
 		assert(previewX + previewWidth / 2 < controlsX - controlsWidth / 2)
@@ -18,13 +18,17 @@ for _, size in { { 260, 70, 180 }, { 320, 42, 80 }, { 320, 70, 180 }, { 342, 42,
 	local p = layout.vertical(height, purse, speech, true, true)
 	assert(p.speechTop >= 12 + purse)
 	assert(p.controlsTop >= p.speechTop + speech)
-	assert(p.previewTop >= p.controlsTop + 50)
 	assert(p.previewBottom - p.previewTop >= 160)
-	if height <= 500 then
+	if p.previewFirst then
+		assert(p.speechTop >= p.previewTop + 200)
+		assert(p.tipTop >= p.controlsTop + 54 and p.actionsTop >= p.tipTop + 40)
+	elseif height <= 500 then
+		assert(p.previewTop >= p.controlsTop + 50)
 		assert(p.actionsTop >= p.controlsTop + 54)
 		assert(p.tipTop >= p.actionsTop + 72 and p.previewTop >= p.tipTop + 40)
 		assert(p.canvasHeight >= p.previewBottom)
 	else
+		assert(p.previewTop >= p.controlsTop + 50)
 		assert(p.tipTop >= p.previewBottom and p.actionsTop >= p.tipTop + 40)
 		assert(p.actionsTop >= p.canvasHeight - height and p.actionsTop + 72 <= p.canvasHeight)
 	end
@@ -73,12 +77,12 @@ assert(layout.headerHeight >= 12 + 42)
 local innerHeight = 320 - layout.headerHeight
 local initial = layout.vertical(innerHeight, 42, 80, true, true, false)
 local initialScroll = layout.initialOffset(initial, innerHeight)
-assert(initialScroll == 24 and initial.actionsTop + 72 <= initialScroll + innerHeight)
+assert(initialScroll == 0 and initial.previewTop >= initialScroll and initial.previewBottom <= initialScroll + innerHeight)
 local tallMessage = layout.vertical(innerHeight, 70, 180, true, true, false)
 assert(layout.initialOffset(tallMessage, innerHeight) == 0) -- do not skip a long message
 local firstScreen = layout.vertical(260, 42, 80, true, true, false)
 local oldBottom = firstScreen.canvasHeight - 260
-assert(oldBottom == 244)
+assert(oldBottom >= 136)
 local nextScreen = layout.vertical(260, 42, 180, false, true, false)
 local clamped = math.min(oldBottom, nextScreen.canvasHeight - 260)
 assert(clamped == 136 and nextScreen.speechTop == 62)
@@ -113,7 +117,8 @@ for _, height in {200, 260, 508, 568} do
 		local bottom = clue.canvasHeight - height
 		assert(clue.actionsTop >= bottom and clue.actionsTop + 72 <= bottom + height)
 		local normal = layout.vertical(height, 42, 80, true, true, false, tipHeight)
-		if height <= 500 then assert(normal.previewTop >= normal.tipTop + tipHeight) end
+		if normal.previewFirst then assert(normal.actionsTop >= normal.tipTop + tipHeight)
+		elseif height <= 500 then assert(normal.previewTop >= normal.tipTop + tipHeight) end
 	end
 end
 
@@ -173,6 +178,46 @@ for _, dimensions in { {874, 342, 180}, {699, 342, 100}, {390, 700, 100} } do
 		local actionScroll = layout.ensureActionsVisible(p, height, previewScroll, clue)
 		assert(p.actionsTop >= actionScroll and p.actionsTop + 72 <= actionScroll + height)
 		assert(not layout.shouldRefocusOnResize(true, clue, true))
+	end
+end
+
+-- A compact opening must show the item, and scrolling must still reach its guidance and actions.
+for _, dimensions in { {772, 196, 80}, {772, 196, 180}, {568, 200, 80}, {568, 260, 80}, {699, 320, 120}, {320, 260, 80}, {874, 200, 180} } do
+	local width, height, speechHeight = dimensions[1], dimensions[2], dimensions[3]
+	local side = layout.useSideBySide(width, height, true)
+	local p = layout.vertical(height, 42, speechHeight, true, true, false, 40, side)
+	layout.rotationPlacement(p, side, 40)
+	local scroll = layout.initialOffset(p, height)
+	local visible = math.max(0, math.min(p.previewBottom, scroll + height) - math.max(p.previewTop, scroll))
+	assert(visible >= 80, "compact opening must reveal the item preview")
+	local messageScroll = layout.ensureMessageStartVisible(p, height, p.canvasHeight - height)
+	assert(p.speechTop >= messageScroll and p.speechTop < messageScroll + height)
+	local recoveryScroll = layout.ensureMessageStartVisible(p, height, 0)
+	assert(p.speechTop >= recoveryScroll and p.speechTop < recoveryScroll + height)
+	assert(p.controlsTop >= p.speechTop + speechHeight)
+	assert(p.speechTop >= p.previewTop + 200)
+	local rotationScroll = layout.ensureRotationVisible(p, height, 0, 156, 44)
+	assert(p.previewTop + 156 >= rotationScroll and p.previewTop + 200 <= rotationScroll + height)
+	local actionScroll = layout.ensureActionsVisible(p, height, 0, false)
+	assert(p.actionsTop >= actionScroll and p.actionsTop + 72 <= actionScroll + height)
+end
+
+-- Entering each item starts at the preview; selecting a clue and rotating the device stay scrollable.
+for _, item in {"musicBox", "pocketWatch"} do
+	for _, dimensions in { {772, 196}, {360, 640}, {772, 196} } do
+		local width, height = dimensions[1], dimensions[2]
+		local side = layout.useSideBySide(width, height, true, false)
+		local p = layout.vertical(height, 42, 80, true, true, false, 40, side)
+		layout.rotationPlacement(p, side, 40)
+		local start = layout.initialOffset(p, height)
+		assert(p.previewTop < start + height and p.previewBottom > start, item .. " preview must intersect the opening")
+		local clueSide = layout.useSideBySide(width, height, true, true)
+		local clue = layout.vertical(height, 42, 80, true, true, true, 80, clueSide)
+		layout.rotationPlacement(clue, clueSide, 80)
+		local scroll = layout.ensureActionsVisible(clue, height, 0, true)
+		assert(clue.actionsTop >= scroll and clue.actionsTop + 72 <= scroll + height)
+		local previewScroll = layout.ensureRotationVisible(clue, height, scroll, 0, 44)
+		assert(clue.previewTop >= previewScroll and clue.previewTop + 44 <= previewScroll + height)
 	end
 end
 

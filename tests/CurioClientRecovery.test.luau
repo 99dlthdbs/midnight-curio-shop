@@ -645,7 +645,7 @@ luau.load(noticeCode .. [[
     assert(scrollHint.Visible and not recoveryNotice.Visible)
     state = {phase = "inspect"}
     updateHeaderNotice()
-    assert(scrollHintText.Text == "옆 여백을 밀어 물건과 도구를 봐요")
+    assert(scrollHintText.Text == "옆 여백을 밀어 물건, 안내, 도구를 봐요")
     assert(keyboardGuide.Visible and keyboardGuide.Text == "F6: 선택 시도/해제")
     GuiService.GuiNavigationEnabled = false
     updateHeaderNotice()
@@ -697,10 +697,15 @@ local clickEnv = {
     stage = {Visible = true, CanvasPosition = 225}, Vector2 = {zero = 0},
     recoveryNotice = {Activated = {Connect = function(_, fn) clickHandler = fn end}},
 }
-luau.load(clickCode, {environment = clickEnv})()
+clickEnv.focusMessage = function() clickEnv.stage.CanvasPosition = 270 end
+local setClickRecovering = luau.load(clickCode .. "\nreturn function(value) recovering = value end", {environment = clickEnv})()
 assert(clickEnv.speech.Text == "기존 안내" and clickEnv.stage.CanvasPosition == 225)
 clickHandler()
-assert(clickEnv.speech.Text == "다시 접속해 주세요." and clickEnv.stage.CanvasPosition == 0)
+assert(clickEnv.speech.Text == "다시 접속해 주세요." and clickEnv.stage.CanvasPosition == 270)
+setClickRecovering(false)
+clickEnv.stage.CanvasPosition = 100
+clickHandler()
+assert(clickEnv.stage.CanvasPosition == 100)
 print("CurioClient: initial and recovery deadlines passed")
 
 -- A watch reaction follows only the confirmed first answer, never a recovery snapshot.

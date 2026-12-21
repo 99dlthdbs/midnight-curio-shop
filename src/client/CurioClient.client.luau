@@ -26,7 +26,7 @@ local palette = {
 	muted = Color3.fromRGB(221, 201, 163), teal = Color3.fromRGB(104, 163, 151),
 }
 local pending, recovering = false, false
-local state, invoke, stage, rotationControls, preview, keyboardEntry, updateHeaderNotice, recoveryNotice
+local state, invoke, stage, rotationControls, preview, keyboardEntry, updateHeaderNotice, recoveryNotice, focusMessage
 local displayConfirmed = false
 local arrivalMessage = "손님: 안녕하세요! 이 물건 좀 봐 주실래요?"
 local statusMessage, recoveryDetail, retainedSpeech = "", "", nil
@@ -227,7 +227,7 @@ updateHeaderNotice = function()
 	recoveryNotice.Visible = stage.Visible and recovering
 	local noticeText = pending and "처리하고 있어요. 잠시 기다려 주세요."
 		or (statusMessage ~= "" and statusMessage or (state and state.phase == "inspect"
-			and "옆 여백을 밀어 물건과 도구를 봐요" or "옆 여백을 밀어 더 봐요"))
+			and "옆 여백을 밀어 물건, 안내, 도구를 봐요" or "옆 여백을 밀어 더 봐요"))
 	keyboardGuide.Visible = stage.Visible and state ~= nil
 	keyboardGuide.Text = not GuiService.GuiNavigationEnabled and ((pending or recovering) and "선택 불가, 처리 중" or "선택 불가, 터치/마우스")
 		or (recovering and "F6: 안내/닫기 선택 시도/해제" or (pending and "F6: 닫기 선택 시도/해제" or "F6: 선택 시도/해제"))
@@ -261,7 +261,7 @@ speech.TextSize = 16
 recoveryNotice.Activated:Connect(function()
 	if recovering and stage.Visible then
 		speech.Text = recoveryDetail
-		stage.CanvasPosition = Vector2.zero
+		if focusMessage then focusMessage() else stage.CanvasPosition = Vector2.zero end
 	end
 end)
 
@@ -527,7 +527,7 @@ local playerListWasEnabled
 local selectedClue
 local feedbackNumber = 0
 local feedbackPersistent = false
-local focusContent, focusInitial, focusMessage
+local focusContent, focusInitial
 local scrollRevision, initialScrollRevision, viewScrollRevision, viewEpoch = 0, nil, nil, 0
 local deferredResize
 local setInteractive
@@ -768,7 +768,7 @@ local function reflow()
 	local speechWidth = math.max(1, math.min(500, width - 28))
 	local speechHeight = math.max(46, TextService:GetTextSize(speech.Text, speech.TextSize, speech.Font, Vector2.new(speechWidth - 12, 10000)).Y + 16)
 	if selectedClue then tip.Text = clueInstruction(state, selectedClue, height) end
-	local sideBySide = Layout.useSideBySide(width, height, preview.Visible) and actionsFitWidth(width)
+	local sideBySide = Layout.useSideBySide(width, height, preview.Visible, selectedClue ~= nil) and actionsFitWidth(width)
 	local previewX, previewWidth, actionsX, actionsWidth = Layout.columns(sideBySide)
 	local tipScale = sideBySide and actionsWidth or 0.9
 	local tipWidth = math.max(1, width * tipScale - 12)

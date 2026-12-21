@@ -1,8 +1,8 @@
 local Layout = {}
 Layout.headerHeight = 60
 
-function Layout.useSideBySide(width, height, showPreview)
-	return showPreview and width >= 700 and height <= 500
+function Layout.useSideBySide(width, height, showPreview, showingClue)
+	return showPreview and width >= 700 and height <= 500 and (height > 320 or showingClue)
 end
 
 function Layout.columns(sideBySide)
@@ -14,7 +14,7 @@ end
 function Layout.rotationPlacement(positions, sideBySide, tipHeight)
 	local controlHeight = 200
 	local extra = math.max(0, positions.previewTop + controlHeight - positions.previewBottom)
-	if not sideBySide and positions.tipTop >= positions.previewBottom then
+	if not sideBySide and not positions.previewFirst and positions.tipTop >= positions.previewBottom then
 		positions.tipTop += extra
 		positions.actionsTop += extra
 	end
@@ -57,6 +57,21 @@ function Layout.vertical(viewportHeight, purseHeight, speechHeight, showPreview,
 			canvasHeight = math.max(viewportHeight, previewBottom + 12, tipTop + tipHeight + 12),
 		}
 	end
+	-- Keep the item in view first when a short screen cannot fit the full panel.
+	if showPreview and viewportHeight <= 320 and not showingClue then
+		local previewTop = 12 + purseHeight + 8
+		local previewBottom = previewTop + 160
+		speechTop = previewTop + 200 + 8
+		controlsTop = speechTop + speechHeight + 8
+		local tipTop = controlsTop + (showControls and 54 or 0) + 8
+		local actionsTop = tipTop + tipHeight + 8
+		return {
+			speechTop = speechTop, controlsTop = controlsTop,
+			previewTop = previewTop, previewBottom = previewBottom,
+			tipTop = tipTop, actionsTop = actionsTop, previewFirst = true,
+			canvasHeight = math.max(viewportHeight, actionsTop + 84),
+		}
+	end
 	-- Keep the action row in the initial viewport on short landscape screens.
 	if showPreview and viewportHeight <= 500 and not showingClue then
 		local actionsTop = contentTop + 8
@@ -96,6 +111,7 @@ function Layout.actionsIntersectViewport(positions, viewportHeight, scroll)
 end
 
 function Layout.initialOffset(positions, viewportHeight)
+	if positions.previewFirst then return 0 end
 	local clipped = (positions.sideBySide and positions.previewBottom or positions.actionsTop + 72) - viewportHeight
 	if positions.sideBySide then
 		return math.clamp(clipped, 0, math.min(positions.speechTop, math.max(0, positions.canvasHeight - viewportHeight)))

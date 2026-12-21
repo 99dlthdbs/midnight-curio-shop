@@ -253,6 +253,22 @@ ended:fire(mouse)
 assert(not stage.ScrollingEnabled)
 stage.ScrollingEnabled = true
 
+-- The confirmed item changes the actual model parent without sharing the previous preview.
+local renderStart = assert(source:find("render = function()", 1, true))
+local modelStart = assert(source:find("local watch = isWatch(state)", renderStart, true))
+local modelEnd = assert(source:find("\n\tfor _, mark in watch and watchRepairMarks", modelStart, true))
+local musicModel, watchModel, itemViewport = {}, {}, {}
+local modelEnv = {musicModel = musicModel, watchModel = watchModel, preview = itemViewport, stage = {Visible = true}, updateCounter = function() end,
+	isWatch = function(s) return s.itemId == "pocketWatch" end}
+local selectModel = luau.load("return function(state) " .. source:sub(modelStart, modelEnd - 1)
+	.. "\nreturn model end", {environment = modelEnv})()
+for _, item in {"musicBox", "pocketWatch", "musicBox"} do
+	local current = selectModel({itemId = item})
+	assert(current == (item == "pocketWatch" and watchModel or musicModel))
+	assert(current.Parent == itemViewport)
+	assert((current == watchModel and musicModel or watchModel).Parent == nil)
+end
+
 local drag = Drag.new()
 for _ = 1, 8 do
 	assert(drag:begin(touch, 0, 0))
