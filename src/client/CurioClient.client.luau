@@ -187,6 +187,7 @@ local function resizeHelpPanel()
 end
 helpPanel:GetPropertyChangedSignal("AbsoluteSize"):Connect(resizeHelpPanel)
 helpPanel:GetPropertyChangedSignal("AbsoluteSize"):Connect(function() if helpReading and reflow then reflow() end end)
+helpPanel:GetPropertyChangedSignal("AbsolutePosition"):Connect(function() if helpReading and reflow then reflow() end end)
 helpPanelText:GetPropertyChangedSignal("Text"):Connect(resizeHelpPanel)
 keyboardEntry = KeyboardEntry.new({
 	getSelected = function() return GuiService.SelectedObject end,
@@ -987,13 +988,14 @@ reflow = function()
 		previewX, previewWidth = Layout.previewFirstColumns(positions.sideTools)
 		if positions.sideTools then actionsX, actionsWidth = 0.88, 0.2 end
 	end
-	local helpVertical, helpRowHeight = false, 44
+	local helpVertical, helpRowHeight, panelRight = false, 44, nil
 	if helpReading then
 		local panelWidth = helpPanel.AbsoluteSize.X
-		if panelWidth <= 0 then panelWidth = math.clamp(width * 0.2, 108, 160) end
 		local panelLeft = helpPanel.AbsolutePosition.X - stage.AbsolutePosition.X
-		previewX, previewWidth = Layout.avoidHelpPanel(width, previewX, previewWidth, panelLeft + panelWidth)
-		actionsX, actionsWidth = Layout.avoidHelpPanel(width, actionsX, actionsWidth, panelLeft + panelWidth)
+		if panelWidth <= 0 then panelWidth, panelLeft = math.clamp(width * 0.2, 108, 160), 12 end
+		panelRight = panelLeft + panelWidth
+		previewX, previewWidth = Layout.avoidHelpPanel(width, previewX, previewWidth, panelRight)
+		actionsX, actionsWidth = Layout.avoidHelpPanel(width, actionsX, actionsWidth, panelRight)
 		local count, hasSymbols = 0, false
 		for _, node in actions:GetChildren() do
 			if node:IsA("TextButton") then count += 1 hasSymbols = hasSymbols or node:GetAttribute("HasSymbols") == true end
@@ -1002,11 +1004,17 @@ reflow = function()
 		helpVertical, neededHeight, helpRowHeight = Layout.helpActionStack(width, actionsWidth, positions.sideTools, count, hasSymbols)
 		if helpVertical then Layout.expandHelpActions(positions, neededHeight) end
 	end
+	local declineX, declineWidth, foundWidth, foundY, foundHeight = 14, 88, 150, positions.controlsTop, 50
+	if panelRight then
+		declineX, declineWidth, foundWidth, foundY, foundHeight = Layout.helpControls(width, panelRight, positions, found.Visible)
+	end
 	purse.Position = UDim2.new(1, -14, 0, positions.purseTop or 12)
 	speech.Position = UDim2.new(0.5, 0, 0, positions.speechTop)
 	speech.Size = UDim2.fromOffset(speechWidth, speechHeight)
-	decline.Position = UDim2.fromOffset(14, positions.controlsTop)
-	found.Position = UDim2.new(1, -14, 0, positions.controlsTop)
+	decline.Position = UDim2.fromOffset(declineX, positions.controlsTop)
+	decline.Size = UDim2.fromOffset(declineWidth, 44)
+	found.Position = UDim2.new(1, -14, 0, foundY)
+	found.Size = UDim2.fromOffset(foundWidth, foundHeight)
 	-- Keep a usable preview even when the viewport is short; the rest scrolls.
 	local previewTop, previewBottom = positions.previewTop, positions.previewBottom
 	preview.AnchorPoint = Vector2.new(0.5, 0)

@@ -41,6 +41,26 @@ function Layout.helpActionStack(width, span, sideTools, count, hasSymbols)
 	return vertical, count * rowHeight + math.max(0, count - 1) * 8, rowHeight
 end
 
+function Layout.helpControls(width, panelRight, positions, foundVisible)
+	local left = math.max(14, panelRight + 8)
+	local available = math.max(0, width - 14 - left)
+	local buttonWidth = math.min(88, available)
+	local foundWidth = math.min(150, math.max(0, available - buttonWidth - 8))
+	local foundY, foundHeight = positions.controlsTop, 50
+	if foundVisible and foundWidth < 70 then
+		foundWidth = math.min(150, available)
+		foundHeight = foundWidth < 70 and 70 or 50
+		foundY = positions.controlsTop + 52
+		local extra = foundHeight + 8
+		local afterButton = positions.controlsTop + 44
+		for _, key in {"previewTop", "previewBottom", "tipTop", "actionsTop", "purseTop", "speechTop"} do
+			if positions[key] and positions[key] >= afterButton then positions[key] += extra end
+		end
+		positions.canvasHeight += extra
+	end
+	return left, buttonWidth, foundWidth, foundY, foundHeight
+end
+
 -- Heights here are measured text boxes, including padding.
 function Layout.vertical(viewportHeight, purseHeight, speechHeight, showPreview, showControls, showingClue, tipHeight, sideBySide, viewportWidth, needsPriceGuidance)
 	tipHeight = tipHeight or 40
