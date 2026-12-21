@@ -1489,7 +1489,7 @@ end, [[
     invoke("answer", {clue = "repair", answer = "1"})
     assert(feedback.Visible and feedback.CanvasPosition == 0 and stage.CanvasPosition == 488)
     assert(contentFocusCalls() == focusBefore)
-    assert(feedbackText.Text == "↻ 자국, 다시 살펴보고 골라요!\n★ 별 표시 발견!\n손님: 별 모양을 찾았네요!")
+    assert(feedbackText.Text == "자국, 다시 살펴보고 골라요!\n★ 별 표시 발견!\n손님: 별 모양을 찾았네요!")
     assert(feedback.BackgroundColor3 == palette.gold)
     feedback.CanvasPosition = 23
     invoke("answer", {clue = "repair", answer = "3"})
@@ -1512,7 +1512,7 @@ for _, item in {"musicBox", "pocketWatch"} do
             stage.Visible = true
             selectedClue = ]] .. string.format("%q", clue) .. [[
             invoke("answer", {clue = selectedClue, answer = "wrong"})
-            assert(selectedClue and feedback.Visible and feedbackText.Text == "↻ 다시 살펴보고 골라요!")
+            assert(selectedClue and feedback.Visible and feedbackText.Text == "다시 살펴보고 골라요!")
             advance(4.9)
             assert(feedback.Visible)
             invoke("answer", {clue = selectedClue, answer = "wrong"})
@@ -1558,7 +1558,7 @@ end, [[
     advance(10)
     stage.Visible = true
     syncFeedbackVisibility()
-    assert(feedback.Visible and string.find(feedbackText.Text, "↻ 자국, 다시 살펴보고 골라요!", 1, true))
+    assert(feedback.Visible and string.find(feedbackText.Text, "자국, 다시 살펴보고 골라요!", 1, true))
 ]])
 scenario(function(action, count)
     if count == 1 then return {ok = true, state = watchBefore} end
@@ -1602,7 +1602,7 @@ end, [[
     advance(4.9)
     invoke("answer", {clue = "repair", answer = "1"})
     advance(4.9)
-    assert(feedback.Visible and string.find(feedbackText.Text, "↻ 자국, 다시 살펴보고 골라요!", 1, true))
+    assert(feedback.Visible and string.find(feedbackText.Text, "자국, 다시 살펴보고 골라요!", 1, true))
     advance(0.1)
     assert(not feedback.Visible)
 ]])

@@ -17,6 +17,7 @@ end
 for _, dimensions in {{320, 196}, {390, 520}, {772, 196}, {874, 342}} do
     for _, item in {"musicBox", "pocketWatch"} do
         for _, help in {false, true} do
+          for _, foundClues in {false, true} do
             local width, height = dimensions[1], dimensions[2]
             local speechText = "손님의 물건을 살펴보세요.\n찾은 단서를 손님에게 알려주면 원하는 가격이 달라질 수 있어요.\n" .. (item == "musicBox" and "이 오르골 소리를 들으며 잠들곤 했어요." or "이 시계는 소중한 약속을 떠올리게 해요.")
             local buttons = {}
@@ -24,9 +25,9 @@ for _, dimensions in {{320, 196}, {390, 520}, {772, 196}, {874, 342}} do
             local stage = {AbsoluteSize = {X = width, Y = height}, AbsolutePosition = {X = 0}, CanvasPosition = {Y = 17}}
             local panelRight = 12 + math.clamp(width * 0.2, 108, 160)
             local env = {stage = stage, Layout = Layout, selectedClue = nil, helpReading = help,
-                state = {phase = "inspect", itemId = item, discovered = {mark = false, repair = false}},
+                state = {phase = "inspect", itemId = item, discovered = {mark = foundClues, repair = foundClues}},
                 helpPanel = {AbsoluteSize = {X = panelRight - 12}, AbsolutePosition = {X = 12}},
-                purse = node("돈"), speech = node(speechText), tip = node("안내"), decline = node(), found = node(), preview = node(),
+                purse = node("돈"), speech = node(speechText), tip = node(foundClues and ((item == "musicBox" and "찾은 표시: 점, 마름모, 점" or "찾은 표시: 별") .. "\n찾은 자국: 세 줄\n표시 공개: 희망 가격 +20코인\n자국 공개: 희망 가격 -20코인\n밀어서 돌려봐요.") or "안내"), decline = node(), found = node(), preview = node(),
                 actions = {GetChildren = function() return buttons end}, layout = {}, isWatch = function(s) return s.itemId == "pocketWatch" end,
                 updateHeaderNotice = function() end,
                 -- Deterministic wrapping double: deliberately pessimistic, not an engine font measurement.
@@ -38,7 +39,7 @@ for _, dimensions in {{320, 196}, {390, 520}, {772, 196}, {874, 342}} do
                 Vector2 = {new = function(x, y) return {X = x, Y = y} end},
                 UDim2 = {new = dim, fromOffset = function(x, y) return dim(0, x, 0, y) end},
                 Enum = {FillDirection = {Vertical = "vertical", Horizontal = "horizontal"}}}
-            env.found.Visible = false
+            env.found.Visible = foundClues
             local api = luau.load(source:sub(first, last - 1) .. "\nreturn {run = reflow, positions = function() return positions end}", {environment = env})()
             api.run()
             local p = api.positions()
@@ -61,6 +62,9 @@ for _, dimensions in {{320, 196}, {390, 520}, {772, 196}, {874, 342}} do
             local actionScroll = Layout.ensureActionsVisible(p, height, 0, false)
             assert(actions.top >= actionScroll and actions.bottom <= actionScroll + height)
             assert(stage.CanvasPosition.Y == 17, "reflow must preserve manual scroll")
+            local tip = box(env.tip, width, 0.5)
+            assert(tip.bottom <= stage.CanvasSize.Y.Offset and separated(tip, actions), "the complete discovery summary must remain scrollable and clear of actions")
+          end
         end
     end
 end

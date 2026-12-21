@@ -1561,13 +1561,13 @@ invoke = function(action, value)
 		if not feedbackIsReaction then
 			feedbackIsReaction = watchReaction
 			feedbackText.Text = watchReaction and watchReactionText
-				or (correct and (value.clue == "mark" and "★ 표시 발견!" or "★ 고친 자국 발견!") or "↻ 다시 살펴보고 골라요!")
+				or (correct and (value.clue == "mark" and "★ 표시 발견!" or "★ 고친 자국 발견!") or "다시 살펴보고 골라요!")
 			feedback.BackgroundColor3 = correct and palette.teal or palette.gold
 			feedback.CanvasPosition = Vector2.zero
 			feedbackRemaining = 5
 		else
 			local clueName = value.clue == "mark" and "표시" or "자국"
-			local resultText = correct and ("★ " .. clueName .. " 발견!") or ("↻ " .. clueName .. ", 다시 살펴보고 골라요!")
+			local resultText = correct and ("★ " .. clueName .. " 발견!") or (clueName .. ", 다시 살펴보고 골라요!")
 			feedbackText.Text = resultText .. "\n" .. watchReactionText
 			feedback.BackgroundColor3 = correct and palette.teal or palette.gold
 			feedback.CanvasPosition = Vector2.zero
@@ -1717,6 +1717,14 @@ restoredAction = function(actionsFrame, selectedName, selectedAnswerClue, clue)
 	if target and target.Active and target.Selectable and not target:GetAttribute("Unavailable") then return target end
 	return nil
 end
+local function discoverySummary(s)
+	local lines = {}
+	if s.discovered.mark then
+		table.insert(lines, isWatch(s) and "찾은 표시: 별" or "찾은 표시: 점, 마름모, 점")
+	end
+	if s.discovered.repair then table.insert(lines, "찾은 자국: 세 줄") end
+	return table.concat(lines, "\n")
+end
 render = function()
 	local selected = GuiService.SelectedObject
 	local selectedName, selectedAnswerClue, keyboardToken
@@ -1779,6 +1787,8 @@ render = function()
 			local prices = Rules.priceInfo(state)
 			if state.discovered.repair then tip.Text = "자국 공개: 희망 가격 " .. string.format("%+d", prices.repair) .. "코인\n" .. tip.Text end
 			if state.discovered.mark then tip.Text = "표시 공개: 희망 가격 " .. string.format("%+d", prices.mark) .. "코인\n" .. tip.Text end
+			local summary = discoverySummary(state)
+			if summary ~= "" then tip.Text = summary .. "\n" .. tip.Text end
 			local function clue(key, name, initial, share)
 				local discovered, shared = state.discovered[key], state.disclosed[key]
 				local caption = not discovered and initial or (shared and (share .. " 공개 취소") or (share .. " 알리기"))
