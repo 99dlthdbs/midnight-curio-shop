@@ -33,9 +33,57 @@ local helpReading = false
 local rotationBackHandled = {}
 local state, invoke, stage, preview, keyboardEntry, updateHeaderNotice, recoveryNotice, focusMessage, rotationMode, helpPanel, reflow, stopDrag
 local scrollRevision, initialScrollRevision, viewScrollRevision, viewEpoch = 0, nil, nil, 0
+local selectionRevision, sizeRevision, helpRefocusGeneration = 0, 0, 0
+local selectedScrollBaseline
 local displayConfirmed = false
 local arrivalMessage = "손님: 안녕하세요! 이 물건 좀 봐 주실래요?"
 local statusMessage, recoveryDetail, retainedSpeech = "", "", nil
+local function recordSelectionScroll(node)
+	selectedScrollBaseline = nil
+	if not node or not stage or not stage.Visible or not node:IsDescendantOf(stage) then return end
+	local position, size, view, selection, sizeVersion = stage.CanvasPosition, stage.AbsoluteSize, viewEpoch, selectionRevision, sizeRevision
+	local snapshot, phase = state, state and state.phase
+	task.defer(function()
+		if GuiService.SelectedObject ~= node or selectionRevision ~= selection or sizeRevision ~= sizeVersion
+			or not stage.Visible or stage.CanvasPosition ~= position or stage.AbsoluteSize ~= size
+			or viewEpoch ~= view or state ~= snapshot or not state or state.phase ~= phase or pending or recovering then return end
+		selectedScrollBaseline = {node = node, position = position, size = size, view = view, state = snapshot,
+			phase = phase, selection = selection, sizeVersion = sizeVersion, scroll = scrollRevision}
+	end)
+end
+local function captureHelpFocus()
+	local saved = selectedScrollBaseline
+	if not saved or GuiService.SelectedObject ~= saved.node or not stage.Visible or pending or recovering
+		or not saved.node.Visible or not saved.node.Active or not saved.node.Selectable or not saved.node.Parent
+		or not saved.node:IsDescendantOf(stage) or state ~= saved.state or not state or state.phase ~= saved.phase
+		or viewEpoch ~= saved.view or selectionRevision ~= saved.selection or sizeRevision ~= saved.sizeVersion
+		or stage.AbsoluteSize ~= saved.size or stage.CanvasPosition ~= saved.position or scrollRevision ~= saved.scroll then return nil end
+	return saved
+end
+local function queueHelpFocus(saved, expectedHelp)
+	helpRefocusGeneration += 1
+	local generation = helpRefocusGeneration
+	if not saved then return end
+	task.defer(function()
+		if generation ~= helpRefocusGeneration or helpReading ~= expectedHelp or not stage.Visible or pending or recovering
+			or GuiService.SelectedObject ~= saved.node or selectionRevision ~= saved.selection or sizeRevision ~= saved.sizeVersion
+			or viewEpoch ~= saved.view or state ~= saved.state or not state or state.phase ~= saved.phase
+			or stage.AbsoluteSize ~= saved.size or stage.CanvasPosition ~= saved.position or scrollRevision ~= saved.scroll
+			or not saved.node.Visible or not saved.node.Active or not saved.node.Selectable or not saved.node.Parent
+			or not saved.node:IsDescendantOf(stage) then return end
+		local top = saved.node.AbsolutePosition.Y - stage.AbsolutePosition.Y + stage.CanvasPosition.Y
+		local bottom = top + saved.node.AbsoluteSize.Y
+		local offset = stage.CanvasPosition.Y
+		if top < offset or bottom - top > stage.AbsoluteSize.Y then offset = top
+		elseif bottom > offset + stage.AbsoluteSize.Y then offset = bottom - stage.AbsoluteSize.Y end
+		offset = math.clamp(offset, 0, math.max(0, stage.CanvasSize.Y.Offset - stage.AbsoluteSize.Y))
+		if offset ~= stage.CanvasPosition.Y then
+			stage.CanvasPosition = Vector2.new(stage.CanvasPosition.X, offset)
+			viewScrollRevision = scrollRevision
+			recordSelectionScroll(saved.node)
+		end
+	end)
+end
 local function rounded(node, radius)
 	local corner = Instance.new("UICorner")
 	corner.CornerRadius = UDim.new(0, radius or 12)
@@ -76,6 +124,7 @@ local function makeButton(parent, name, text, callback)
 		local scroll = stage.CanvasPosition.Y
 		if top < scroll then scroll = top elseif bottom > scroll + stage.AbsoluteSize.Y then scroll = bottom - stage.AbsoluteSize.Y end
 		stage.CanvasPosition = Vector2.new(0, math.clamp(scroll, 0, math.max(0, stage.CanvasSize.Y.Offset - stage.AbsoluteSize.Y)))
+		if recordSelectionScroll then recordSelectionScroll(node) end
 	end)
 	return node
 end
@@ -186,8 +235,14 @@ local function resizeHelpPanel()
 	helpPanel.CanvasSize = UDim2.fromOffset(0, height + 12)
 end
 helpPanel:GetPropertyChangedSignal("AbsoluteSize"):Connect(resizeHelpPanel)
-helpPanel:GetPropertyChangedSignal("AbsoluteSize"):Connect(function() if helpReading and reflow then reflow() end end)
-helpPanel:GetPropertyChangedSignal("AbsolutePosition"):Connect(function() if helpReading and reflow then reflow() end end)
+local function reflowHelpPanel()
+	if not helpReading or not reflow then return end
+	local saved = captureHelpFocus()
+	reflow()
+	queueHelpFocus(saved, true)
+end
+helpPanel:GetPropertyChangedSignal("AbsoluteSize"):Connect(reflowHelpPanel)
+helpPanel:GetPropertyChangedSignal("AbsolutePosition"):Connect(reflowHelpPanel)
 helpPanelText:GetPropertyChangedSignal("Text"):Connect(resizeHelpPanel)
 keyboardEntry = KeyboardEntry.new({
 	getSelected = function() return GuiService.SelectedObject end,
@@ -231,7 +286,7 @@ connectKeyboard(UserInputService.InputBegan, function(input, processed)
 	if helpReading and helpBack and not processed and not pending and not recovering and stage.Visible and not GuiService.MenuIsOpen
 		and UserInputService:GetFocusedTextBox() == nil and not keyboardModifierDown()
 		and not (rotationMode and rotationMode:isActive()) and not rotationBackHandled[input.KeyCode] and ownHelpSelection then
-		if dismissHelp then dismissHelp() end
+		if dismissHelp then dismissHelp(true) end
 	end
 	if input.UserInputType == Enum.UserInputType.Keyboard then
 		if input.KeyCode == Enum.KeyCode.F6 then
@@ -257,7 +312,10 @@ end)
 connectKeyboard(UserInputService.TextBoxFocused, function() table.clear(rotationBackHandled) keyboardEntry:cancel() end)
 connectKeyboard(GuiService.MenuOpened, function() table.clear(rotationBackHandled) keyboardEntry:cancel() end)
 connectKeyboard(GuiService:GetPropertyChangedSignal("SelectedObject"), function()
+	selectionRevision = (selectionRevision or 0) + 1
+	selectedScrollBaseline = nil
 	keyboardEntry:selectionChanged()
+	if recordSelectionScroll then recordSelectionScroll(GuiService.SelectedObject) end
 	if updateHeaderNotice then updateHeaderNotice() end
 end)
 connectKeyboard(GuiService:GetPropertyChangedSignal("GuiNavigationEnabled"), function()
@@ -374,8 +432,9 @@ recoveryNotice.Activated:Connect(function()
 	end
 end)
 local helpText
-dismissHelp = function()
+dismissHelp = function(refocusSelection)
 	if not helpReading then return end
+	local focusTicket = refocusSelection and captureHelpFocus and captureHelpFocus() or nil
 	helpReading = false
 	local panelOwnedSelection = GuiService.SelectedObject == helpPanel
 	if panelOwnedSelection then
@@ -390,10 +449,12 @@ dismissHelp = function()
 	if face then face.Text = "가격\n도움" end
 	if reflow then reflow() end
 	if updateHeaderNotice then updateHeaderNotice() end
+	if queueHelpFocus then queueHelpFocus(focusTicket, false) end
 end
 showHelp = function()
 	if not stage.Visible or not state or state.phase ~= "inspect" or pending or recovering then return end
-	if helpReading then dismissHelp() return end
+	if helpReading then dismissHelp(true) return end
+	local focusTicket = captureHelpFocus and captureHelpFocus() or nil
 	if rotationMode then rotationMode:exit() end
 	if stopDrag then stopDrag() end
 	local prices = Rules.priceInfo(state)
@@ -410,6 +471,7 @@ showHelp = function()
 	if face then face.Text = "닫기" end
 	if reflow then reflow() end
 	if updateHeaderNotice then updateHeaderNotice() end
+	if queueHelpFocus then queueHelpFocus(focusTicket, true) end
 end
 
 preview = Instance.new("ViewportFrame")
@@ -686,6 +748,7 @@ preview.SelectionGained:Connect(function(direction)
     local offset = stage.CanvasPosition.Y
     if top < offset then offset = top elseif bottom > offset + stage.AbsoluteSize.Y then offset = bottom - stage.AbsoluteSize.Y end
     stage.CanvasPosition = Vector2.new(0, math.clamp(offset, 0, math.max(0, stage.CanvasSize.Y.Offset - stage.AbsoluteSize.Y)))
+    if recordSelectionScroll then recordSelectionScroll(preview) end
     if updateHeaderNotice then updateHeaderNotice() end
 end)
 preview.SelectionLost:Connect(function() rotationMode:blur() if updateHeaderNotice then updateHeaderNotice() end end)
@@ -1060,6 +1123,7 @@ focusMessage = function()
 	viewScrollRevision = scrollRevision
 end
 stage:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
+	sizeRevision = (sizeRevision or 0) + 1
 	local oldScroll = stage.CanvasPosition.Y
 	local selected = GuiService.SelectedObject
 	local userScrolled = viewScrollRevision == nil or scrollRevision ~= viewScrollRevision
