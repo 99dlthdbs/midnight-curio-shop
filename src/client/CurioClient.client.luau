@@ -32,6 +32,7 @@ local pending, recovering = false, false
 local helpReading = false
 local rotationBackHandled = {}
 local state, invoke, stage, preview, keyboardEntry, updateHeaderNotice, recoveryNotice, focusMessage, rotationMode, helpPanel, reflow, stopDrag
+local selectedClue, viewportMeasure
 local scrollRevision, initialScrollRevision, viewScrollRevision, viewEpoch = 0, nil, nil, 0
 local selectionRevision, sizeRevision, helpRefocusGeneration = 0, 0, 0
 local focusContextRevision, baselineGeneration = 0, 0
@@ -459,20 +460,38 @@ keyboardGuide.Visible = false
 keyboardGuide.ZIndex = 10
 rounded(keyboardGuide)
 local feedback, feedbackText, syncFeedbackVisibility, resizeFeedback
+local function compactClueHeader()
+	local showingResult = state and state.phase == "inspect" and feedback and feedback.Visible
+	if not viewportMeasure or (not selectedClue and not showingResult) or not stage.Visible or pending or recovering or helpReading then return nil end
+	local size = viewportMeasure.AbsoluteSize
+	if size.X < 600 or size.Y < 260 or size.Y > 500 or size.X <= size.Y then return nil end
+	local left = math.floor(size.X * 0.64)
+	return left, math.max(1, size.X - left - 70)
+end
 updateHeaderNotice = function()
 	if feedback and (not stage.Visible or pending or recovering) then feedback.Visible = false end
 	recoveryNotice.Visible = stage.Visible and recovering
 	help.Visible = stage.Visible and state ~= nil and state.phase == "inspect" and not pending and not recovering
 	local hintWidth = help.Visible and -178 or -124
-	if scrollHint.Size.X.Offset ~= hintWidth then scrollHint.Size = UDim2.new(1, hintWidth, 0, scrollHint.Size.Y.Offset) end
 	local hintCenter = help.Visible and 21 or 48
-	if scrollHint.Position.X.Offset ~= hintCenter then scrollHint.Position = UDim2.new(0.5, hintCenter, 0, 12) end
+	local compactLeft, compactWidth
+	if compactClueHeader then compactLeft, compactWidth = compactClueHeader() end
+	if compactLeft then
+		if scrollHint.Size.X.Scale ~= 0 or scrollHint.Size.X.Offset ~= compactWidth then scrollHint.Size = UDim2.new(0, compactWidth, 0, scrollHint.Size.Y.Offset) end
+		if scrollHint.Position.X.Scale ~= 0 or scrollHint.Position.X.Offset ~= compactLeft + compactWidth / 2 then scrollHint.Position = UDim2.new(0, compactLeft + compactWidth / 2, 0, 12) end
+		if feedback then
+			if feedback.Size.X.Scale ~= 0 or feedback.Size.X.Offset ~= compactWidth then feedback.Size = UDim2.new(0, compactWidth, 0, feedback.Size.Y.Offset) end
+			feedback.Position = UDim2.new(0, compactLeft, 0, 12)
+		end
+	else
+		if scrollHint.Size.X.Scale ~= 1 or scrollHint.Size.X.Offset ~= hintWidth then scrollHint.Size = UDim2.new(1, hintWidth, 0, scrollHint.Size.Y.Offset) end
+		if scrollHint.Position.X.Scale ~= 0.5 or scrollHint.Position.X.Offset ~= hintCenter then scrollHint.Position = UDim2.new(0.5, hintCenter, 0, 12) end
+		if feedback and feedback.Size and (feedback.Size.X.Scale ~= 1 or feedback.Size.X.Offset ~= hintWidth) then feedback.Size = UDim2.new(1, hintWidth, 0, feedback.Size.Y.Offset) end
+		if feedback then feedback.Position = UDim2.new(0, 110, 0, 12) end
+	end
 	local compactGreeting = state and state.phase == "inspect" and statusMessage == "" and not pending and not recovering
 	local maxHintWidth = compactGreeting and 360 or 10000
 	if scrollHintLimit.MaxSize.X ~= maxHintWidth then scrollHintLimit.MaxSize = Vector2.new(maxHintWidth, 10000) end
-	if feedback and feedback.Size and feedback.Size.X.Offset ~= hintWidth then
-		feedback.Size = UDim2.new(1, hintWidth, 0, feedback.Size.Y.Offset)
-	end
 	local noticeText = pending and "처리하고 있어요. 잠시 기다려 주세요."
 		or (statusMessage ~= "" and statusMessage or (state and state.phase == "inspect"
 			and "이거 봐 주실래요?" or "옆 여백을 밀어 더 봐요"))
@@ -882,7 +901,6 @@ local controls, cameraState, cameraTween, inspectPrompt
 local avatarTransparency = {}
 local characterDescendantConnection
 local playerListWasEnabled
-local selectedClue
 local feedbackNumber = 0
 local feedbackPersistent = false
 local focusContent, focusInitial
@@ -1014,7 +1032,7 @@ local promptBinding = PromptBinding.new({
 gui.Destroying:Connect(function() promptBinding:destroy() end)
 script.Destroying:Connect(function() promptBinding:destroy() end)
 
-local viewportMeasure = Instance.new("Frame")
+viewportMeasure = Instance.new("Frame")
 viewportMeasure.Name = "ViewportMeasure"
 viewportMeasure.Size = UDim2.fromScale(1, 1)
 viewportMeasure.BackgroundTransparency = 1
@@ -1061,12 +1079,20 @@ resizeFeedback = function()
 	local height, contentHeight = 42, 42
 	local keyboardHeight = 0
 	local viewportHeight = viewportMeasure.AbsoluteSize.Y
+	local compactLeft, compactWidth
+	if compactClueHeader then compactLeft, compactWidth = compactClueHeader() end
+	local guideScale, guideWidth = compactLeft and 0 or 1, compactWidth or -124
+	local keyboardX = keyboardGuide.Size.X
+	if not keyboardX or keyboardX.Scale ~= guideScale or keyboardX.Offset ~= guideWidth then
+		keyboardGuide.Size = UDim2.new(guideScale, guideWidth, 0, keyboardGuide.Size.Y.Offset)
+	end
+	noticeGuide.Size = UDim2.new(guideScale, guideWidth, 0, 20)
 	if keyboardGuide.Visible then
 		local width = keyboardGuide.AbsoluteSize.X
 		if width < 1 or viewportHeight < 1 then return end
 		local measured = TextService:GetTextSize(keyboardGuide.Text, keyboardGuide.TextSize, keyboardGuide.Font, Vector2.new(math.max(1, width - 8), 10000)).Y
 		keyboardHeight = math.max(24, math.ceil(measured) + 8)
-		if keyboardGuide.Size.Y.Offset ~= keyboardHeight then keyboardGuide.Size = UDim2.new(1, -124, 0, keyboardHeight) end
+		if keyboardGuide.Size.Y.Offset ~= keyboardHeight then keyboardGuide.Size = UDim2.new(guideScale, guideWidth, 0, keyboardHeight) end
 	end
 	local activeNotice = feedback.Visible and feedback or (scrollHint.Visible and scrollHint or nil)
 	local activeText = feedback.Visible and feedbackText or scrollHintText
@@ -1076,6 +1102,7 @@ resizeFeedback = function()
 		local measured = TextService:GetTextSize(activeText.Text, activeText.TextSize, activeText.Font, Vector2.new(math.max(1, width - 12), 10000)).Y
 		contentHeight = math.max(42, math.ceil(measured) + 12)
 		height = math.min(contentHeight, math.max(42, viewportHeight - 136 - keyboardHeight))
+		if compactLeft then height = math.min(height, 64) end
 		activeText.Size = UDim2.new(1, -12, 0, math.ceil(measured))
 		activeNotice.CanvasSize = UDim2.fromOffset(0, contentHeight)
 		if feedback.Visible and contentHeight > height and not feedbackPersistent then
@@ -1086,16 +1113,17 @@ resizeFeedback = function()
 	local noticeOverflow = activeNotice ~= nil and contentHeight > height
 	local stageOverflow = activeNotice ~= nil and stage.CanvasSize.Y.Offset > stage.AbsoluteSize.Y
 	local statusGuide = scrollHint.Visible and (pending or statusMessage ~= "")
-	noticeGuide.Text = noticeOverflow and (stageOverflow and "안내 안, 화면 옆 밀어 더 보기" or "안내 안을 밀어 더 보기") or "화면 옆을 밀어 더 보기"
+	noticeGuide.Text = compactLeft and (noticeOverflow and (stageOverflow and "안내·화면 밀어 보기" or "안내를 밀어 보기") or "화면 옆을 밀어 보기")
+		or (noticeOverflow and (stageOverflow and "안내 안, 화면 옆 밀어 더 보기" or "안내 안을 밀어 더 보기") or "화면 옆을 밀어 더 보기")
 	noticeGuide.Visible = noticeOverflow or (stageOverflow and (feedback.Visible or statusGuide))
-	noticeGuide.Position = UDim2.fromOffset(110, 12 + height + 2)
+	noticeGuide.Position = UDim2.fromOffset(compactLeft or 110, 12 + height + 2)
 	local headerHeight = activeNotice and math.max(Layout.headerHeight, height + (noticeGuide.Visible and 40 or 18)) or Layout.headerHeight
 	if keyboardGuide.Visible then
 		local keyboardTop = 12 + height + (noticeGuide.Visible and 22 or 2)
-		keyboardGuide.Position = UDim2.fromOffset(110, keyboardTop)
+		keyboardGuide.Position = UDim2.fromOffset(compactLeft or 110, keyboardTop)
 		headerHeight = math.max(headerHeight, keyboardTop + keyboardHeight + 4)
 	end
-	if activeNotice and activeNotice.Size.Y.Offset ~= height then activeNotice.Size = UDim2.new(1, activeNotice.Size.X.Offset, 0, height) end
+	if activeNotice and activeNotice.Size.Y.Offset ~= height then activeNotice.Size = UDim2.new(activeNotice.Size.X.Scale or 1, activeNotice.Size.X.Offset, 0, height) end
 	if stage.Position.Y.Offset ~= headerHeight then stage.Position = UDim2.fromOffset(0, headerHeight) end
 	if stage.Size.Y.Offset ~= -headerHeight then stage.Size = UDim2.new(1, 0, 1, -headerHeight) end
 	if helpPanel then
@@ -1132,13 +1160,14 @@ reflow = function()
 	local speechWidth = math.max(1, math.min(500, width - 28))
 	local speechHeight = math.max(46, TextService:GetTextSize(speech.Text, speech.TextSize, speech.Font, Vector2.new(speechWidth - 12, 10000)).Y + 16)
 	if selectedClue then tip.Text = clueInstruction(state, selectedClue, height) end
-	local sideBySide = Layout.useSideBySide(width, height, preview.Visible, selectedClue ~= nil) and actionsFitWidth(width)
+	local landscapeAnswers = Layout.useLandscapeAnswers(width, height, preview.Visible, selectedClue ~= nil, helpReading)
+	local sideBySide = landscapeAnswers or (Layout.useSideBySide(width, height, preview.Visible, selectedClue ~= nil) and actionsFitWidth(width))
 	local previewX, previewWidth, actionsX, actionsWidth = Layout.columns(sideBySide)
 	local tipScale = sideBySide and actionsWidth or 0.9
 	local tipWidth = math.max(1, width * tipScale - 12)
 	local tipHeight = math.max(40, math.ceil(TextService:GetTextSize(tip.Text, tip.TextSize, tip.Font, Vector2.new(tipWidth, 10000)).Y) + 8)
 	local needsPriceGuidance = state and state.discovered and (state.discovered.mark or state.discovered.repair)
-	positions = Layout.vertical(height, purseHeight, speechHeight, preview.Visible, decline.Visible or found.Visible, selectedClue ~= nil, tipHeight, sideBySide, width, needsPriceGuidance, helpReading)
+	positions = Layout.vertical(height, purseHeight, speechHeight, preview.Visible, decline.Visible or found.Visible, selectedClue ~= nil, tipHeight, sideBySide, width, needsPriceGuidance, helpReading, landscapeAnswers)
 	if positions.previewFirst then
 		previewX, previewWidth = Layout.previewFirstColumns(positions.sideTools)
 		if positions.sideTools then actionsX, actionsWidth = 0.88, 0.2 end
@@ -1182,10 +1211,10 @@ reflow = function()
 	actions.AnchorPoint = Vector2.new(0.5, 0)
 	actions.Position = UDim2.new(actionsX, 0, 0, positions.actionsTop)
 	actions.Size = UDim2.new(actionsWidth, 0, 0, positions.actionsHeight or 72)
-	layout.FillDirection = (positions.sideTools or helpVertical) and Enum.FillDirection.Vertical or Enum.FillDirection.Horizontal
+	layout.FillDirection = (positions.sideTools or helpVertical or positions.landscapeAnswers) and Enum.FillDirection.Vertical or Enum.FillDirection.Horizontal
 	for _, node in actions:GetChildren() do
 		if node:IsA("TextButton") then
-			node.Size = (positions.sideTools or helpVertical) and UDim2.new(1, 0, 0, positions.sideTools and 44 or helpRowHeight) or UDim2.new(0.31, -6, 1, 0)
+			node.Size = (positions.sideTools or helpVertical or positions.landscapeAnswers) and UDim2.new(1, 0, 0, positions.landscapeAnswers and 72 or positions.sideTools and 44 or helpRowHeight) or UDim2.new(0.31, -6, 1, 0)
 		end
 	end
 	stage.CanvasSize = UDim2.fromOffset(0, positions.canvasHeight)

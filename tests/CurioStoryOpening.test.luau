@@ -17,7 +17,7 @@ for _, width in {320, 568, 772} do
         local env = {stage = stage, state = {phase = "inspect"}, customerStory = {text = story}, statusMessage = "", pending = false, recovering = false,
             scrollHint = hint, scrollHintLimit = {MaxSize = {X = 360}}, scrollHintText = {TextSize = 14, Font = "font"},
             feedback = {Visible = false, Size = dim(1, -178, 0, 42)}, feedbackText = {}, feedbackNumber = 0,
-            recoveryNotice = {}, help = {}, keyboardGuide = {Visible = false}, noticeGuide = {},
+            recoveryNotice = {}, help = {}, keyboardGuide = {Visible = false, Size = dim(1, -124, 0, 24)}, noticeGuide = {},
             viewportMeasure = {AbsoluteSize = {Y = screenHeight}}, Layout = Layout,
             GuiService = {GuiNavigationEnabled = true}, UserInputService = {GetLastInputType = function() return "Mouse" end}, isGamepadInput = function() return false end,
             Vector2 = {zero = {X = 0, Y = 0}, new = function(x, y) return {X = x, Y = y} end},
