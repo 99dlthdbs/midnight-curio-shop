@@ -64,7 +64,9 @@ local ok,err=pcall(function()
  local readyDeadline=os.clock()+15
  repeat task.wait(.1) until (workspace.CurrentCamera and workspace.CurrentCamera.ViewportSize.Y>200 and open.AbsolutePosition.Y>=0) or os.clock()>=readyDeadline
  assert(workspace.CurrentCamera.ViewportSize.Y>200 and open.AbsolutePosition.Y>=0, 'viewport not ready')
- local root=p.Character:WaitForChild('HumanoidRootPart',10)
+ local character=p.Character or p.CharacterAdded:Wait()
+ local root=character:WaitForChild('HumanoidRootPart',10)
+ assert(root, 'character not ready')
  root.CFrame=workspace.Customer.Body.CFrame*CFrame.new(0,0,6)
  task.wait(1)
  click(open)
