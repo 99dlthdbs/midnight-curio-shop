@@ -100,6 +100,7 @@ jobs:
           lune run tests/CurioCompactClueActions.test.luau
           lune run tests/CurioHelpScroll.test.luau
           lune run tests/CurioHelpControls.test.luau
+          lune run tests/CurioHelpTip.test.luau
           lune run tests/CurioHelpFocus.test.luau
           lune run tests/CurioHelpResizeFocus.test.luau
           lune run tests/CurioHelpResizeToggle.test.luau

@@ -1205,6 +1205,7 @@ reflow = function()
 		previewX, previewWidth = Layout.previewFirstColumns(positions.sideTools)
 		if positions.sideTools then actionsX, actionsWidth = 0.88, 0.2 end
 	end
+	local tipX = actionsX
 	local helpVertical, helpRowHeight, panelRight = false, 44, nil
 	if helpReading then
 		local panelWidth = helpPanel.AbsoluteSize.X
@@ -1213,6 +1214,10 @@ reflow = function()
 		panelRight = panelLeft + panelWidth
 		previewX, previewWidth = Layout.avoidHelpPanel(width, previewX, previewWidth, panelRight)
 		actionsX, actionsWidth = Layout.avoidHelpPanel(width, actionsX, actionsWidth, panelRight)
+		tipX, tipScale = Layout.avoidHelpPanel(width, actionsX, tipScale, panelRight)
+		tipWidth = math.max(1, width * tipScale - 12)
+		tipHeight = math.max(40, math.ceil(TextService:GetTextSize(tip.Text, tip.TextSize, tip.Font, Vector2.new(tipWidth, 10000)).Y) + 8)
+		positions = Layout.vertical(height, purseHeight, speechHeight, preview.Visible, decline.Visible or found.Visible, selectedClue ~= nil, tipHeight, sideBySide, width, needsPriceGuidance, helpReading, landscapeAnswers, landscapeRow, landscapeHeight)
 		local count, hasSymbols = 0, false
 		for _, node in actions:GetChildren() do
 			if node:IsA("TextButton") then count += 1 hasSymbols = hasSymbols or node:GetAttribute("HasSymbols") == true end
@@ -1247,7 +1252,7 @@ reflow = function()
 	preview.Position = UDim2.new(previewX, 0, 0, previewTop)
 	preview.Size = UDim2.new(previewWidth, 0, 0, previewBottom - previewTop)
 	tip.AnchorPoint = Vector2.new(0.5, 0)
-	tip.Position = UDim2.new(actionsX, 0, 0, positions.tipTop)
+	tip.Position = UDim2.new(tipX, 0, 0, positions.tipTop)
 	tip.Size = UDim2.new(tipScale, 0, 0, tipHeight)
 	actions.AnchorPoint = Vector2.new(0.5, 0)
 	actions.Position = UDim2.new(actionsX, 0, 0, positions.actionsTop)

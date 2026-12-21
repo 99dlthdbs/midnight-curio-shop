@@ -53,6 +53,7 @@ for _, width in {640, 677, 678, 772} do
                 run()
                 local p = getPositions()
                 assert(p.landscapeAnswers and p.landscapeRow == fits)
+                local originalTipX, originalTipWidth, originalTipHeight = env.tip.Position.X.Scale, env.tip.Size.X.Scale, env.tip.Size.Y.Offset
                 assert(env.layout.FillDirection == (fits and "horizontal" or "vertical"))
                 local question = clue == "repair" and "수선 자국은 몇 줄일까요?"
                     or item == "pocketWatch" and "시계 표시와 같은 모양을 골라요" or "뚜껑 표시와 같은 모양을 골라요"
@@ -92,6 +93,8 @@ for _, width in {640, 677, 678, 772} do
                 setHelp(true) run()
                 assert(buttons[1].face.Position.X.Offset == 0 and buttons[1].face.Size.X.Offset == 0, "help retains the full face for text")
                 assert(stage.CanvasPosition.Y == 19, "opening help must not make reflow discard manual scroll")
+                assert(math.abs(env.tip.Position.X.Scale - originalTipX) < 0.00001 and math.abs(env.tip.Size.X.Scale - originalTipWidth) < 0.00001 and env.tip.Size.Y.Offset == originalTipHeight,
+                    "landscape information must preserve the already clear question geometry")
                 local helpPositions = getPositions()
                 assert(helpPositions.landscapeAnswers and helpPositions.tipTop == p.tipTop and helpPositions.previewTop == p.previewTop,
                     "opening information keeps the question and preview at the same scroll coordinates")
