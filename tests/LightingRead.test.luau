@@ -1,0 +1,16 @@
+local roblox = require("@lune/roblox")
+local fs = require("@lune/fs")
+local process = require("@lune/process")
+
+local place = roblox.deserializePlace(fs.readFile(assert(process.args[1], "place path required")))
+local lighting = place:GetService("Lighting")
+assert(lighting.Technology == roblox.Enum.Technology.Voxel)
+assert(lighting.LightingStyle == roblox.Enum.LightingStyle.Soft)
+assert(lighting.PrioritizeLightingQuality == false)
+assert(lighting.Brightness == 2 and lighting.ClockTime == 18)
+local function checkColor(actual, r, g, b)
+	assert(math.abs(actual.R - r) < 1e-6 and math.abs(actual.G - g) < 1e-6 and math.abs(actual.B - b) < 1e-6)
+end
+checkColor(lighting.Ambient, 0.45, 0.38, 0.32)
+checkColor(lighting.OutdoorAmbient, 0.3, 0.26, 0.24)
+print("Lighting decoded by Lune verified")

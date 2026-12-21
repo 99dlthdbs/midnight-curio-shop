@@ -6,7 +6,7 @@ studio="/Applications/RobloxStudio.app/Contents/MacOS/RobloxStudio"
 test_dir=$(mktemp -d)
 trap 'rm -rf "$test_dir"' EXIT
 
-rojo build "$project_dir/default.project.json" -o "$test_dir/prototype.rbxlx"
+sh "$project_dir/scripts/build-place.sh" "$test_dir/prototype.rbxlx"
 "$studio" --background --task RunScript \
   --localPlaceFile "$test_dir/prototype.rbxlx" \
   --runScriptFile "$project_dir/tests/StudioSmoke.luau" \

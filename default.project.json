@@ -1204,7 +1204,10 @@
           0.24
         ],
         "Brightness": 2,
-        "ClockTime": 18
+        "ClockTime": 18,
+        "Technology": "Voxel",
+        "LightingStyle": "Soft",
+        "PrioritizeLightingQuality": false
       }
     }
   }
