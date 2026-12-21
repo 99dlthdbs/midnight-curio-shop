@@ -253,3 +253,18 @@ assert(layout.revealClippedFirstLine(phone, 69, 20) == 69)
 assert(layout.revealClippedFirstLine(phone, 90, 20) == 90)
 assert(layout.revealClippedFirstLine(phone, 150, 20) == 150)
 assert(layout.revealClippedFirstLine(phone, 0, 20) == 0)
+
+-- Longer introductions retain a scrollable message and unobstructed controls.
+for _, dimensions in { {320, 260}, {390, 640}, {874, 342} } do
+	local width, height = dimensions[1], dimensions[2]
+	local side = layout.useSideBySide(width, height, true)
+	for _, speechHeight in {100, 180, 240} do
+		local p = layout.vertical(height, 42, speechHeight, true, true, false, 80, side)
+		assert(p.controlsTop >= p.speechTop + speechHeight)
+		if not p.previewFirst then assert(p.actionsTop >= p.speechTop + speechHeight) end
+		assert(layout.initialOffset(p, height) <= p.speechTop)
+		local scroll = layout.ensureActionsVisible(p, height, 0, false)
+		assert(p.actionsTop >= scroll and p.actionsTop + (p.actionsHeight or 72) <= scroll + height)
+		assert(p.speechTop + speechHeight <= p.canvasHeight)
+	end
+end

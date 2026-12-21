@@ -97,6 +97,7 @@ jobs:
           lune run tests/CurioRepresentativeNested.test.luau
           lune run tests/CurioFeedbackSizing.test.luau
           lune run tests/CurioLayout.test.luau
+          lune run tests/CurioLongSpeechReflow.test.luau
           lune run tests/CurioKeyboardEntry.test.luau
           lune run tests/CurioPreview.test.luau
           lune run tests/CurioRotationMode.test.luau

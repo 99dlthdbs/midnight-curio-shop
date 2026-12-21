@@ -1397,6 +1397,7 @@ syncFeedbackVisibility = function()
 	updateHeaderNotice()
 end
 local render, restoredAction
+local storySuffix
 local requestNumber = 0
 local initializationFinished, waitingExpired = false, false
 local recoveryNumber = 0
@@ -1437,6 +1438,12 @@ end
 invoke = function(action, value)
 	if waitingExpired or pending or (recovering and action ~= "get") then return end
 	if dismissHelp then dismissHelp() end
+	if storySuffix then
+		if string.sub(speech.Text, -#storySuffix) == storySuffix then
+			speech.Text = string.sub(speech.Text, 1, #speech.Text - #storySuffix)
+		end
+		storySuffix = nil
+	end
 	if not feedbackIsReaction or action == "get" or action == "next" then clearFeedback() end
 	local priorReaction = feedbackIsReaction
 	local initialRequest = action == "get" and state == nil
@@ -1580,6 +1587,14 @@ invoke = function(action, value)
 			else
 				speech.Text ..= "\n역제안을 받아들이면 " .. state.counter .. "코인에 살 수 있어요."
 			end
+		end
+	end
+	if action == "start" and result.ok and previousPhase == "waiting" and state and state.phase == "inspect" then
+		local story = (state.itemId == nil or state.itemId == "musicBox") and "이 오르골 소리를 들으며 잠들곤 했어요."
+			or (state.itemId == "pocketWatch" and "이 시계는 소중한 약속을 떠올리게 해요." or nil)
+		if story then
+			storySuffix = "\n" .. story
+			speech.Text ..= storySuffix
 		end
 	end
 	if action == "get" and result.ok then retainedSpeech = nil end
