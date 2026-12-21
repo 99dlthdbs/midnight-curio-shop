@@ -53,7 +53,7 @@ for _, dimensions in {{320, 196}, {568, 196}, {640, 196}, {678, 196}, {360, 500}
                         end
                     end
                 end
-                if height <= 260 and width >= 300 and width < 700 then
+                if height <= 260 and width >= 300 and width < 600 then
                     assert(decline.Position.X.Offset >= width * 0.6, "back control must stay near the edge of the scene")
                     assert(decline.Position.Y.Offset + decline.Size.Y.Offset <= env.preview.Position.Y.Offset,
                         "back control must not cover the item preview")

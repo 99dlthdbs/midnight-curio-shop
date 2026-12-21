@@ -6,7 +6,7 @@ function Layout.useSideBySide(width, height, showPreview, showingClue)
 end
 
 function Layout.useLandscapeAnswers(width, height, showPreview, showingClue, helpOpen)
-	return showPreview and showingClue and not helpOpen and width >= 600 and height >= 96 and height <= 500
+	return showPreview and showingClue and width >= 600 and height >= 96 and height <= 500
 end
 
 function Layout.columns(sideBySide)
@@ -80,14 +80,15 @@ function Layout.helpControls(width, panelRight, positions, foundVisible, clueBes
 end
 
 -- Heights here are measured text boxes, including padding.
-function Layout.vertical(viewportHeight, purseHeight, speechHeight, showPreview, showControls, showingClue, tipHeight, sideBySide, viewportWidth, needsPriceGuidance, helpOpen, landscapeAnswers, landscapeRow)
+function Layout.vertical(viewportHeight, purseHeight, speechHeight, showPreview, showControls, showingClue, tipHeight, sideBySide, viewportWidth, needsPriceGuidance, helpOpen, landscapeAnswers, landscapeRow, landscapeAnswerHeight)
 	tipHeight = tipHeight or 40
 	local speechTop = 12 + purseHeight + 8
 	local controlsTop = speechTop + speechHeight + 8
 	local contentTop = controlsTop + (showControls and 54 or 0)
 	if landscapeAnswers then
 		local top = contentTop + 8
-		local actionsHeight = landscapeRow and 72 or 3 * 72 + 2 * 8
+		local rowHeight = math.max(72, landscapeAnswerHeight or 72)
+		local actionsHeight = landscapeRow and 72 or 3 * rowHeight + 2 * 8
 		local previewBottom = top + math.min(160, viewportHeight)
 		local tipTop = top
 		local actionsTop = tipTop + tipHeight + 8
@@ -95,7 +96,7 @@ function Layout.vertical(viewportHeight, purseHeight, speechHeight, showPreview,
 			speechTop = speechTop, controlsTop = controlsTop,
 			previewTop = top, previewBottom = previewBottom,
 			tipTop = tipTop, actionsTop = actionsTop, actionsHeight = actionsHeight,
-			sideBySide = true, landscapeAnswers = true, landscapeRow = landscapeRow,
+			sideBySide = true, landscapeAnswers = true, landscapeRow = landscapeRow, landscapeRowHeight = rowHeight,
 			canvasHeight = math.max(viewportHeight, previewBottom + 12, actionsTop + actionsHeight + 12),
 		}
 	end

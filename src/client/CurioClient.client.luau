@@ -211,7 +211,8 @@ local function makeButton(parent, name, text, callback)
 		local top = node.AbsolutePosition.Y - stage.AbsolutePosition.Y + stage.CanvasPosition.Y
 		local bottom = top + node.AbsoluteSize.Y
 		local scroll = stage.CanvasPosition.Y
-		if top < scroll then scroll = top elseif bottom > scroll + stage.AbsoluteSize.Y then scroll = bottom - stage.AbsoluteSize.Y end
+		if node.AbsoluteSize.Y > stage.AbsoluteSize.Y then scroll = top
+		elseif top < scroll then scroll = top elseif bottom > scroll + stage.AbsoluteSize.Y then scroll = bottom - stage.AbsoluteSize.Y end
 		stage.CanvasPosition = Vector2.new(0, math.clamp(scroll, 0, math.max(0, stage.CanvasSize.Y.Offset - stage.AbsoluteSize.Y)))
 		if recordSelectionScroll then recordSelectionScroll(node) end
 	end)
@@ -476,7 +477,7 @@ rounded(keyboardGuide)
 local feedback, feedbackText, syncFeedbackVisibility, resizeFeedback
 local function compactClueHeader()
 	local showingResult = state and state.phase == "inspect" and feedback and feedback.Visible
-	if not viewportMeasure or (not selectedClue and not showingResult) or not stage.Visible or pending or recovering or helpReading then return nil end
+	if not viewportMeasure or (not selectedClue and not showingResult) or not stage.Visible or pending or recovering then return nil end
 	local size = viewportMeasure.AbsoluteSize
 	if size.X < 600 or size.Y < 260 or size.Y > 500 or size.X <= size.Y then return nil end
 	local left = math.floor(size.X * 0.64)
@@ -1160,7 +1161,7 @@ local function clueInstruction(s, clue, height, compact)
 	return (isWatch(s) and "오래된 회중시계 · " or "") .. clueTip .. "\n상하좌우로 밀어서 돌려봐요" .. (height < 280 and "\n옆 여백을 밀어 보기를 봐요" or "")
 end
 local function actionsFitWidth(width)
-	local buttonWidth = math.max(1, width * 0.44 * 0.31 - 14)
+	local buttonWidth = math.max(1, math.min(820, width * 0.44) * 0.31 - 14)
 	for _, node in actions:GetChildren() do
 		if node:IsA("TextButton") and node.Text ~= "" then
 			local measured = TextService:GetTextSize(node.Text, node.TextSize, node.Font, Vector2.new(buttonWidth, 10000))
@@ -1168,6 +1169,18 @@ local function actionsFitWidth(width)
 		end
 	end
 	return true
+end
+local function measuredAnswerHeight(available, minimum, inset)
+	available = math.max(1, available)
+	local rowHeight = minimum
+	for _, node in actions:GetChildren() do
+		if node:IsA("TextButton") and node.Text ~= "" then
+			local measured = TextService:GetTextSize(node.Text, node.TextSize, node.Font, Vector2.new(available, 10000))
+			local reserved = node:GetAttribute("HasSymbols") and 28 or 12
+			rowHeight = math.max(rowHeight, math.ceil(measured.Y) + reserved + 2 * inset)
+		end
+	end
+	return rowHeight
 end
 reflow = function()
 	local width, height = stage.AbsoluteSize.X, stage.AbsoluteSize.Y
@@ -1180,13 +1193,14 @@ reflow = function()
 	local landscapeAnswers = Layout.useLandscapeAnswers(width, height, preview.Visible, selectedClue ~= nil, helpReading)
 	if selectedClue then tip.Text = clueInstruction(state, selectedClue, height, landscapeAnswers) end
 	local landscapeRow = landscapeAnswers and actionsFitWidth(width)
+	local landscapeHeight = landscapeAnswers and not landscapeRow and measuredAnswerHeight(math.min(820, width * 0.44) - 12, 72, 3) or nil
 	local sideBySide = landscapeAnswers or (Layout.useSideBySide(width, height, preview.Visible, selectedClue ~= nil) and actionsFitWidth(width))
 	local previewX, previewWidth, actionsX, actionsWidth = Layout.columns(sideBySide)
 	local tipScale = sideBySide and actionsWidth or 0.9
 	local tipWidth = math.max(1, width * tipScale - 12)
 	local tipHeight = math.max(40, math.ceil(TextService:GetTextSize(tip.Text, tip.TextSize, tip.Font, Vector2.new(tipWidth, 10000)).Y) + 8)
 	local needsPriceGuidance = state and state.discovered and (state.discovered.mark or state.discovered.repair)
-	positions = Layout.vertical(height, purseHeight, speechHeight, preview.Visible, decline.Visible or found.Visible, selectedClue ~= nil, tipHeight, sideBySide, width, needsPriceGuidance, helpReading, landscapeAnswers, landscapeRow)
+	positions = Layout.vertical(height, purseHeight, speechHeight, preview.Visible, decline.Visible or found.Visible, selectedClue ~= nil, tipHeight, sideBySide, width, needsPriceGuidance, helpReading, landscapeAnswers, landscapeRow, landscapeHeight)
 	if positions.previewFirst then
 		previewX, previewWidth = Layout.previewFirstColumns(positions.sideTools)
 		if positions.sideTools then actionsX, actionsWidth = 0.88, 0.2 end
@@ -1205,6 +1219,14 @@ reflow = function()
 		end
 		local neededHeight
 		helpVertical, neededHeight, helpRowHeight = Layout.helpActionStack(width, actionsWidth, positions.sideTools, count, hasSymbols)
+		if selectedClue and count > 0 then
+			local availableWidth = math.min(820, width * actionsWidth)
+			if not helpVertical and measuredAnswerHeight(availableWidth * 0.31 - 14, 0, 0) > 72 then helpVertical = true end
+			if helpVertical then
+				helpRowHeight = measuredAnswerHeight(availableWidth - 8, helpRowHeight, 0)
+				neededHeight = count * helpRowHeight + math.max(0, count - 1) * 8
+			end
+		end
 		if helpVertical then Layout.expandHelpActions(positions, neededHeight) end
 	end
 	local declineX, declineWidth, foundWidth, foundY, foundHeight = 14, 88, 150, positions.controlsTop, 50
@@ -1234,11 +1256,11 @@ reflow = function()
 	layout.FillDirection = verticalActions and Enum.FillDirection.Vertical or Enum.FillDirection.Horizontal
 	for _, node in actions:GetChildren() do
 		if node:IsA("TextButton") then
-			node.Size = verticalActions and UDim2.new(1, 0, 0, positions.landscapeAnswers and 72 or positions.sideTools and 44 or helpRowHeight) or UDim2.new(0.31, -6, 1, 0)
+			node.Size = verticalActions and UDim2.new(1, 0, 0, positions.landscapeAnswers and positions.landscapeRowHeight or positions.sideTools and 44 or helpRowHeight) or UDim2.new(0.31, -6, 1, 0)
 			if node:GetAttribute("AnswerClue") then
 				local face = node:FindFirstChild("CompactFace")
 				if face then
-					local inset = positions.landscapeAnswers and 3 or 0
+					local inset = positions.landscapeAnswers and not helpReading and 3 or 0
 					face.Position = UDim2.fromOffset(inset, inset)
 					face.Size = UDim2.new(1, -2 * inset, 1, -2 * inset)
 				end
