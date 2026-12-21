@@ -665,6 +665,7 @@ local noticeEnv = {
     Vector2 = {zero = 0},
     UserInputService = {GetLastInputType = function() return "Keyboard" end},
     isGamepadInput = function(input) return input == "Gamepad1" end,
+    Rules = rules,
 }
 luau.load(noticeCode .. [[
     updateHeaderNotice()
@@ -724,6 +725,25 @@ luau.load(noticeCode .. [[
     updateHeaderNotice()
     assert(help.Visible and feedback.Visible and feedback.Size.X.Offset == -178)
     assert(stage.CanvasPosition.Y == 482, "the price help must not move a user scroll")
+    state.disclosed = {mark = false, repair = false}
+    helpReading = true
+    updateHeaderNotice()
+    assert(keyboardGuide.Text == "공개: 표시 +20, 자국 -20코인")
+    assert(stage.CanvasPosition.Y == 482, "the fixed price guidance must not change the scroll")
+    local helpSelection = {}
+    GuiService.SelectedObject = helpSelection
+    stage.AbsoluteSize.Y = 140
+    updateHeaderNotice()
+    assert(keyboardGuide.Text == "공개: 표시 +20, 자국 -20코인" and GuiService.SelectedObject == helpSelection)
+    assert(stage.CanvasPosition.Y == 482, "resizing with help open must preserve the reading position")
+    pending = true
+    updateHeaderNotice()
+    assert(keyboardGuide.Text ~= "공개: 표시 +20, 자국 -20코인", "pending guidance takes priority")
+    pending = false
+    helpReading = false
+    GuiService.SelectedObject = nil
+    feedback.Visible = true
+    updateHeaderNotice()
     GuiService.GuiNavigationEnabled = false
     updateHeaderNotice()
     assert(feedback.Visible and keyboardGuide.Text == "선택 불가, 터치/마우스")

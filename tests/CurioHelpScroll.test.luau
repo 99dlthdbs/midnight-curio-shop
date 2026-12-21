@@ -25,18 +25,20 @@ local function run(change)
     function panel:GetPropertyChangedSignal(name) return assert(events[name]) end
     local gui = {SelectedObject = {}}
     function gui:GetPropertyChangedSignal(name) return assert(events[name]) end
+    local updates = 0
     local env = {stage = panel, GuiService = gui, state = {phase = "inspect", disclosed = {mark = false, repair = false}},
         speech = {Text = "기존 대사"}, Rules = rules, viewEpoch = 2, scrollRevision = 0,
         Vector2 = {new = function(x, y) return {X = x, Y = y} end},
-        help = {FindFirstChild = function() return nil end}}
+        help = {FindFirstChild = function() return nil end}, updateHeaderNotice = function() updates += 1 end}
     env.focusMessage = function() panel.CanvasPosition = {X = 0, Y = 246} events.CanvasPosition.fire() end
     local api = luau.load(source:sub(first, last - 1) .. [[
-        return {open = showHelp, dismiss = dismissHelp, setPhase = function(v) state.phase = v end,
+        return {open = showHelp, dismiss = dismissHelp, reading = function() return helpReading end, setPhase = function(v) state.phase = v end,
             setState = function(v) state = v end, setView = function(v) viewEpoch = v end,
             setBusy = function(p, r) pending, recovering = p, r end}
     ]], {environment = env})()
     api.open()
     assert(panel.CanvasPosition.Y == 246 and env.speech.Text ~= "기존 대사")
+    assert(api.reading() and updates == 1)
     if change == "scroll" then panel.CanvasPosition = {X = 0, Y = 100} events.CanvasPosition.fire()
     elseif change == "scroll-back" then local pos = panel.CanvasPosition panel.CanvasPosition = {X = 0, Y = 100} events.CanvasPosition.fire() panel.CanvasPosition = pos events.CanvasPosition.fire()
     elseif change == "focus" then gui.SelectedObject = {} events.SelectedObject.fire()
@@ -53,6 +55,7 @@ local function run(change)
     end
     local before = panel.CanvasPosition.Y
     if change == "implicit" then api.dismiss() else api.dismiss(true) end
+    assert(not api.reading() and updates == 2)
     if change == "none" then assert(panel.CanvasPosition.Y == 15, "unchanged help scroll should be restored")
     else assert(panel.CanvasPosition.Y == before, change .. " must retain the latest position") end
     assert(env.speech.Text == (change == "new-message" and "새 오류" or "기존 대사"))

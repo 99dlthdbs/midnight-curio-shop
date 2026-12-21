@@ -29,6 +29,7 @@ local palette = {
 	muted = Color3.fromRGB(221, 201, 163), teal = Color3.fromRGB(104, 163, 151),
 }
 local pending, recovering = false, false
+local helpReading = false
 local state, invoke, stage, preview, keyboardEntry, updateHeaderNotice, recoveryNotice, focusMessage, rotationMode
 local scrollRevision, initialScrollRevision, viewScrollRevision, viewEpoch = 0, nil, nil, 0
 local displayConfirmed = false
@@ -272,7 +273,9 @@ updateHeaderNotice = function()
 			and "손님: 이 물건 좀 봐 주실래요?" or "옆 여백을 밀어 더 봐요"))
 	local gamepad = isGamepadInput(UserInputService:GetLastInputType())
 	keyboardGuide.Visible = stage.Visible and state ~= nil
-	keyboardGuide.Text = rotationMode and rotationMode:isActive() and (gamepad and "A/B: 끝내기" or "I 위, K 아래, J 왼쪽, L 오른쪽\nEsc/Enter: 끝내기")
+	local helpPrices = helpReading and state and state.phase == "inspect" and not pending and not recovering and Rules.priceInfo(state)
+	keyboardGuide.Text = helpPrices and ("공개: 표시 " .. string.format("%+d", helpPrices.mark) .. ", 자국 " .. string.format("%+d", helpPrices.repair) .. "코인")
+		or rotationMode and rotationMode:isActive() and (gamepad and "A/B: 끝내기" or "I 위, K 아래, J 왼쪽, L 오른쪽\nEsc/Enter: 끝내기")
 		or preview and GuiService.SelectedObject == preview and (gamepad and "A: 돌리기" or "Enter: 돌리기")
 		or not GuiService.GuiNavigationEnabled and ((pending or recovering) and "선택 불가, 처리 중" or "선택 불가, 터치/마우스")
 		or (recovering and "F6: 안내/닫기 선택 시도/해제" or (pending and "F6: 닫기 선택 시도/해제" or "F6: 선택 시도/해제"))
@@ -325,11 +328,13 @@ dismissHelp = function(restoreScroll)
 		and GuiService.SelectedObject == saved.selected and stage.CanvasPosition == saved.helpPosition
 		and stage.AbsoluteSize == saved.size and speech.Text == helpText
 	clearHelpScroll()
+	helpReading = false
 	if speech.Text == helpText then speech.Text = helpPreviousSpeech end
 	helpPreviousSpeech, helpText = nil, nil
 	help.Text = "가격 도움말"
 	local face = help:FindFirstChild("CompactFace")
 	if face then face.Text = "가격\n도움" end
+	if updateHeaderNotice then updateHeaderNotice() end
 	if restore then
 		local maxY = math.max(0, stage.CanvasSize.Y.Offset - stage.AbsoluteSize.Y)
 		stage.CanvasPosition = Vector2.new(saved.position.X, math.clamp(saved.position.Y, 0, maxY))
@@ -343,6 +348,7 @@ showHelp = function()
 	local prices = Rules.priceInfo(state)
 	local previousPosition = stage.CanvasPosition
 	helpPreviousSpeech = speech.Text
+	helpReading = true
 	helpText = "표시 공개: 희망 가격 " .. string.format("%+d", prices.mark) .. "코인\n"
 		.. "수선 자국 공개: 희망 가격 " .. string.format("%+d", prices.repair) .. "코인\n"
 		.. "감정 중 다시 눌러 공개를 취소할 수 있어요. 점수는 가격에 영향이 없어요.\n"
@@ -351,6 +357,7 @@ showHelp = function()
 	help.Text = "도움말 닫기"
 	local face = help:FindFirstChild("CompactFace")
 	if face then face.Text = "닫기" end
+	if updateHeaderNotice then updateHeaderNotice() end
 	if focusMessage then focusMessage() end
 	local saved = {position = previousPosition, helpPosition = stage.CanvasPosition, size = stage.AbsoluteSize,
 		selected = GuiService.SelectedObject, state = state, view = viewEpoch, changed = false, connections = {}}
