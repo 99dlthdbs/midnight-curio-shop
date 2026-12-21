@@ -983,7 +983,7 @@ reflow = function()
 	local tipWidth = math.max(1, width * tipScale - 12)
 	local tipHeight = math.max(40, math.ceil(TextService:GetTextSize(tip.Text, tip.TextSize, tip.Font, Vector2.new(tipWidth, 10000)).Y) + 8)
 	local needsPriceGuidance = state and state.discovered and (state.discovered.mark or state.discovered.repair)
-	positions = Layout.vertical(height, purseHeight, speechHeight, preview.Visible, decline.Visible or found.Visible, selectedClue ~= nil, tipHeight, sideBySide, width, needsPriceGuidance)
+	positions = Layout.vertical(height, purseHeight, speechHeight, preview.Visible, decline.Visible or found.Visible, selectedClue ~= nil, tipHeight, sideBySide, width, needsPriceGuidance, helpReading)
 	if positions.previewFirst then
 		previewX, previewWidth = Layout.previewFirstColumns(positions.sideTools)
 		if positions.sideTools then actionsX, actionsWidth = 0.88, 0.2 end
@@ -1006,7 +1006,8 @@ reflow = function()
 	end
 	local declineX, declineWidth, foundWidth, foundY, foundHeight = 14, 88, 150, positions.controlsTop, 50
 	if panelRight then
-		declineX, declineWidth, foundWidth, foundY, foundHeight = Layout.helpControls(width, panelRight, positions, found.Visible)
+		local clueBesideScene = selectedClue ~= nil and positions.previewFirst and width < 700 and height <= 260
+		declineX, declineWidth, foundWidth, foundY, foundHeight = Layout.helpControls(width, panelRight, positions, found.Visible, clueBesideScene)
 	end
 	purse.Position = UDim2.new(1, -14, 0, positions.purseTop or 12)
 	speech.Position = UDim2.new(0.5, 0, 0, positions.speechTop)

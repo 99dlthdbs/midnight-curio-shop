@@ -9,8 +9,9 @@ local function node() return {Text = "", TextSize = 16, Font = "font", Visible =
 for _, dimensions in {{320, 196}, {568, 196}, {360, 500}, {240, 196}, {772, 196}} do
     for _, item in {"musicBox", "pocketWatch"} do
         for _, clue in {"mark", "repair"} do
-            for _, foundVisible in {false, true} do
+            for _, discovered in {{false, false}, {true, false}, {false, true}, {true, true}} do
                 local width, height = dimensions[1], dimensions[2]
+                local foundVisible = discovered[1] or discovered[2]
                 local buttons = {}
                 for _ = 1, 3 do
                     table.insert(buttons, {Text = "보기", TextSize = 14, Font = "font", IsA = function(_, kind) return kind == "TextButton" end,
@@ -21,7 +22,7 @@ for _, dimensions in {{320, 196}, {568, 196}, {360, 500}, {240, 196}, {772, 196}
                 found.Visible = foundVisible
                 local panelRight = 12 + math.clamp(width * 0.2, 108, 160)
                 local env = {stage = stage, Layout = layoutModule, selectedClue = clue, helpReading = true,
-                    state = {phase = "inspect", itemId = item, discovered = {mark = foundVisible, repair = foundVisible}},
+                    state = {phase = "inspect", itemId = item, discovered = {mark = discovered[1], repair = discovered[2]}},
                     helpPanel = {AbsoluteSize = {X = panelRight - 12}, AbsolutePosition = {X = 12}},
                     purse = node(), speech = node(), tip = node(), decline = decline, found = found, preview = node(),
                     actions = {GetChildren = function() return buttons end}, layout = {},
@@ -45,9 +46,20 @@ for _, dimensions in {{320, 196}, {568, 196}, {360, 500}, {240, 196}, {772, 196}
                     else
                         assert(found.Position.Y.Offset >= decline.Position.Y.Offset + decline.Size.Y.Offset + 8)
                         if env.preview.Position.Y.Offset >= decline.Position.Y.Offset then
-                            assert(env.preview.Position.Y.Offset >= found.Position.Y.Offset + found.Size.Y.Offset,
-                                "stacked clue status must not cover the preview")
+                            local previewTop = env.preview.Position.Y.Offset
+                            local previewBottom = previewTop + env.preview.Size.Y.Offset
+                            assert(found.Position.Y.Offset >= previewBottom or found.Position.Y.Offset + found.Size.Y.Offset <= previewTop,
+                                "clue status must not cover the preview")
                         end
+                    end
+                end
+                if height <= 260 and width >= 300 and width < 700 then
+                    assert(decline.Position.X.Offset >= width * 0.6, "back control must stay near the edge of the scene")
+                    assert(decline.Position.Y.Offset + decline.Size.Y.Offset <= env.preview.Position.Y.Offset,
+                        "back control must not cover the item preview")
+                    if foundVisible then
+                        assert(found.Position.Y.Offset >= env.preview.Position.Y.Offset + env.preview.Size.Y.Offset + 8)
+                        assert(env.tip.Position.Y.Offset >= found.Position.Y.Offset + found.Size.Y.Offset + 8)
                     end
                 end
                 assert(stage.CanvasPosition.Y == 123, "reflow must not override a user scroll")

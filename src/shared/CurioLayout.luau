@@ -41,10 +41,24 @@ function Layout.helpActionStack(width, span, sideTools, count, hasSymbols)
 	return vertical, count * rowHeight + math.max(0, count - 1) * 8, rowHeight
 end
 
-function Layout.helpControls(width, panelRight, positions, foundVisible)
+function Layout.helpControls(width, panelRight, positions, foundVisible, clueBesideScene)
 	local left = math.max(14, panelRight + 8)
 	local available = math.max(0, width - 14 - left)
 	local buttonWidth = math.min(88, available)
+	if clueBesideScene then
+		local foundY = positions.previewBottom + 8
+		local foundWidth, foundHeight = math.min(150, available), 50
+		if foundVisible then
+			local afterFound = foundY + foundHeight + 8
+			local extra = math.max(0, afterFound - positions.tipTop)
+			local afterPreview = positions.previewBottom
+			for _, key in {"tipTop", "actionsTop", "purseTop", "speechTop"} do
+				if positions[key] and positions[key] >= afterPreview then positions[key] += extra end
+			end
+			positions.canvasHeight += extra
+		end
+		return width - 14 - buttonWidth, buttonWidth, foundWidth, foundY, foundHeight
+	end
 	local foundWidth = math.min(150, math.max(0, available - buttonWidth - 8))
 	local foundY, foundHeight = positions.controlsTop, 50
 	if foundVisible and foundWidth < 70 then
@@ -62,12 +76,12 @@ function Layout.helpControls(width, panelRight, positions, foundVisible)
 end
 
 -- Heights here are measured text boxes, including padding.
-function Layout.vertical(viewportHeight, purseHeight, speechHeight, showPreview, showControls, showingClue, tipHeight, sideBySide, viewportWidth, needsPriceGuidance)
+function Layout.vertical(viewportHeight, purseHeight, speechHeight, showPreview, showControls, showingClue, tipHeight, sideBySide, viewportWidth, needsPriceGuidance, helpOpen)
 	tipHeight = tipHeight or 40
 	local speechTop = 12 + purseHeight + 8
 	local controlsTop = speechTop + speechHeight + 8
 	local contentTop = controlsTop + (showControls and 54 or 0)
-	if showPreview and showingClue and viewportWidth and viewportWidth <= 500 then
+	if showPreview and showingClue and viewportWidth and (viewportWidth <= 500 or (helpOpen and viewportWidth < 700 and viewportHeight <= 260)) then
 		local previewTop = math.min(56, math.max(48, viewportHeight * 0.1))
 		local previewBottom = previewTop + math.min(260, math.max(80, viewportHeight - previewTop - tipHeight - 84), math.max(80, viewportWidth * 0.86))
 		local tipTop = previewBottom + 4
