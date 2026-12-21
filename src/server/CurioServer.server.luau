@@ -1,4 +1,5 @@
 local DataStoreService = game:GetService("DataStoreService")
+local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -95,7 +96,7 @@ remote.OnServerInvoke = function(player, action, value, expectedVersion)
 		elseif not message and session.state.phase == "sell" then
 			message = object .. " 팔거나 가게에 전시할지 골라보세요."
 		end
-		return { ok = true, state = copy(session.state), message = message or ("손님의 " .. object .. " 살펴보세요.") }
+		return { ok = true, state = copy(session.state), message = message or ("손님의 " .. object .. " 살펴보세요."), storyToken = session.storyToken }
 	end
 	if expectedVersion ~= session.state.version then
 		return { ok = false, state = copy(session.state), message = "상태가 변경되어 화면을 새로 고쳤습니다." }
@@ -158,6 +159,12 @@ remote.OnServerInvoke = function(player, action, value, expectedVersion)
 		session.saved = savedNext
 	end
 	session.state = nextState
+	if action == "start" and nextState.phase == "inspect" then
+		local issued, token = pcall(function() return HttpService:GenerateGUID(false) end)
+		session.storyToken = issued and type(token) == "string" and token ~= "" and token or nil
+	elseif nextState.phase ~= "inspect" then
+		session.storyToken = nil
+	end
 	session.busy = false
-	return { ok = true, state = copy(nextState), message = message }
+	return { ok = true, state = copy(nextState), message = message, storyToken = action == "start" and session.storyToken or nil }
 end

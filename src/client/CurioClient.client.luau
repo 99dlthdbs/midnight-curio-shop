@@ -6,12 +6,15 @@ local UserInputService = game:GetService("UserInputService")
 local StarterGui = game:GetService("StarterGui")
 local TextService = game:GetService("TextService")
 local GuiService = game:GetService("GuiService")
+local ContextActionService = game:GetService("ContextActionService")
 
 local player = Players.LocalPlayer
 local remote = ReplicatedStorage:WaitForChild("CurioAction")
 local Rules = require(ReplicatedStorage:WaitForChild("CurioRules"))
 local Layout = require(ReplicatedStorage:WaitForChild("CurioLayout"))
 local PreviewDrag = require(ReplicatedStorage:WaitForChild("CurioPreviewDrag"))
+local RotationMode = require(ReplicatedStorage:WaitForChild("CurioRotationMode"))
+local CameraFit = require(ReplicatedStorage:WaitForChild("CurioCameraFit"))
 local KeyboardEntry = require(ReplicatedStorage:WaitForChild("CurioKeyboardEntry"))
 local Arrival = require(ReplicatedStorage:WaitForChild("CurioArrival"))
 local PromptBinding = require(ReplicatedStorage:WaitForChild("CurioPromptBinding"))
@@ -26,10 +29,149 @@ local palette = {
 	muted = Color3.fromRGB(221, 201, 163), teal = Color3.fromRGB(104, 163, 151),
 }
 local pending, recovering = false, false
-local state, invoke, stage, rotationControls, preview, keyboardEntry, updateHeaderNotice, recoveryNotice
+local helpReading = false
+local rotationBackHandled = {}
+local state, invoke, stage, preview, keyboardEntry, updateHeaderNotice, recoveryNotice, focusMessage, rotationMode, helpPanel, reflow, stopDrag
+local scrollRevision, initialScrollRevision, viewScrollRevision, viewEpoch = 0, nil, nil, 0
+local selectionRevision, sizeRevision, helpRefocusGeneration = 0, 0, 0
+local focusContextRevision, baselineGeneration = 0, 0
+local selectedScrollBaseline, resizeFocusCandidate
+local queueHelpFocus
 local displayConfirmed = false
 local arrivalMessage = "손님: 안녕하세요! 이 물건 좀 봐 주실래요?"
 local statusMessage, recoveryDetail, retainedSpeech = "", "", nil
+-- Transient only: a confirmed customer story belongs to this inspect session.
+local customerStory
+local function recordSelectionScroll(node, retainPrior, guardScroll)
+	baselineGeneration = (baselineGeneration or 0) + 1
+	local generation = baselineGeneration
+	if not retainPrior then selectedScrollBaseline, resizeFocusCandidate = nil, nil end
+	if not node or not stage or not stage.Visible or not node:IsDescendantOf(stage) then return end
+	local position, size, view, selection, sizeVersion = stage.CanvasPosition, stage.AbsoluteSize, viewEpoch, selectionRevision, sizeRevision
+	local context, scroll = focusContextRevision or 0, scrollRevision
+	local snapshot, phase = state, state and state.phase
+	task.defer(function()
+		if baselineGeneration ~= generation or (focusContextRevision or 0) ~= context or (guardScroll and scrollRevision ~= scroll)
+			or GuiService.SelectedObject ~= node or selectionRevision ~= selection or sizeRevision ~= sizeVersion
+			or not stage.Visible or stage.CanvasPosition ~= position or stage.AbsoluteSize ~= size
+			or viewEpoch ~= view or state ~= snapshot or not state or state.phase ~= phase or pending or recovering then return end
+		local helpToComplete = resizeFocusCandidate
+		selectedScrollBaseline = {node = node, position = position, size = size, view = view, state = snapshot,
+			phase = phase, selection = selection, sizeVersion = sizeVersion, scroll = scrollRevision, context = context, generation = generation}
+		resizeFocusCandidate = nil
+		if helpToComplete and helpToComplete.helpPending and helpToComplete.node == node
+			and helpReading == helpToComplete.helpExpected and stage.CanvasPosition == helpToComplete.position
+			and (scrollRevision == helpToComplete.scroll or (helpToComplete.resizeMoved and scrollRevision == helpToComplete.scroll + 1))
+			and queueHelpFocus then queueHelpFocus(selectedScrollBaseline, helpToComplete.helpExpected) end
+	end)
+end
+local captureResizeFocus
+local function captureHelpFocus()
+	local saved = selectedScrollBaseline
+	if saved and GuiService.SelectedObject == saved.node and stage.Visible and not pending and not recovering
+		and saved.node.Visible and saved.node.Active and saved.node.Selectable and saved.node.Parent
+		and saved.node:IsDescendantOf(stage) and state == saved.state and state and state.phase == saved.phase
+		and viewEpoch == saved.view and selectionRevision == saved.selection and sizeRevision == saved.sizeVersion
+		and (focusContextRevision or 0) == saved.context and baselineGeneration == saved.generation
+		and stage.AbsoluteSize == saved.size and stage.CanvasPosition == saved.position and scrollRevision == saved.scroll then return saved end
+	local candidate = captureResizeFocus and captureResizeFocus()
+	if not candidate or candidate ~= resizeFocusCandidate or not candidate.baseline
+		or GuiService.SelectedObject ~= candidate.node or not stage.Visible or pending or recovering
+		or not candidate.node.Visible or not candidate.node.Active or not candidate.node.Selectable or not candidate.node.Parent
+		or not candidate.node:IsDescendantOf(stage) or state ~= candidate.state or not state or state.phase ~= candidate.phase
+		or viewEpoch ~= candidate.view or selectionRevision ~= candidate.selection
+		or (focusContextRevision or 0) ~= candidate.context or stage.CanvasPosition ~= candidate.position then return nil end
+	return {node = candidate.node, position = stage.CanvasPosition, size = stage.AbsoluteSize, view = viewEpoch,
+		state = state, phase = state.phase, selection = selectionRevision, sizeVersion = sizeRevision,
+		scroll = scrollRevision, context = focusContextRevision or 0, generation = baselineGeneration,
+		baseline = candidate.baseline, allowResizeAdvance = candidate.resizeMoved and scrollRevision == candidate.scroll}
+end
+queueHelpFocus = function(saved, expectedHelp)
+	helpRefocusGeneration += 1
+	local generation = helpRefocusGeneration
+	if not saved then
+		if resizeFocusCandidate then resizeFocusCandidate.helpPending = false end
+		return
+	end
+	local base = selectedScrollBaseline
+	if base and selectedScrollBaseline == base then
+		local candidate = resizeFocusCandidate
+		if not candidate or candidate.baseline ~= base or candidate.position ~= saved.position then
+			candidate = {baseline = base, node = saved.node, selection = saved.selection, view = saved.view,
+				state = saved.state, phase = saved.phase, context = saved.context, position = saved.position}
+			resizeFocusCandidate = candidate
+		end
+		candidate.scroll, candidate.resizeMoved = saved.scroll, saved.allowResizeAdvance
+		candidate.helpPending, candidate.helpExpected = true, expectedHelp
+	end
+	task.defer(function()
+		if generation ~= helpRefocusGeneration or helpReading ~= expectedHelp or not stage.Visible or pending or recovering
+			or (focusContextRevision or 0) ~= saved.context or baselineGeneration ~= saved.generation
+			or GuiService.SelectedObject ~= saved.node or selectionRevision ~= saved.selection or sizeRevision ~= saved.sizeVersion
+			or viewEpoch ~= saved.view or state ~= saved.state or not state or state.phase ~= saved.phase
+			or stage.AbsoluteSize ~= saved.size or stage.CanvasPosition ~= saved.position
+			or (scrollRevision ~= saved.scroll and not (saved.allowResizeAdvance and scrollRevision == saved.scroll + 1))
+			or not saved.node.Visible or not saved.node.Active or not saved.node.Selectable or not saved.node.Parent
+			or not saved.node:IsDescendantOf(stage) then return end
+		local top = saved.node.AbsolutePosition.Y - stage.AbsolutePosition.Y + stage.CanvasPosition.Y
+		local bottom = top + saved.node.AbsoluteSize.Y
+		local offset = stage.CanvasPosition.Y
+		if top < offset or bottom - top > stage.AbsoluteSize.Y then offset = top
+		elseif bottom > offset + stage.AbsoluteSize.Y then offset = bottom - stage.AbsoluteSize.Y end
+		offset = math.clamp(offset, 0, math.max(0, stage.CanvasSize.Y.Offset - stage.AbsoluteSize.Y))
+		if resizeFocusCandidate and resizeFocusCandidate.baseline == base then resizeFocusCandidate.helpPending = false end
+		if offset ~= stage.CanvasPosition.Y then
+			stage.CanvasPosition = Vector2.new(stage.CanvasPosition.X, offset)
+			viewScrollRevision = scrollRevision
+			resizeFocusCandidate = {baseline = selectedScrollBaseline, node = saved.node,
+				selection = saved.selection, view = saved.view, state = saved.state, phase = saved.phase, context = saved.context,
+				position = stage.CanvasPosition, scroll = scrollRevision, resizeMoved = true}
+			recordSelectionScroll(saved.node, true)
+		elseif saved.baseline then
+			recordSelectionScroll(saved.node, true, true)
+		else
+			resizeFocusCandidate = nil
+		end
+	end)
+end
+captureResizeFocus = function()
+	local saved = resizeFocusCandidate and resizeFocusCandidate.baseline == selectedScrollBaseline and resizeFocusCandidate or selectedScrollBaseline
+	if not saved or not stage.Visible or pending or recovering or GuiService.SelectedObject ~= saved.node
+		or selectionRevision ~= saved.selection or viewEpoch ~= saved.view or (focusContextRevision or 0) ~= saved.context
+		or state ~= saved.state or not state or state.phase ~= saved.phase
+		or (scrollRevision ~= saved.scroll and not (saved.resizeMoved and scrollRevision == saved.scroll + 1))
+		or stage.CanvasPosition ~= saved.position or not saved.node.Visible or not saved.node.Active
+		or not saved.node.Selectable or not saved.node.Parent or not saved.node:IsDescendantOf(stage) then return nil end
+	return saved
+end
+local function refreshFocusAfterResize(saved)
+	if not saved then resizeFocusCandidate = nil return end
+	local position, size, version = stage.CanvasPosition, stage.AbsoluteSize, sizeRevision
+	local scroll, generation, helpGeneration = scrollRevision, baselineGeneration, helpRefocusGeneration
+	local moved = position ~= saved.position
+	local base = saved.baseline or saved
+	local candidate = {baseline = base, node = saved.node, selection = saved.selection, view = saved.view,
+		state = saved.state, phase = saved.phase, context = saved.context, position = position, scroll = scroll, resizeMoved = moved,
+		helpPending = saved.helpPending, helpExpected = saved.helpExpected}
+	resizeFocusCandidate = candidate
+	task.defer(function()
+		-- A resize can emit one deferred scroll signal for its own adjustment.
+		local advance = scrollRevision - scroll
+		if resizeFocusCandidate ~= candidate or selectedScrollBaseline ~= base or baselineGeneration ~= generation or sizeRevision ~= version
+			or helpRefocusGeneration ~= helpGeneration or (focusContextRevision or 0) ~= saved.context
+			or not stage.Visible or pending or recovering or GuiService.SelectedObject ~= saved.node
+			or selectionRevision ~= saved.selection or viewEpoch ~= saved.view or state ~= saved.state
+			or not state or state.phase ~= saved.phase or stage.CanvasPosition ~= position or stage.AbsoluteSize ~= size
+			or (advance ~= 0 and not (moved and advance == 1)) or not saved.node.Visible or not saved.node.Active
+			or not saved.node.Selectable or not saved.node.Parent or not saved.node:IsDescendantOf(stage) then return end
+		if candidate.helpPending and helpReading == candidate.helpExpected then
+			local ticket = captureHelpFocus()
+			if ticket then queueHelpFocus(ticket, candidate.helpExpected) end
+		else
+			recordSelectionScroll(saved.node, true, true)
+		end
+	end)
+end
 local function rounded(node, radius)
 	local corner = Instance.new("UICorner")
 	corner.CornerRadius = UDim.new(0, radius or 12)
@@ -67,16 +209,26 @@ local function makeButton(parent, name, text, callback)
 		if not stage or not stage.Visible or not node:IsDescendantOf(stage) then return end
 		local top = node.AbsolutePosition.Y - stage.AbsolutePosition.Y + stage.CanvasPosition.Y
 		local bottom = top + node.AbsoluteSize.Y
-		if rotationControls and preview and node:IsDescendantOf(rotationControls) then
-			local groupTop = math.min(rotationControls.AbsolutePosition.Y, preview.AbsolutePosition.Y) - stage.AbsolutePosition.Y + stage.CanvasPosition.Y
-			local groupBottom = math.max(rotationControls.AbsolutePosition.Y + rotationControls.AbsoluteSize.Y, preview.AbsolutePosition.Y + preview.AbsoluteSize.Y) - stage.AbsolutePosition.Y + stage.CanvasPosition.Y
-			if groupBottom - groupTop <= stage.AbsoluteSize.Y then top, bottom = groupTop, groupBottom end
-		end
 		local scroll = stage.CanvasPosition.Y
 		if top < scroll then scroll = top elseif bottom > scroll + stage.AbsoluteSize.Y then scroll = bottom - stage.AbsoluteSize.Y end
 		stage.CanvasPosition = Vector2.new(0, math.clamp(scroll, 0, math.max(0, stage.CanvasSize.Y.Offset - stage.AbsoluteSize.Y)))
+		if recordSelectionScroll then recordSelectionScroll(node) end
 	end)
 	return node
+end
+local function compactVisual(node, label, accent)
+	node:SetAttribute("CompactVisual", true)
+	node.BackgroundTransparency = 1
+	node.TextTransparency = 1
+	local face = textLabel(node, "CompactFace", label)
+	face.AnchorPoint = Vector2.new(0.5, 0.5)
+	face.Position = UDim2.fromScale(0.5, 0.5)
+	face.Size = UDim2.fromOffset(32, 32)
+	face.TextSize = 12
+	face.BackgroundTransparency = 0
+	face.BackgroundColor3 = accent and palette.gold or palette.cream
+	face.ZIndex = node.ZIndex + 1
+	rounded(face, 8)
 end
 
 local start = makeButton(gui, "OpenAppraisal", "물건 살펴보기", function() end)
@@ -125,13 +277,65 @@ stage.Visible = false
 stage.Parent = gui
 local close = makeButton(gui, "CloseAppraisal", "← 가게", function() end)
 close.Position = UDim2.new(0, 14, 0, 12)
-close.Size = UDim2.fromOffset(88, 42)
+close.Size = UDim2.fromOffset(88, 44)
 close.ZIndex = 10
 close.Visible = false
+local showHelp
+local dismissHelp
+local help = makeButton(gui, "AppraisalHelp", "가격과 손님 이야기", function() if showHelp then showHelp() end end)
+help.AnchorPoint = Vector2.new(1, 0)
+help.Position = UDim2.new(1, -14, 0, 12)
+help.Size = UDim2.fromOffset(44, 44)
+help.TextSize = 12
+help.ZIndex = 10
+help.Visible = false
+compactVisual(help, "가격\n사연", false)
+helpPanel = Instance.new("ScrollingFrame")
+helpPanel.Name = "PriceHelpPanel"
+helpPanel.Position = UDim2.fromOffset(12, 64)
+helpPanel.Size = UDim2.new(0.2, 0, 1, -76)
+helpPanel.BackgroundColor3 = palette.cream
+helpPanel.BorderSizePixel = 0
+helpPanel.ScrollBarThickness = 4
+helpPanel.ScrollingDirection = Enum.ScrollingDirection.Y
+helpPanel.Active = true
+helpPanel.Selectable = true
+helpPanel.Visible = false
+helpPanel.ZIndex = 12
+helpPanel.Parent = gui
+rounded(helpPanel)
+local helpPanelLimit = Instance.new("UISizeConstraint")
+helpPanelLimit.MinSize = Vector2.new(108, 44)
+helpPanelLimit.MaxSize = Vector2.new(160, 220)
+helpPanelLimit.Parent = helpPanel
+local helpPanelText = textLabel(helpPanel, "Text", "")
+helpPanelText.Position = UDim2.fromOffset(6, 6)
+helpPanelText.Size = UDim2.new(1, -12, 0, 0)
+helpPanelText.TextSize = 14
+helpPanelText.TextXAlignment = Enum.TextXAlignment.Left
+helpPanelText.TextYAlignment = Enum.TextYAlignment.Top
+helpPanelText.ZIndex = 13
+local function resizeHelpPanel()
+	local width = helpPanel.AbsoluteSize.X
+	if width < 1 then return end
+	local height = math.ceil(TextService:GetTextSize(helpPanelText.Text, helpPanelText.TextSize, helpPanelText.Font, Vector2.new(math.max(1, width - 12), 10000)).Y)
+	helpPanelText.Size = UDim2.new(1, -12, 0, height)
+	helpPanel.CanvasSize = UDim2.fromOffset(0, height + 12)
+end
+helpPanel:GetPropertyChangedSignal("AbsoluteSize"):Connect(resizeHelpPanel)
+local function reflowHelpPanel()
+	if not helpReading or not reflow then return end
+	local saved = captureHelpFocus()
+	reflow()
+	queueHelpFocus(saved, true)
+end
+helpPanel:GetPropertyChangedSignal("AbsoluteSize"):Connect(reflowHelpPanel)
+helpPanel:GetPropertyChangedSignal("AbsolutePosition"):Connect(reflowHelpPanel)
+helpPanelText:GetPropertyChangedSignal("Text"):Connect(resizeHelpPanel)
 keyboardEntry = KeyboardEntry.new({
 	getSelected = function() return GuiService.SelectedObject end,
 	setSelected = function(node) GuiService.SelectedObject = node end,
-	isOwn = function(node) return node == close or node == recoveryNotice or node == stage or node:IsDescendantOf(stage) end,
+	isOwn = function(node) return node == close or node == help or node == helpPanel or node == recoveryNotice or node == stage or node:IsDescendantOf(stage) end,
 	canInteract = function()
 		return stage.Visible and state ~= nil
 			and GuiService.GuiNavigationEnabled and not GuiService.MenuIsOpen and UserInputService:GetFocusedTextBox() == nil
@@ -159,25 +363,54 @@ local function keyboardModifierDown()
 	end
 	return false
 end
+local function isGamepadInput(inputType)
+	return string.find(tostring(inputType), "Gamepad", 1, true) ~= nil
+end
 connectKeyboard(UserInputService.InputBegan, function(input, processed)
+	local selected = GuiService.SelectedObject
+	local helpBack = input.KeyCode == Enum.KeyCode.Escape or input.KeyCode == Enum.KeyCode.ButtonB
+	local ownHelpSelection = helpReading and helpBack and selected and (selected == help or selected == helpPanel or selected == close
+		or selected == recoveryNotice or selected == stage or selected == preview or selected:IsDescendantOf(stage))
+	if helpReading and helpBack and not processed and not pending and not recovering and stage.Visible and not GuiService.MenuIsOpen
+		and UserInputService:GetFocusedTextBox() == nil and not keyboardModifierDown()
+		and not (rotationMode and rotationMode:isActive()) and not rotationBackHandled[input.KeyCode] and ownHelpSelection then
+		if dismissHelp then dismissHelp(true) end
+	end
 	if input.UserInputType == Enum.UserInputType.Keyboard then
-		if input.KeyCode == Enum.KeyCode.F6 then keyboardEntry:begin(processed or keyboardModifierDown()) end
+		if input.KeyCode == Enum.KeyCode.F6 then
+			local blocked = processed or keyboardModifierDown()
+			if not blocked and rotationMode then rotationMode:exit() end
+			keyboardEntry:begin(blocked)
+		end
+	elseif isGamepadInput(input.UserInputType) then
+		keyboardEntry:relinquish()
 	else
 		keyboardEntry:cancel()
 	end
 end)
 connectKeyboard(UserInputService.InputEnded, function(input)
+	rotationBackHandled[input.KeyCode] = nil
 	if input.UserInputType == Enum.UserInputType.Keyboard and input.KeyCode == Enum.KeyCode.F6 then keyboardEntry:release() end
 end)
-connectKeyboard(UserInputService.WindowFocusReleased, function() keyboardEntry:windowLost() end)
+connectKeyboard(UserInputService.WindowFocusReleased, function() table.clear(rotationBackHandled) keyboardEntry:windowLost() end)
 connectKeyboard(UserInputService.LastInputTypeChanged, function(inputType)
-	if inputType ~= Enum.UserInputType.Keyboard then keyboardEntry:cancel() end
+	if isGamepadInput(inputType) then keyboardEntry:relinquish()
+	elseif inputType ~= Enum.UserInputType.Keyboard then keyboardEntry:cancel() end
 end)
-connectKeyboard(UserInputService.TextBoxFocused, function() keyboardEntry:cancel() end)
-connectKeyboard(GuiService.MenuOpened, function() keyboardEntry:cancel() end)
-connectKeyboard(GuiService:GetPropertyChangedSignal("SelectedObject"), function() keyboardEntry:selectionChanged() end)
+connectKeyboard(UserInputService.TextBoxFocused, function() table.clear(rotationBackHandled) keyboardEntry:cancel() end)
+connectKeyboard(GuiService.MenuOpened, function() table.clear(rotationBackHandled) keyboardEntry:cancel() end)
+connectKeyboard(GuiService:GetPropertyChangedSignal("SelectedObject"), function()
+	selectionRevision = (selectionRevision or 0) + 1
+	selectedScrollBaseline = nil
+	keyboardEntry:selectionChanged()
+	if recordSelectionScroll then recordSelectionScroll(GuiService.SelectedObject) end
+	if updateHeaderNotice then updateHeaderNotice() end
+end)
 connectKeyboard(GuiService:GetPropertyChangedSignal("GuiNavigationEnabled"), function()
-	if not GuiService.GuiNavigationEnabled then keyboardEntry:cancel() end
+	if not GuiService.GuiNavigationEnabled then
+		keyboardEntry:cancel()
+		if rotationMode then rotationMode:exit() end
+	end
 	if updateHeaderNotice then updateHeaderNotice() end
 end)
 local function disposeKeyboard()
@@ -189,7 +422,8 @@ gui.Destroying:Connect(disposeKeyboard)
 script.Destroying:Connect(disposeKeyboard)
 local scrollHint = Instance.new("ScrollingFrame")
 scrollHint.Name = "ScrollHint"
-scrollHint.Position = UDim2.fromOffset(110, 12)
+scrollHint.AnchorPoint = Vector2.new(0.5, 0)
+scrollHint.Position = UDim2.new(0.5, 48, 0, 12)
 scrollHint.Size = UDim2.new(1, -124, 0, 42)
 scrollHint.BackgroundColor3 = palette.cream
 scrollHint.BorderSizePixel = 0
@@ -200,6 +434,9 @@ scrollHint.Visible = false
 scrollHint.ZIndex = 10
 scrollHint.Parent = gui
 rounded(scrollHint)
+local scrollHintLimit = Instance.new("UISizeConstraint")
+scrollHintLimit.MaxSize = Vector2.new(10000, 10000)
+scrollHintLimit.Parent = scrollHint
 local scrollHintText = textLabel(scrollHint, "Text", "옆 여백을 밀어 더 봐요")
 scrollHintText.Position = UDim2.fromOffset(4, 6)
 scrollHintText.Size = UDim2.new(1, -12, 0, 0)
@@ -208,7 +445,7 @@ scrollHintText.ZIndex = 11
 scrollHintText.TextYAlignment = Enum.TextYAlignment.Top
 recoveryNotice = makeButton(gui, "RecoveryNotice", "연결 안내 보기", function() end)
 recoveryNotice.Position = UDim2.fromOffset(110, 12)
-recoveryNotice.Size = UDim2.new(1, -124, 0, 42)
+recoveryNotice.Size = UDim2.new(1, -124, 0, 44)
 recoveryNotice.TextSize = 14
 recoveryNotice.ZIndex = 10
 recoveryNotice.Visible = false
@@ -225,11 +462,31 @@ local feedback, feedbackText, syncFeedbackVisibility, resizeFeedback
 updateHeaderNotice = function()
 	if feedback and (not stage.Visible or pending or recovering) then feedback.Visible = false end
 	recoveryNotice.Visible = stage.Visible and recovering
+	help.Visible = stage.Visible and state ~= nil and state.phase == "inspect" and not pending and not recovering
+	local hintWidth = help.Visible and -178 or -124
+	if scrollHint.Size.X.Offset ~= hintWidth then scrollHint.Size = UDim2.new(1, hintWidth, 0, scrollHint.Size.Y.Offset) end
+	local hintCenter = help.Visible and 21 or 48
+	if scrollHint.Position.X.Offset ~= hintCenter then scrollHint.Position = UDim2.new(0.5, hintCenter, 0, 12) end
+	local compactGreeting = state and state.phase == "inspect" and statusMessage == "" and not pending and not recovering
+	local maxHintWidth = compactGreeting and 360 or 10000
+	if scrollHintLimit.MaxSize.X ~= maxHintWidth then scrollHintLimit.MaxSize = Vector2.new(maxHintWidth, 10000) end
+	if feedback and feedback.Size and feedback.Size.X.Offset ~= hintWidth then
+		feedback.Size = UDim2.new(1, hintWidth, 0, feedback.Size.Y.Offset)
+	end
 	local noticeText = pending and "처리하고 있어요. 잠시 기다려 주세요."
 		or (statusMessage ~= "" and statusMessage or (state and state.phase == "inspect"
-			and "옆 여백을 밀어 물건과 도구를 봐요" or "옆 여백을 밀어 더 봐요"))
-	keyboardGuide.Visible = stage.Visible and state ~= nil
-	keyboardGuide.Text = not GuiService.GuiNavigationEnabled and ((pending or recovering) and "선택 불가, 처리 중" or "선택 불가, 터치/마우스")
+			and "이거 봐 주실래요?" or "옆 여백을 밀어 더 봐요"))
+	if customerStory and state and state.phase == "inspect" and not pending and not recovering then
+		noticeText = statusMessage ~= "" and (statusMessage .. "\n손님: " .. customerStory.text) or ("손님: " .. customerStory.text)
+	end
+	local gamepad = isGamepadInput(UserInputService:GetLastInputType())
+	local selected = GuiService.SelectedObject
+	local ownSelection = selected and (selected == close or selected == help or selected == helpPanel or selected == recoveryNotice
+		or selected == stage or selected == preview or selected:IsDescendantOf(stage))
+	keyboardGuide.Visible = stage.Visible and state ~= nil and (pending or recovering or ownSelection) and true or false
+	keyboardGuide.Text = rotationMode and rotationMode:isActive() and (gamepad and "A/B: 끝내기" or "I 위, K 아래, J 왼쪽, L 오른쪽\nEsc/Enter: 끝내기")
+		or preview and GuiService.SelectedObject == preview and (gamepad and "A: 돌리기" or "Enter: 돌리기")
+		or not GuiService.GuiNavigationEnabled and ((pending or recovering) and "선택 불가, 처리 중" or "선택 불가, 터치/마우스")
 		or (recovering and "F6: 안내/닫기 선택 시도/해제" or (pending and "F6: 닫기 선택 시도/해제" or "F6: 선택 시도/해제"))
 	if scrollHintText.Text ~= noticeText then
 		scrollHintText.Text = noticeText
@@ -249,7 +506,7 @@ purse.BackgroundColor3 = palette.cream
 rounded(purse)
 local decline = makeButton(stage, "Decline", "안 살래요", function() end)
 decline.Position = UDim2.new(0, 14, 0, 60)
-decline.Size = UDim2.fromOffset(88, 40)
+decline.Size = UDim2.fromOffset(88, 44)
 local speech = textLabel(stage, "Message", "")
 speech.AnchorPoint = Vector2.new(0.5, 0)
 speech.Position = UDim2.new(0.5, 0, 0, 10)
@@ -260,10 +517,54 @@ rounded(speech)
 speech.TextSize = 16
 recoveryNotice.Activated:Connect(function()
 	if recovering and stage.Visible then
+		if dismissHelp then dismissHelp() end
 		speech.Text = recoveryDetail
-		stage.CanvasPosition = Vector2.zero
+		if focusMessage then focusMessage() else stage.CanvasPosition = Vector2.zero end
 	end
 end)
+local helpText
+dismissHelp = function(refocusSelection)
+	if not helpReading then return end
+	local focusTicket = refocusSelection and captureHelpFocus and captureHelpFocus() or nil
+	helpReading = false
+	local panelOwnedSelection = GuiService.SelectedObject == helpPanel
+	if panelOwnedSelection then
+		local target = stage.Visible and help.Visible and help.Selectable and help
+			or (stage.Visible and close.Visible and close.Selectable and close or nil)
+		if target and keyboardEntry then keyboardEntry:transfer(helpPanel, target) end
+		GuiService.SelectedObject = target
+	end
+	helpPanel.Visible = false
+	help.Text = "가격과 손님 이야기"
+	local face = help:FindFirstChild("CompactFace")
+	if face then face.Text = "가격\n사연" end
+	if reflow then reflow() end
+	if updateHeaderNotice then updateHeaderNotice() end
+	if queueHelpFocus then queueHelpFocus(focusTicket, false) end
+end
+showHelp = function()
+	if not stage.Visible or not state or state.phase ~= "inspect" or pending or recovering then return end
+	if helpReading then dismissHelp(true) return end
+	local focusTicket = captureHelpFocus and captureHelpFocus() or nil
+	if rotationMode then rotationMode:exit() end
+	if stopDrag then stopDrag() end
+	local prices = Rules.priceInfo(state)
+	helpReading = true
+	helpText = "손님 희망가\n표시 공개 " .. string.format("%+d", prices.mark) .. "코인\n"
+		.. "자국 공개 " .. string.format("%+d", prices.repair) .. "코인\n"
+		.. "감정 중 다시 눌러 공개를 취소해요. 점수는 가격에 영향이 없어요.\n\n"
+		.. (customerStory and ("손님 이야기\n" .. customerStory.text .. "\n\n") or "")
+		.. "F6: 선택 시작/해제. 물건 선택 후 Enter: 돌리기. I 위, K 아래, J 왼쪽, L 오른쪽. Esc 또는 Enter: 끝내기."
+	helpPanelText.Text = helpText
+	helpPanel.CanvasPosition = Vector2.zero
+	helpPanel.Visible = true
+	help.Text = "도움말 닫기"
+	local face = help:FindFirstChild("CompactFace")
+	if face then face.Text = "닫기" end
+	if reflow then reflow() end
+	if updateHeaderNotice then updateHeaderNotice() end
+	if queueHelpFocus then queueHelpFocus(focusTicket, true) end
+end
 
 preview = Instance.new("ViewportFrame")
 preview.Name = "ItemPreview"
@@ -427,9 +728,18 @@ previewCamera.FieldOfView = 50
 previewCamera.CFrame = CFrame.lookAt(Vector3.new(6, 4.5, 7), Vector3.zero)
 previewCamera.Parent = preview
 preview.CurrentCamera = previewCamera
+local previewDirection = Vector3.new(6, 4.5, 7).Unit
+local previewMinimumDistance = 0
+local function fitPreviewCamera()
+	local size = preview.AbsoluteSize
+	local distance = CameraFit.distance(size.X, size.Y, previewCamera.FieldOfView, 3.2, previewMinimumDistance)
+	previewCamera.CFrame = CFrame.lookAt(previewDirection * distance, Vector3.zero)
+end
+preview:GetPropertyChangedSignal("AbsoluteSize"):Connect(fitPreviewCamera)
+fitPreviewCamera()
 local drag = PreviewDrag.new()
 local dragInput, previousScrollingEnabled
-local function stopDrag()
+stopDrag = function()
 	drag:cancel()
 	dragInput = nil
 	if previousScrollingEnabled ~= nil then
@@ -473,29 +783,77 @@ UserInputService.InputEnded:Connect(function(input)
 end)
 UserInputService.WindowFocusReleased:Connect(stopDrag)
 
-rotationControls = Instance.new("Frame")
-rotationControls.Name = "RotationControls"
-rotationControls.BackgroundTransparency = 1
-rotationControls.Visible = false
-rotationControls.Parent = stage
-local directions = {
-	{ "RotateUp", "↑ 위로 돌리기", 0, -30 },
-	{ "RotateDown", "↓ 아래로 돌리기", 0, 30 },
-	{ "RotateLeft", "← 왼쪽으로 돌리기", -30, 0 },
-	{ "RotateRight", "→ 오른쪽으로 돌리기", 30, 0 },
-}
-for index, direction in directions do
-	local control = makeButton(rotationControls, direction[1], direction[2], function()
-		if not stage.Visible or not rotationControls.Visible or not preview.Visible or pending or recovering then return end
-		local pivot = model:GetPivot()
-		local rotation = CFrame.fromAxisAngle(previewCamera.CFrame.UpVector, math.rad(direction[3] * 0.5))
-			* CFrame.fromAxisAngle(previewCamera.CFrame.RightVector, math.rad(direction[4] * 0.5))
-		model:PivotTo(CFrame.new(pivot.Position) * rotation * (pivot - pivot.Position))
-	end)
-	control.Position = UDim2.fromOffset(0, (index - 1) * 52)
-	control.Size = UDim2.new(1, 0, 0, 44)
-	control.TextSize = 14
+local rotationEntryName, rotationMoveName, rotationExitName = "CurioPreviewEnter", "CurioPreviewMove", "CurioPreviewExit"
+local rotationPriority = Enum.ContextActionPriority.High.Value
+local windowFocused = true
+local function resultFor(handled)
+    return handled and Enum.ContextActionResult.Sink or Enum.ContextActionResult.Pass
 end
+rotationMode = RotationMode.new({
+    eligible = function()
+        return windowFocused and stage.Visible and preview.Visible and preview.Selectable and state and state.phase == "inspect"
+            and not pending and not recovering and GuiService.SelectedObject == preview and GuiService.GuiNavigationEnabled
+            and not GuiService.MenuIsOpen and UserInputService:GetFocusedTextBox() == nil and not keyboardModifierDown()
+    end,
+    bindEntry = function(callback)
+        ContextActionService:BindActionAtPriority(rotationEntryName, function(_, inputState)
+            return resultFor(callback(inputState == Enum.UserInputState.Begin))
+        end, false, rotationPriority, Enum.KeyCode.Return, Enum.KeyCode.KeypadEnter, Enum.KeyCode.Space, Enum.KeyCode.ButtonA)
+    end,
+    unbindEntry = function() ContextActionService:UnbindAction(rotationEntryName) end,
+    bindMovement = function(move, leave)
+        ContextActionService:BindActionAtPriority(rotationMoveName, function(_, inputState, input)
+            return resultFor(move(inputState == Enum.UserInputState.Begin, input.KeyCode))
+        end, false, rotationPriority, Enum.KeyCode.Up, Enum.KeyCode.Down, Enum.KeyCode.Left, Enum.KeyCode.Right,
+            Enum.KeyCode.DPadUp, Enum.KeyCode.DPadDown, Enum.KeyCode.DPadLeft, Enum.KeyCode.DPadRight,
+            Enum.KeyCode.I, Enum.KeyCode.J, Enum.KeyCode.K, Enum.KeyCode.L)
+        ContextActionService:BindActionAtPriority(rotationExitName, function(_, inputState, input)
+            local began = inputState == Enum.UserInputState.Begin
+            if began and rotationMode:isActive() then rotationBackHandled[input.KeyCode] = true end
+            local handled = leave(began)
+            if not handled then rotationBackHandled[input.KeyCode] = nil end
+            return resultFor(handled)
+        end, false, rotationPriority, Enum.KeyCode.Escape, Enum.KeyCode.ButtonB)
+    end,
+    unbindMovement = function()
+        ContextActionService:UnbindAction(rotationMoveName)
+        ContextActionService:UnbindAction(rotationExitName)
+    end,
+    rotate = function(key)
+        local dx, dy = 0, 0
+        if key == Enum.KeyCode.Up or key == Enum.KeyCode.DPadUp or key == Enum.KeyCode.I then dy = -30
+        elseif key == Enum.KeyCode.Down or key == Enum.KeyCode.DPadDown or key == Enum.KeyCode.K then dy = 30
+        elseif key == Enum.KeyCode.Left or key == Enum.KeyCode.DPadLeft or key == Enum.KeyCode.J then dx = -30
+        elseif key == Enum.KeyCode.Right or key == Enum.KeyCode.DPadRight or key == Enum.KeyCode.L then dx = 30 end
+        local pivot = model:GetPivot()
+        local rotation = CFrame.fromAxisAngle(previewCamera.CFrame.UpVector, math.rad(dx * 0.5))
+            * CFrame.fromAxisAngle(previewCamera.CFrame.RightVector, math.rad(dy * 0.5))
+        model:PivotTo(CFrame.new(pivot.Position) * rotation * (pivot - pivot.Position))
+    end,
+    changed = function() if updateHeaderNotice then updateHeaderNotice() end end,
+})
+preview.SelectionGained:Connect(function(direction)
+    keyboardEntry:selectionGained(preview, direction ~= nil and direction ~= Enum.GuiNavigationDirection.None)
+    rotationMode:focus()
+    local top = preview.AbsolutePosition.Y - stage.AbsolutePosition.Y + stage.CanvasPosition.Y
+    local bottom = top + preview.AbsoluteSize.Y
+    local offset = stage.CanvasPosition.Y
+    if top < offset then offset = top elseif bottom > offset + stage.AbsoluteSize.Y then offset = bottom - stage.AbsoluteSize.Y end
+    stage.CanvasPosition = Vector2.new(0, math.clamp(offset, 0, math.max(0, stage.CanvasSize.Y.Offset - stage.AbsoluteSize.Y)))
+    if recordSelectionScroll then recordSelectionScroll(preview) end
+    if updateHeaderNotice then updateHeaderNotice() end
+end)
+preview.SelectionLost:Connect(function() rotationMode:blur() if updateHeaderNotice then updateHeaderNotice() end end)
+UserInputService.WindowFocusReleased:Connect(function() windowFocused = false rotationMode:blur() end)
+UserInputService.WindowFocused:Connect(function()
+    windowFocused = true
+    if GuiService.SelectedObject == preview then rotationMode:focus() end
+end)
+UserInputService.TextBoxFocused:Connect(function() rotationMode:exit() end)
+UserInputService.LastInputTypeChanged:Connect(function() rotationMode:exit() if updateHeaderNotice then updateHeaderNotice() end end)
+GuiService.MenuOpened:Connect(function() rotationMode:exit() end)
+gui.Destroying:Connect(function() rotationMode:blur() end)
+script.Destroying:Connect(function() rotationMode:blur() end)
 
 local tip = textLabel(stage, "Tip", "상하좌우로 밀어서 돌려봐요")
 tip.AnchorPoint = Vector2.new(0.5, 1)
@@ -510,7 +868,7 @@ actions.Size = UDim2.new(0.96, 0, 0, 72)
 actions.BackgroundTransparency = 1
 actions.Parent = stage
 local actionLimit = Instance.new("UISizeConstraint")
-actionLimit.MaxSize = Vector2.new(820, 72)
+actionLimit.MaxSize = Vector2.new(820, 10000)
 actionLimit.Parent = actions
 local layout = Instance.new("UIListLayout")
 layout.FillDirection = Enum.FillDirection.Horizontal
@@ -527,8 +885,7 @@ local playerListWasEnabled
 local selectedClue
 local feedbackNumber = 0
 local feedbackPersistent = false
-local focusContent, focusInitial, focusMessage
-local scrollRevision, initialScrollRevision, viewScrollRevision, viewEpoch = 0, nil, nil, 0
+local focusContent, focusInitial
 local deferredResize
 local setInteractive
 local arrival = Arrival.new({
@@ -559,6 +916,8 @@ end)
 local function setOpen(open)
 	if open and arrival:isActive() then arrival:finish(false) end
 	if not open and keyboardEntry then keyboardEntry:cancel() end
+	if not open and dismissHelp then dismissHelp() end
+	if not open and rotationMode then rotationMode:blur() end
 	stopDrag()
 	viewEpoch += 1
 	local thisView = viewEpoch
@@ -567,7 +926,7 @@ local function setOpen(open)
 	deferredResize = nil
 	stage.Visible = open
 	if syncFeedbackVisibility then syncFeedbackVisibility() end
-	if not open and GuiService.SelectedObject and (GuiService.SelectedObject == close or GuiService.SelectedObject == recoveryNotice or GuiService.SelectedObject:IsDescendantOf(stage)) then
+	if not open and GuiService.SelectedObject and (GuiService.SelectedObject == close or GuiService.SelectedObject == help or GuiService.SelectedObject == recoveryNotice or GuiService.SelectedObject:IsDescendantOf(stage)) then
 		GuiService.SelectedObject = nil
 	end
 	updateCounter(isWatch(state), open and state and state.phase == "inspect", state and state.phase == "closed")
@@ -631,6 +990,7 @@ local function setOpen(open)
 		cameraState = nil
 	end
 	if controls then if open then controls:Disable() else controls:Enable() end end
+	if setInteractive then setInteractive() end
 end
 local function enterAppraisal()
 	if pending or recovering or stage.Visible or not state then return end
@@ -735,9 +1095,13 @@ resizeFeedback = function()
 		keyboardGuide.Position = UDim2.fromOffset(110, keyboardTop)
 		headerHeight = math.max(headerHeight, keyboardTop + keyboardHeight + 4)
 	end
-	if activeNotice and activeNotice.Size.Y.Offset ~= height then activeNotice.Size = UDim2.new(1, -124, 0, height) end
+	if activeNotice and activeNotice.Size.Y.Offset ~= height then activeNotice.Size = UDim2.new(1, activeNotice.Size.X.Offset, 0, height) end
 	if stage.Position.Y.Offset ~= headerHeight then stage.Position = UDim2.fromOffset(0, headerHeight) end
 	if stage.Size.Y.Offset ~= -headerHeight then stage.Size = UDim2.new(1, 0, 1, -headerHeight) end
+	if helpPanel then
+		helpPanel.Position = UDim2.fromOffset(12, headerHeight + 4)
+		helpPanel.Size = UDim2.new(0.2, 0, 1, -headerHeight - 16)
+	end
 end
 feedback:GetPropertyChangedSignal("AbsoluteSize"):Connect(resizeFeedback)
 scrollHint:GetPropertyChangedSignal("AbsoluteSize"):Connect(resizeFeedback)
@@ -759,7 +1123,7 @@ local function actionsFitWidth(width)
 	end
 	return true
 end
-local function reflow()
+reflow = function()
 	local width, height = stage.AbsoluteSize.X, stage.AbsoluteSize.Y
 	if width < 1 or height < 1 then return end
 	local purseWidth = math.max(1, math.min(400, width - 130))
@@ -768,23 +1132,45 @@ local function reflow()
 	local speechWidth = math.max(1, math.min(500, width - 28))
 	local speechHeight = math.max(46, TextService:GetTextSize(speech.Text, speech.TextSize, speech.Font, Vector2.new(speechWidth - 12, 10000)).Y + 16)
 	if selectedClue then tip.Text = clueInstruction(state, selectedClue, height) end
-	local sideBySide = Layout.useSideBySide(width, height, preview.Visible) and actionsFitWidth(width)
+	local sideBySide = Layout.useSideBySide(width, height, preview.Visible, selectedClue ~= nil) and actionsFitWidth(width)
 	local previewX, previewWidth, actionsX, actionsWidth = Layout.columns(sideBySide)
 	local tipScale = sideBySide and actionsWidth or 0.9
 	local tipWidth = math.max(1, width * tipScale - 12)
 	local tipHeight = math.max(40, math.ceil(TextService:GetTextSize(tip.Text, tip.TextSize, tip.Font, Vector2.new(tipWidth, 10000)).Y) + 8)
-	positions = Layout.vertical(height, purseHeight, speechHeight, preview.Visible, decline.Visible or found.Visible, selectedClue ~= nil, tipHeight, sideBySide)
-	if preview.Visible then
-		local rotationX, rotationWidth
-		previewX, previewWidth, rotationX, rotationWidth = Layout.rotationPlacement(positions, sideBySide, tipHeight)
-		rotationControls.Position = UDim2.new(rotationX, 0, 0, positions.previewTop)
-		rotationControls.AnchorPoint = Vector2.new(0.5, 0)
-		rotationControls.Size = UDim2.new(rotationWidth, 0, 0, 200)
+	local needsPriceGuidance = state and state.discovered and (state.discovered.mark or state.discovered.repair)
+	positions = Layout.vertical(height, purseHeight, speechHeight, preview.Visible, decline.Visible or found.Visible, selectedClue ~= nil, tipHeight, sideBySide, width, needsPriceGuidance, helpReading)
+	if positions.previewFirst then
+		previewX, previewWidth = Layout.previewFirstColumns(positions.sideTools)
+		if positions.sideTools then actionsX, actionsWidth = 0.88, 0.2 end
 	end
+	local helpVertical, helpRowHeight, panelRight = false, 44, nil
+	if helpReading then
+		local panelWidth = helpPanel.AbsoluteSize.X
+		local panelLeft = helpPanel.AbsolutePosition.X - stage.AbsolutePosition.X
+		if panelWidth <= 0 then panelWidth, panelLeft = math.clamp(width * 0.2, 108, 160), 12 end
+		panelRight = panelLeft + panelWidth
+		previewX, previewWidth = Layout.avoidHelpPanel(width, previewX, previewWidth, panelRight)
+		actionsX, actionsWidth = Layout.avoidHelpPanel(width, actionsX, actionsWidth, panelRight)
+		local count, hasSymbols = 0, false
+		for _, node in actions:GetChildren() do
+			if node:IsA("TextButton") then count += 1 hasSymbols = hasSymbols or node:GetAttribute("HasSymbols") == true end
+		end
+		local neededHeight
+		helpVertical, neededHeight, helpRowHeight = Layout.helpActionStack(width, actionsWidth, positions.sideTools, count, hasSymbols)
+		if helpVertical then Layout.expandHelpActions(positions, neededHeight) end
+	end
+	local declineX, declineWidth, foundWidth, foundY, foundHeight = 14, 88, 150, positions.controlsTop, 50
+	if panelRight then
+		local clueBesideScene = selectedClue ~= nil and positions.previewFirst and width < 700 and height <= 260
+		declineX, declineWidth, foundWidth, foundY, foundHeight = Layout.helpControls(width, panelRight, positions, found.Visible, clueBesideScene)
+	end
+	purse.Position = UDim2.new(1, -14, 0, positions.purseTop or 12)
 	speech.Position = UDim2.new(0.5, 0, 0, positions.speechTop)
 	speech.Size = UDim2.fromOffset(speechWidth, speechHeight)
-	decline.Position = UDim2.fromOffset(14, positions.controlsTop)
-	found.Position = UDim2.new(1, -14, 0, positions.controlsTop)
+	decline.Position = UDim2.fromOffset(declineX, positions.controlsTop)
+	decline.Size = UDim2.fromOffset(declineWidth, 44)
+	found.Position = UDim2.new(1, -14, 0, foundY)
+	found.Size = UDim2.fromOffset(foundWidth, foundHeight)
 	-- Keep a usable preview even when the viewport is short; the rest scrolls.
 	local previewTop, previewBottom = positions.previewTop, positions.previewBottom
 	preview.AnchorPoint = Vector2.new(0.5, 0)
@@ -795,7 +1181,13 @@ local function reflow()
 	tip.Size = UDim2.new(tipScale, 0, 0, tipHeight)
 	actions.AnchorPoint = Vector2.new(0.5, 0)
 	actions.Position = UDim2.new(actionsX, 0, 0, positions.actionsTop)
-	actions.Size = UDim2.new(actionsWidth, 0, 0, 72)
+	actions.Size = UDim2.new(actionsWidth, 0, 0, positions.actionsHeight or 72)
+	layout.FillDirection = (positions.sideTools or helpVertical) and Enum.FillDirection.Vertical or Enum.FillDirection.Horizontal
+	for _, node in actions:GetChildren() do
+		if node:IsA("TextButton") then
+			node.Size = (positions.sideTools or helpVertical) and UDim2.new(1, 0, 0, positions.sideTools and 44 or helpRowHeight) or UDim2.new(0.31, -6, 1, 0)
+		end
+	end
 	stage.CanvasSize = UDim2.fromOffset(0, positions.canvasHeight)
 	updateHeaderNotice()
 	lastViewportHeight = height
@@ -823,20 +1215,28 @@ focusMessage = function()
 	viewScrollRevision = scrollRevision
 end
 stage:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
+	local resizeFocus = captureResizeFocus and captureResizeFocus() or nil
+	sizeRevision = (sizeRevision or 0) + 1
 	local oldScroll = stage.CanvasPosition.Y
 	local selected = GuiService.SelectedObject
-	local rotationWasVisible = selected and rotationControls and selected:IsDescendantOf(rotationControls)
-		and lastViewportHeight and selected.AbsolutePosition.Y >= stage.AbsolutePosition.Y
-		and selected.AbsolutePosition.Y + selected.AbsoluteSize.Y <= stage.AbsolutePosition.Y + lastViewportHeight
+	local userScrolled = viewScrollRevision == nil or scrollRevision ~= viewScrollRevision
 	local rowWasVisible = positions and lastViewportHeight
 		and Layout.actionsIntersectViewport(positions, lastViewportHeight, oldScroll)
 	reflow()
-	local userScrolled = viewScrollRevision == nil or scrollRevision ~= viewScrollRevision
 	if stage.Visible and positions and (pending or recovering) then
 		if not deferredResize and Layout.shouldRefocusOnResize(rowWasVisible, selectedClue ~= nil, userScrolled) then
 			deferredResize = {revision = scrollRevision, view = viewEpoch}
 		end
-	elseif stage.Visible and positions and Layout.shouldRefocusOnResize(rowWasVisible, selectedClue ~= nil, userScrolled) then
+	elseif stage.Visible and positions and selected and selected == preview and not userScrolled then
+		local offset = Layout.ensurePreviewVisible(positions, stage.AbsoluteSize.Y, stage.CanvasPosition.Y)
+		stage.CanvasPosition = Vector2.new(0, offset)
+		viewScrollRevision = scrollRevision
+	elseif stage.Visible and positions and positions.previewFirst and not userScrolled and not selectedClue
+		and (not selected or selected == close) then
+		stage.CanvasPosition = Vector2.zero
+		viewScrollRevision = scrollRevision
+	elseif stage.Visible and positions and (not selected or selected == close or selected:IsDescendantOf(stage))
+		and Layout.shouldRefocusOnResize(rowWasVisible, selectedClue ~= nil, userScrolled) then
 		local offset = Layout.ensureActionsVisible(positions, stage.AbsoluteSize.Y, stage.CanvasPosition.Y, selectedClue ~= nil)
 		stage.CanvasPosition = Vector2.new(0, offset)
 		viewScrollRevision = scrollRevision
@@ -845,10 +1245,7 @@ stage:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
 		local offset = Layout.revealClippedFirstLine(positions, stage.CanvasPosition.Y, lineHeight)
 		if offset ~= stage.CanvasPosition.Y then stage.CanvasPosition = Vector2.new(0, offset) end
 	end
-	if stage.Visible and positions and rotationWasVisible and not pending and not recovering then
-		local offset = Layout.ensureRotationVisible(positions, stage.AbsoluteSize.Y, stage.CanvasPosition.Y, selected.Position.Y.Offset, selected.AbsoluteSize.Y)
-		if offset ~= stage.CanvasPosition.Y then stage.CanvasPosition = Vector2.new(0, offset) end
-	end
+	if refreshFocusAfterResize then refreshFocusAfterResize(resizeFocus) end
 end)
 stage:GetPropertyChangedSignal("CanvasPosition"):Connect(function()
 	scrollRevision += 1
@@ -931,18 +1328,22 @@ setInteractive = function()
 	local enabled = not pending and not recovering
 	start.Text = arrival:isActive() and "바로 도착" or "물건 살펴보기"
 	intro.Text = pending and "처리하고 있어요. 잠시 기다려 주세요." or (recovering and recoveryDetail or (arrival:isActive() and "손님이 들어오고 있어요." or (state and state.phase == "waiting" and arrivalMessage or "진행 중인 거래를 살펴보세요.")))
-	if not enabled then stopDrag() end
+	if not enabled then stopDrag() if rotationMode then rotationMode:blur() end end
 	for _, node in gui:GetDescendants() do
 		if node:IsA("TextButton") then
 			local canUse = (enabled or node == close or (node == recoveryNotice and recovering)) and not node:GetAttribute("Unavailable")
 			node.Active = canUse
 			node.Selectable = canUse
 			node.AutoButtonColor = canUse
-			node.BackgroundTransparency = canUse and 0 or 0.5
-			node.TextTransparency = canUse and 0 or 0.45
+			local compact = node:GetAttribute("CompactVisual")
+			node.BackgroundTransparency = compact and 1 or (canUse and 0 or 0.5)
+			node.TextTransparency = compact and 1 or (canUse and 0 or 0.45)
+			local face = compact and node:FindFirstChild("CompactFace")
+			if face then face.TextTransparency, face.BackgroundTransparency = canUse and 0 or 0.45, canUse and 0 or 0.5 end
 		end
 	end
 	preview.Active = enabled
+	preview.Selectable = enabled and stage.Visible and state ~= nil and state.phase == "inspect"
 	local selected = GuiService.SelectedObject
 	if selected and selected:IsDescendantOf(gui) and not selected.Selectable then
 		if stage.Visible and keyboardEntry then keyboardEntry:transfer(selected, close) end
@@ -951,6 +1352,15 @@ setInteractive = function()
 	if inspectPrompt then inspectPrompt.Enabled = enabled and not stage.Visible and not arrival:isActive() end
 	updateHeaderNotice()
 	selected = GuiService.SelectedObject
+	if selected and selected == help and not help.Visible then
+		if stage.Visible and close.Visible and close.Active and close.Selectable then
+			if keyboardEntry then keyboardEntry:transfer(selected, close) end
+			GuiService.SelectedObject = close
+		else
+			GuiService.SelectedObject = nil
+		end
+		selected = GuiService.SelectedObject
+	end
 	if selected and selected == recoveryNotice and not recoveryNotice.Visible then
 		if stage.Visible and close.Visible and close.Active and close.Selectable then
 			if keyboardEntry then keyboardEntry:transfer(selected, close) end
@@ -993,16 +1403,19 @@ syncFeedbackVisibility = function()
 	updateHeaderNotice()
 end
 local render, restoredAction
+local storySuffix, recoveryStory
 local requestNumber = 0
 local initializationFinished, waitingExpired = false, false
 local recoveryNumber = 0
 local recoveryScrollRevision, recoveryView
 local activeFocusWatch
 local function stopWaiting(initial)
+	customerStory, recoveryStory = nil, nil
 	if activeFocusWatch then activeFocusWatch:Disconnect() activeFocusWatch = nil end
 	clearFeedback()
 	requestNumber += 1
 	waitingExpired = true
+	focusContextRevision = (focusContextRevision or 0) + 1
 	pending, recovering = false, true
 	if initial then
 		recoveryDetail = "진행을 불러오는 데 시간이 오래 걸려요. 게임을 나갔다 다시 접속해 주세요."
@@ -1016,6 +1429,12 @@ task.delay(15, function()
 	if not initializationFinished and not waitingExpired then stopWaiting(true) end
 end)
 local function startRecovery(requestScrollRevision, requestView)
+	if not recovering and customerStory and type(customerStory.token) == "string" and state then
+		recoveryStory = {story = customerStory, version = state.version}
+	end
+	customerStory = nil
+	if dismissHelp then dismissHelp() end
+	focusContextRevision = (focusContextRevision or 0) + 1
 	if not recovering and state then retainedSpeech = speech.Text end
 	if not recovering and state then recoveryScrollRevision, recoveryView = requestScrollRevision, requestView end
 	if not recovering and initializationFinished then
@@ -1029,11 +1448,20 @@ local function startRecovery(requestScrollRevision, requestView)
 end
 invoke = function(action, value)
 	if waitingExpired or pending or (recovering and action ~= "get") then return end
+	if dismissHelp then dismissHelp() end
+	if action == "get" or action == "decline" or action == "negotiate" or action == "next" then customerStory = nil end
+	if storySuffix then
+		if string.sub(speech.Text, -#storySuffix) == storySuffix then
+			speech.Text = string.sub(speech.Text, 1, #speech.Text - #storySuffix)
+		end
+		storySuffix = nil
+	end
 	if not feedbackIsReaction or action == "get" or action == "next" then clearFeedback() end
 	local priorReaction = feedbackIsReaction
 	local initialRequest = action == "get" and state == nil
 	local previousPhase = state and state.phase
 	local previousItemId, previousDay = state and state.itemId, state and state.day
+	local previousVersion = state and state.version
 	local previousExpected = state and (previousPhase == "negotiate" or previousPhase == "counter") and Rules.priceInfo(state).expected
 	local previousCounter = state and state.counter
 	local previousMoney = state and state.money
@@ -1051,6 +1479,7 @@ invoke = function(action, value)
 	if action == "get" and recovering and recoveryScrollRevision ~= nil then
 		requestScrollRevision, requestView = recoveryScrollRevision, recoveryView
 	end
+	focusContextRevision = (focusContextRevision or 0) + 1
 	pending = true
 	if feedbackIsReaction then syncFeedbackVisibility() end
 	requestNumber += 1
@@ -1077,6 +1506,7 @@ invoke = function(action, value)
 	pending = false
 	if not success or type(result) ~= "table" or (result.ok == true and type(result.state) ~= "table") then
 		clearFeedback()
+		if action == "get" then recoveryStory = nil end
 		startRecovery(requestScrollRevision, requestView)
 		recoveryDetail = "연결이 끊겼어요. 저장된 진행을 확인하고 있어요."
 		if not state then speech.Text = recoveryDetail end
@@ -1086,6 +1516,7 @@ invoke = function(action, value)
 	end
 	if not result.ok then clearFeedback() end
 	if action == "get" and not result.ok then
+		recoveryStory = nil
 		startRecovery(requestScrollRevision, requestView)
 		recoveryDetail = result.message or "진행을 확인하지 못했어요. 다시 접속해 주세요."
 		if not state then speech.Text = recoveryDetail end
@@ -1104,6 +1535,22 @@ invoke = function(action, value)
 	local wasFound = action == "answer" and state and state.discovered[value.clue]
 	displayConfirmed = result.ok == true and type(result.state) == "table"
 	if result.state then state = result.state end
+	-- A rejected, missing or discontinuous revision cannot confirm continuity.
+	if customerStory and (not result.ok or not state or state.phase ~= "inspect"
+		or (state.itemId or "musicBox") ~= customerStory.itemId or state.day ~= customerStory.day
+		or type(previousVersion) ~= "number" or type(state.version) ~= "number" or state.version ~= previousVersion + 1) then
+		customerStory = nil
+	end
+	if action == "get" and result.ok and recoveryStory then
+		local saved = recoveryStory
+		recoveryStory = nil
+		if state and state.phase == "inspect" and type(result.storyToken) == "string"
+			and result.storyToken == saved.story.token and (state.itemId or "musicBox") == saved.story.itemId
+			and state.day == saved.story.day and type(state.version) == "number"
+			and type(saved.version) == "number" and state.version >= saved.version then
+			customerStory = saved.story
+		end
+	end
 	local clueResolved = selectedClue and state and result.state
 		and (state.phase ~= "inspect" or state.discovered[selectedClue])
 	if clueResolved then selectedClue = nil end
@@ -1173,6 +1620,15 @@ invoke = function(action, value)
 			end
 		end
 	end
+	if action == "start" and result.ok and previousPhase == "waiting" and state and state.phase == "inspect" then
+		local story = (state.itemId == nil or state.itemId == "musicBox") and "이 오르골 소리를 들으며 잠들곤 했어요."
+			or (state.itemId == "pocketWatch" and "이 시계는 소중한 약속을 떠올리게 해요." or nil)
+		if story then
+			customerStory = {text = story, itemId = state.itemId or "musicBox", day = state.day, token = type(result.storyToken) == "string" and result.storyToken ~= "" and result.storyToken or nil}
+			storySuffix = "\n" .. story
+			speech.Text ..= storySuffix
+		end
+	end
 	if action == "get" and result.ok then retainedSpeech = nil end
 	if action == "start" then
 		if result.ok and state and state.phase == "inspect" then
@@ -1230,12 +1686,23 @@ invoke = function(action, value)
 end
 decline.Activated:Connect(function()
 	if pending or recovering then return end
-	if selectedClue then selectedClue = nil render() focusContent() else invoke("decline") end
+	if selectedClue then
+		if dismissHelp then dismissHelp() end
+		selectedClue = nil render() focusContent()
+	else invoke("decline") end
 end)
 local function button(name, text, callback, accent)
 	local node = makeButton(actions, name, text, callback)
 	node.Size = UDim2.new(0.31, -6, 1, 0)
 	node.BackgroundColor3 = accent and palette.gold or palette.cream
+	if state and state.phase == "inspect" and not selectedClue then
+		local label = ({MarkTool = "표시", RepairTool = "자국", Negotiate = "가격"})[name]
+		if label then
+			local key = name == "MarkTool" and "mark" or name == "RepairTool" and "repair" or nil
+			if key then label ..= "\n" .. (not state.discovered[key] and "찾기" or state.disclosed[key] and "취소" or "공개") end
+			compactVisual(node, label, accent)
+		end
+	end
 	return node
 end
 restoredAction = function(actionsFrame, selectedName, selectedAnswerClue, clue)
@@ -1257,9 +1724,6 @@ render = function()
 		selectedName, selectedAnswerClue = selected.Name, selected:GetAttribute("AnswerClue")
 		if keyboardEntry then keyboardToken = keyboardEntry:suspend(selected) end
 		GuiService.SelectedObject = nil
-	elseif selected and state.phase ~= "inspect" and selected:IsDescendantOf(rotationControls) then
-		if stage.Visible and keyboardEntry then keyboardEntry:transfer(selected, close) end
-		GuiService.SelectedObject = stage.Visible and close or nil
 	end
 	for _, node in actions:GetChildren() do if node:IsA("GuiObject") then node:Destroy() end end
 		decline.Visible = state.phase == "inspect" or state.phase == "negotiate" or state.phase == "counter"
@@ -1279,7 +1743,7 @@ render = function()
 	found.Text = (state.discovered.mark and "★ 표시  " or "") .. (state.discovered.repair and "★ 자국" or "")
 	updateDisplay()
 	preview.Visible = state.phase == "inspect"
-	rotationControls.Visible = preview.Visible
+	if not preview.Visible and rotationMode then rotationMode:blur() end
 	if not preview.Visible then stopDrag() end
 	tip.Visible = state.phase == "inspect"
 	if state.phase == "inspect" then
@@ -1311,12 +1775,18 @@ render = function()
 				end
 			end
 		else
-			tip.Text = (watch and "오래된 회중시계" or "오르골") .. " · 상하좌우로 밀어서 돌려봐요 · 감정 점수는 가격에 영향이 없어요"
+			tip.Text = (watch and "오래된 회중시계" or "오르골") .. "\n밀어서 돌려봐요. 점수는 가격에 영향이 없어요."
+			local prices = Rules.priceInfo(state)
+			if state.discovered.repair then tip.Text = "자국 공개: 희망 가격 " .. string.format("%+d", prices.repair) .. "코인\n" .. tip.Text end
+			if state.discovered.mark then tip.Text = "표시 공개: 희망 가격 " .. string.format("%+d", prices.mark) .. "코인\n" .. tip.Text end
 			local function clue(key, name, initial, share)
 				local discovered, shared = state.discovered[key], state.disclosed[key]
-				local caption = not discovered and initial or (shared and (share .. " ✓") or (share .. " 알리기"))
+				local caption = not discovered and initial or (shared and (share .. " 공개 취소") or (share .. " 알리기"))
 				button(name, caption, function()
-					if discovered then invoke("disclose", key) else selectedClue = key render() focusContent() end
+					if discovered then invoke("disclose", key) else
+						if dismissHelp then dismissHelp() end
+						selectedClue = key render() focusContent()
+					end
 				end, shared)
 			end
 			clue("mark", "MarkTool", "표시 찾기", "표시")

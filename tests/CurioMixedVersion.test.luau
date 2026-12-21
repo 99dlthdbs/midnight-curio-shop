@@ -16,7 +16,7 @@ local function same(a, b)
     for key in pairs(b) do if a[key] == nil then return false end end
     return true
 end
-local saved, mode, now = nil, "normal", 0
+local saved, mode, now, tokenNumber = nil, "normal", 0, 0
 local store = {
     GetAsync = function() return clone(saved) end,
     UpdateAsync = function(_, _, callback)
@@ -38,8 +38,11 @@ local function makeServer(path, rules)
         Players = players, DataStoreService = {GetDataStore = function() return store end},
         ReplicatedStorage = {WaitForChild = function() return "rules" end},
         RunService = {IsStudio = function() return false end},
+        HttpService = {GenerateGUID = function() tokenNumber += 1 return "mixed-token-" .. tokenNumber end},
     }
+    local part = {Position = setmetatable({}, {__sub = function() return {Magnitude = 0} end}), IsA = function(_, kind) return kind == "BasePart" end}
     local env = {
+        workspace = {FindFirstChild = function() return {FindFirstChild = function() return part end} end},
         game = {GetService = function(_, name) return services[name] end},
         Instance = {new = function() remote = {}; return remote end},
         require = function() return rules end,
@@ -47,7 +50,7 @@ local function makeServer(path, rules)
         task = {spawn = function(fn, ...) fn(...) end},
     }
     luau.load(fs.readFile(path), {environment = env})()
-    local player = {UserId = 1}
+    local player = {UserId = 1, Character = {FindFirstChild = function() return part end, FindFirstChildOfClass = function() return {Health = 100} end}}
     return {
         join = function() added(player) end,
         leave = function() removed(player) end,
@@ -56,6 +59,7 @@ local function makeServer(path, rules)
 end
 local old = makeServer("tests/fixtures/LegacyCurioServer.luau", legacyRules)
 local new = makeServer("src/server/CurioServer.server.luau", currentRules)
+local otherNew = makeServer("src/server/CurioServer.server.luau", currentRules)
 local fallback = makeServer("tests/fixtures/CompatCurioServer.luau", compatibleRules)
 
 -- Both versions load the unchanged historical record before either server writes.
@@ -195,4 +199,25 @@ for _, phase in { "curio3:inspect", "curio2:bad", "curio2:curio2:inspect" } do
     assert(not new.call("get").ok and saved.phase == phase)
     new.leave()
 end
+-- Older response consumers ignore the additive token; neither state nor storage contains it.
+saved = currentRules.newState(true)
+new.join()
+local legacyRead = new.call("get")
+local legacyStart = new.call("start", nil, legacyRead.state.version)
+assert(legacyStart.ok and legacyStart.storyToken and legacyStart.state.storyToken == nil and saved.storyToken == nil)
+local legacyAnswer = new.call("answer", {clue = "mark", answer = "dot-diamond-dot"}, legacyStart.state.version)
+assert(legacyAnswer.ok and legacyAnswer.state.discovered.mark and legacyAnswer.state.version == 2)
+assert(new.call("get").storyToken == legacyStart.storyToken)
+otherNew.join()
+assert(otherNew.call("get").storyToken == nil, "another server cannot recover a session token from storage")
+otherNew.leave()
+new.leave()
+new.join()
+assert(new.call("get").storyToken == nil, "a loaded inspect record has no prior session token")
+new.leave()
+-- Older servers have no optional field and clients must treat it as unavailable.
+saved = legacyRules.newState()
+old.join()
+assert(old.call("get").storyToken == nil)
+old.leave()
 print("CurioMixedVersion: historical server, snapshot conflicts and fail-closed rollback passed in memory")

@@ -4,6 +4,19 @@ local luau = require("@lune/luau")
 local roblox = require("@lune/roblox")
 local Drag = require("../src/shared/CurioPreviewDrag")
 local source = fs.readFile("src/client/CurioClient.client.luau")
+assert(not source:find('rotationControls = Instance.new', 1, true), "direction buttons must not be created")
+local compactStart = assert(source:find("local function compactVisual(", 1, true))
+local compactEnd = assert(source:find("\nlocal start =", compactStart, true))
+local compactNode = {ZIndex = 1, attrs = {}, SetAttribute = function(self, key, value) self.attrs[key] = value end}
+local compactFace
+local compactEnv = {textLabel = function(_, _, label) compactFace = {Text = label} return compactFace end,
+	Vector2 = {new = function(x, y) return {X = x, Y = y} end},
+	UDim2 = {fromScale = function(x, y) return {x, y} end, fromOffset = function(x, y) return {x, y} end},
+	palette = {gold = 1, cream = 2}, rounded = function() end}
+local compactVisual = luau.load(source:sub(compactStart, compactEnd - 1) .. "\nreturn compactVisual", {environment = compactEnv})()
+compactVisual(compactNode, "표시", false)
+assert(compactNode.attrs.CompactVisual and compactNode.BackgroundTransparency == 1 and compactNode.TextTransparency == 1)
+assert(compactFace.Text == "표시" and compactFace.Size[1] == 32 and compactFace.Size[2] == 32)
 -- Exercise the real button's activation guard with signal doubles, not engine input.
 local buttonStart = assert(source:find("local function makeButton(", 1, true))
 local buttonEnd = assert(source:find("\nlocal start =", buttonStart, true))
@@ -74,11 +87,27 @@ local tipEnv = {tip = {}}
 local renderTip = luau.load("return function(watch) " .. tipLine .. " end", {environment = tipEnv})()
 for _, watch in { false, true } do
 	renderTip(watch)
-	assert(string.find(tipEnv.tip.Text, "상하좌우로 밀어서 돌려봐요", 1, true))
+	assert(string.find(tipEnv.tip.Text, "밀어서 돌려봐요", 1, true))
+	assert(string.find(tipEnv.tip.Text, "점수는 가격에 영향이 없어요", 1, true))
 	assert(string.find(tipEnv.tip.Text, watch and "오래된 회중시계" or "오르골", 1, true))
 end
+local tipStart = assert(source:find('tip.Text = (watch and ', 1, true))
+local tipEnd = assert(source:find('\n\t\t\tlocal function clue(', tipStart, true))
+local detailEnv = {tip = {}, Rules = rules}
+local showDetail = luau.load("return function(watch, state) " .. source:sub(tipStart, tipEnd - 1) .. " end", {environment = detailEnv})()
+local infoState = rules.newState(false)
+showDetail(false, infoState)
+assert(not detailEnv.tip.Text:find("표시 공개", 1, true) and not detailEnv.tip.Text:find("자국 공개", 1, true))
+infoState.discovered.mark, infoState.discovered.repair = true, true
+showDetail(true, infoState)
+assert(detailEnv.tip.Text:find("표시 공개: 희망 가격 +20코인", 1, true))
+assert(detailEnv.tip.Text:find("자국 공개: 희망 가격 -20코인", 1, true))
+assert(detailEnv.tip.Text:find("표시 공개: 희망 가격 +20코인", 1, true) == 1)
+infoState.discovered.mark = false
+showDetail(false, infoState)
+assert(detailEnv.tip.Text:find("자국 공개: 희망 가격 -20코인", 1, true) == 1)
 local clueFirst = assert(source:find("local function clueInstruction(", 1, true))
-local clueLast = assert(source:find("\nlocal function reflow()", clueFirst, true))
+local clueLast = assert(source:find("\nreflow = function()", clueFirst, true))
 local clueInstruction = luau.load(source:sub(clueFirst, clueLast - 1) .. "\nreturn clueInstruction", {environment = {isWatch = function(s) return s.watch end}})()
 for _, watch in { false, true } do
 	for _, clue in { "mark", "repairs" } do
@@ -91,7 +120,7 @@ for _, watch in { false, true } do
 	end
 end
 local fitFirst = assert(source:find("local function actionsFitWidth(", 1, true))
-local fitLast = assert(source:find("\nlocal function reflow()", fitFirst, true))
+local fitLast = assert(source:find("\nreflow = function()", fitFirst, true))
 local measuredWidth, injectedHeight = 0, 59
 local nodes = {}
 for _, label in { "표시 찾기", "자국 찾기", "가격 정하기 →", "● ◆ ●", "세 줄" } do
@@ -149,24 +178,26 @@ end
 setResizeBusy(false, false, false)
 resizeCallback()
 assert(resizeStage.CanvasPosition.Y ~= 74, "automatic refocus resumes after waiting")
-local function rotationResize(height, scroll, wasVisible)
+-- A resize restores the initial item only when the user has not scrolled or selected a control.
+local function compactResize(manual, busy, focused)
 	local callback
-	local stage = {Visible = true, AbsolutePosition = {Y = 60}, AbsoluteSize = {Y = height}, CanvasPosition = {Y = scroll}}
-	function stage:GetPropertyChangedSignal() return {Connect = function(_, fn) callback = fn end} end
-	local group = {}
-	local selected = {AbsolutePosition = {Y = 60 + 170 + 156 - scroll + (wasVisible and 0 or 300)}, AbsoluteSize = {Y = 44}, Position = {Y = {Offset = 156}}, IsDescendantOf = function(_, node) return node == group end}
-	local p = {previewTop = 170, previewBottom = 330, canvasHeight = 600, actionsTop = 400, speechTop = 62}
-	local env = {stage = stage, GuiService = {SelectedObject = selected}, rotationControls = group, Layout = layoutModule,
-		positions = p, lastViewportHeight = 260, pending = false, recovering = false, viewScrollRevision = 0, scrollRevision = 1,
-		speech = {TextSize = 16, Font = "GothamBold"}, reflow = function() end,
-		TextService = {GetTextSize = function() return {Y = 20} end}, Vector2 = {new = function(x, y) return {X = x, Y = y} end}}
+	local compactStage = {Visible = true, AbsoluteSize = {Y = 196}, CanvasPosition = {Y = 312}}
+	function compactStage:GetPropertyChangedSignal() return {Connect = function(_, fn) callback = fn end} end
+	local p = layoutModule.vertical(196, 42, 80, true, true, false, 40, false, 772)
+	local env = {stage = compactStage, Layout = layoutModule, positions = p, lastViewportHeight = 342,
+		GuiService = {SelectedObject = focused and {IsDescendantOf = function() return false end} or nil}, selectedClue = nil,
+		viewScrollRevision = 0, scrollRevision = manual and 1 or 0, pending = busy, recovering = false,
+		reflow = function() end, speech = {TextSize = 16, Font = "GothamBold"},
+		TextService = {GetTextSize = function() return {Y = 20} end},
+		Vector2 = {zero = {X = 0, Y = 0}, new = function(x, y) return {X = x, Y = y} end}}
 	luau.load(source:sub(resizeStart, resizeEnd - 1), {environment = env})()
 	callback()
-	return stage.CanvasPosition.Y
+	return compactStage.CanvasPosition.Y
 end
-assert(rotationResize(180, 160, true) == 190)
-assert(rotationResize(220, 130, true) == 150)
-assert(rotationResize(180, 160, false) == 160)
+assert(compactResize(false, false, false) == 0)
+assert(compactResize(true, false, false) == 312)
+assert(compactResize(false, true, false) == 312)
+assert(compactResize(false, false, true) == 312)
 local function signal()
 	local result = {}
 	function result:Connect(fn) self.fn = fn end
@@ -186,7 +217,7 @@ local env = {PreviewDrag = Drag, preview = preview, stage = stage, UserInputServ
 	Enum = {UserInputType = types, UserInputState = {Cancel = "cancel"}},
 	model = model, previewCamera = {CFrame = roblox.CFrame.new()}, CFrame = roblox.CFrame}
 local first = assert(source:find("local drag = PreviewDrag.new()", 1, true))
-local last = assert(source:find("\nrotationControls =", first, true))
+local last = assert(source:find("\nlocal rotationEntryName", first, true))
 luau.load(source:sub(first, last - 1), {environment = env})()
 local outside = {UserInputType = types.Touch, Position = {X = 130, Y = 30}}
 began:fire(outside)
@@ -253,62 +284,28 @@ ended:fire(mouse)
 assert(not stage.ScrollingEnabled)
 stage.ScrollingEnabled = true
 
+-- The confirmed item changes the actual model parent without sharing the previous preview.
+local renderStart = assert(source:find("render = function()", 1, true))
+local modelStart = assert(source:find("local watch = isWatch(state)", renderStart, true))
+local modelEnd = assert(source:find("\n\tfor _, mark in watch and watchRepairMarks", modelStart, true))
+local musicModel, watchModel, itemViewport = {}, {}, {}
+local modelEnv = {musicModel = musicModel, watchModel = watchModel, preview = itemViewport, stage = {Visible = true}, updateCounter = function() end,
+	isWatch = function(s) return s.itemId == "pocketWatch" end}
+local selectModel = luau.load("return function(state) " .. source:sub(modelStart, modelEnd - 1)
+	.. "\nreturn model end", {environment = modelEnv})()
+for _, item in {"musicBox", "pocketWatch", "musicBox"} do
+	local current = selectModel({itemId = item})
+	assert(current == (item == "pocketWatch" and watchModel or musicModel))
+	assert(current.Parent == itemViewport)
+	assert((current == watchModel and musicModel or watchModel).Parent == nil)
+end
+
 local drag = Drag.new()
 for _ = 1, 8 do
 	assert(drag:begin(touch, 0, 0))
 	local dx, dy = drag:move(touch, 180, 180, true)
 	assert(dx == 180 and dy == 180)
 	assert(drag:finish(touch))
-end
-
--- Run the real rotation button callbacks without binding any navigation keys.
-local rotationStart = assert(source:find("rotationControls =", 1, true))
-local rotationEnd = assert(source:find("\nlocal tip =", rotationStart, true))
-local buttons, rotationFrame = {}, {}
-local rotationPivot = roblox.CFrame.new(2, 3, 4)
-local rotationEnv = {
-	Instance = {new = function() return rotationFrame end},
-	makeButton = function(_, name, _, callback)
-		local button = {activate = callback}
-		buttons[name] = button
-		return button
-	end,
-	stage = {Visible = true}, preview = {Visible = true},
-	model = {GetPivot = function() return rotationPivot end, PivotTo = function(_, value) rotationPivot = value end},
-	previewCamera = {CFrame = roblox.CFrame.new()}, CFrame = roblox.CFrame,
-	UDim2 = {new = function(...) return {...} end, fromOffset = function(...) return {...} end},
-}
-local setRotationBusy = luau.load(source:sub(rotationStart, rotationEnd - 1) .. "\nreturn function(p, r) pending = p recovering = r end", {environment = rotationEnv})()
-rotationFrame.Visible = true
-local initialPivot = rotationPivot
-for _, spec in { {"RotateUp", roblox.Vector3.xAxis, -15}, {"RotateDown", roblox.Vector3.xAxis, 15}, {"RotateLeft", roblox.Vector3.yAxis, -15}, {"RotateRight", roblox.Vector3.yAxis, 15} } do
-	rotationPivot = initialPivot
-	buttons[spec[1]].activate()
-	local expected = roblox.CFrame.fromAxisAngle(spec[2], math.rad(spec[3])) * initialPivot.LookVector
-	assert((rotationPivot.LookVector - expected).Magnitude < 0.00001)
-end
-rotationPivot = initialPivot
-for _, pair in { {"RotateUp", "RotateDown"}, {"RotateLeft", "RotateRight"} } do
-	buttons[pair[1]].activate()
-	assert(rotationPivot ~= initialPivot and rotationPivot.Position == initialPivot.Position)
-	buttons[pair[2]].activate()
-	assert((rotationPivot.LookVector - initialPivot.LookVector).Magnitude < 0.00001)
-end
-for _ = 1, 24 do buttons.RotateRight.activate() end
-assert((rotationPivot.LookVector - initialPivot.LookVector).Magnitude < 0.00001)
-for _, busy in { {true, false}, {false, true} } do
-	setRotationBusy(busy[1], busy[2])
-	local before = rotationPivot
-	buttons.RotateUp.activate()
-	assert(rotationPivot == before)
-	setRotationBusy(false, false)
-end
-for _, hidden in {rotationEnv.stage, rotationEnv.preview, rotationFrame} do
-	hidden.Visible = false
-	local before = rotationPivot
-	buttons.RotateUp.activate()
-	assert(rotationPivot == before)
-	hidden.Visible = true
 end
 
 local selectionStart = assert(source:find("node.SelectionGained:Connect(function(direction)", 1, true))
@@ -323,15 +320,6 @@ scrollStage.Visible = false
 selectedNode.AbsolutePosition.Y = 760
 selectedCallback()
 assert(scrollStage.CanvasPosition.Y == 184)
-
-local groupStage = {Visible = true, AbsolutePosition = {Y = 60}, AbsoluteSize = {Y = 260}, CanvasPosition = {Y = 0}, CanvasSize = {Y = {Offset = 800}}}
-local group = {AbsolutePosition = {Y = 230}, AbsoluteSize = {Y = 200}}
-local groupPreview = {AbsolutePosition = {Y = 230}, AbsoluteSize = {Y = 160}}
-local groupNode = {AbsolutePosition = {Y = 386}, AbsoluteSize = {Y = 44}, SelectionGained = {Connect = function(_, fn) selectedCallback = fn end}, IsDescendantOf = function() return true end}
-luau.load(source:sub(selectionStart, selectionEnd - 1), {environment = {node = groupNode, stage = groupStage, rotationControls = group, preview = groupPreview, Vector2 = {new = function(x, y) return {X = x, Y = y} end}}})()
-selectedCallback()
-assert(groupStage.CanvasPosition.Y == 110)
-assert(170 >= groupStage.CanvasPosition.Y and 370 <= groupStage.CanvasPosition.Y + groupStage.AbsoluteSize.Y)
 
 local focusStart = assert(source:find("restoredAction = function(", 1, true))
 local focusEnd = assert(source:find("\nrender = function()", focusStart, true))

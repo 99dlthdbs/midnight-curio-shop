@@ -83,6 +83,20 @@ class ShopLayoutTest(unittest.TestCase):
         self.assertLess(math.dist(spawn, customer), prompt['MaxActivationDistance'])
         self.assertFalse(prompt['RequiresLineOfSight'])
 
+    def test_customer_face_faces_the_inspection_camera(self):
+        customer = self.world['Customer']
+        head = customer['Head']['$properties']
+        front = head['CFrame'][2] - head['Size'][2] / 2
+        for name in ('LeftEye', 'RightEye', 'Mouth'):
+            part = customer[name]['$properties']
+            self.assertTrue(part['Anchored'])
+            self.assertFalse(part['CanCollide'])
+            self.assertLess(part['CFrame'][2], front)
+            self.assertLess(abs(part['CFrame'][0] - head['CFrame'][0]), head['Size'][0] / 2)
+            self.assertLess(abs(part['CFrame'][1] - head['CFrame'][1]), head['Size'][1] / 2)
+        self.assertLess(customer['LeftEye']['$properties']['CFrame'][0], 0)
+        self.assertGreater(customer['RightEye']['$properties']['CFrame'][0], 0)
+
 
 if __name__ == '__main__':
     unittest.main()

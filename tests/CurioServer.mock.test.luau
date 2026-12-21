@@ -8,6 +8,13 @@ local function clone(x)
 	for k, v in x do out[k] = clone(v) end
 	return out
 end
+local function same(a, b)
+    if type(a) ~= type(b) then return false end
+    if type(a) ~= "table" then return a == b end
+    for key, value in pairs(a) do if not same(value, b[key]) then return false end end
+    for key in pairs(b) do if a[key] == nil then return false end end
+    return true
+end
 local added, removing, remote, stored, mode, now = nil, nil, nil, nil, "normal", 0
 local distance, customerPresent, studio = 0, true, false
 local rootPresent, humanoidPresent, health = true, true, 100
@@ -43,7 +50,9 @@ function store:UpdateAsync(_, callback)
 	if mode == "uncertain" then error("response lost after commit") end
 	return clone(stored)
 end
+local tokenSequence, failToken = 0, false
 local services = {
+    HttpService = {GenerateGUID = function() if failToken then error("unavailable") end tokenSequence += 1 return "token-" .. tokenSequence end},
 	Players = players,
 	DataStoreService = { GetDataStore = function() return store end },
 	ReplicatedStorage = { WaitForChild = function() return "rules" end },
@@ -432,4 +441,35 @@ assert(not callFor(player, "answer", { clue = "mark", answer = "star" }, 4).ok)
 removing(player)
 removing(other)
 studio = false
+-- A start token belongs to one live player session and never enters saved state.
+studio = false stored = nil added(player)
+local first = call("start", nil, 0)
+assert(first.ok and first.storyToken and stored.storyToken == nil and first.state.storyToken == nil)
+local tokenA, savedWithToken = first.storyToken, clone(stored)
+assert(call("get").storyToken == tokenA)
+assert(call("answer", {clue = "mark", answer = "dot-dot-diamond"}, 1).ok)
+assert(call("get").storyToken == tokenA)
+assert(call("decline", nil, 2).ok and call("get").storyToken == nil)
+assert(call("next", nil, 3).ok)
+local watch = call("start", nil, 4)
+assert(watch.ok and watch.storyToken ~= tokenA)
+assert(call("decline", nil, 5).ok and call("next", nil, 6).ok)
+local sameItemNewCustomer = call("start", nil, 7)
+assert(sameItemNewCustomer.ok and sameItemNewCustomer.state.itemId == "musicBox" and sameItemNewCustomer.state.day == first.state.day)
+assert(sameItemNewCustomer.storyToken ~= tokenA and stored.storyToken == nil)
+removing(player) added(player)
+assert(call("get").storyToken == nil, "reconnect must never resurrect an unsaved token")
+removing(player)
+studio = true added(player) added(other)
+local firstPlayer = callFor(player, "start", nil, 0)
+local secondPlayer = callFor(other, "start", nil, 0)
+assert(firstPlayer.storyToken ~= secondPlayer.storyToken)
+assert(callFor(player, "get").storyToken == firstPlayer.storyToken and callFor(other, "get").storyToken == secondPlayer.storyToken)
+removing(player) removing(other) studio = false
+stored = nil added(player) failToken = true
+local noToken = call("start", nil, 0)
+assert(noToken.ok and noToken.storyToken == nil and noToken.state.version == 1 and stored.version == 1)
+assert(same(first.state, noToken.state) and first.message == noToken.message and same(savedWithToken, stored), "token issuance must not change trade or saved snapshot")
+assert(call("get").ok and call("get").storyToken == nil)
+failToken = false removing(player)
 print("CurioServer: mocked persistence, replay, concurrency and rate limit passed")

@@ -5,11 +5,11 @@ local first = assert(string.find(source, "resizeFeedback = function()", 1, true)
 local last = assert(string.find(source, '\nfeedback:GetPropertyChangedSignal("AbsoluteSize")', first, true))
 local measuredHeight, measuredWidth, keyboardMeasuredHeight = 99.2, nil, 16
 local env = {
-    feedback = { Visible = true, AbsoluteSize = { X = 196 }, Size = { Y = { Offset = 42 } } },
+    feedback = { Visible = true, AbsoluteSize = { X = 196 }, Size = { X = { Offset = -178 }, Y = { Offset = 42 } } },
     feedbackText = { Text = "자국, 다시 살펴봐요!\n★ 별 표시 발견!\n손님: 별 모양을 찾았네요!", TextSize = 14, Font = "GothamBold" },
     feedbackNumber = 0, feedbackPersistent = false, noticeGuide = {},
     keyboardGuide = {Visible = false, Text = "F6: 선택 시도/해제", TextSize = 12, Font = "GothamBold", AbsoluteSize = {X = 196}, Size = {Y = {Offset = 24}}},
-    scrollHint = { Visible = false, AbsoluteSize = { X = 196 }, Size = { Y = { Offset = 42 } } },
+    scrollHint = { Visible = false, AbsoluteSize = { X = 196 }, Size = { X = { Offset = -178 }, Y = { Offset = 42 } } },
     scrollHintText = { Text = "복구 상태", TextSize = 14, Font = "GothamBold" },
     pending = false, statusMessage = "복구 상태",
     viewportMeasure = { AbsoluteSize = { Y = 200 } },
@@ -17,7 +17,7 @@ local env = {
     Layout = { headerHeight = 60 },
     Vector2 = { new = function(x, y) return { X = x, Y = y } end },
     UDim2 = {
-        new = function(_, _, _, y) return { Y = { Offset = y } } end,
+        new = function(_, x, _, y) return { X = { Offset = x }, Y = { Offset = y } } end,
         fromOffset = function(x, y) return { X = { Offset = x }, Y = { Offset = y } } end,
     },
     TextService = { GetTextSize = function(_, text, size, font, bounds)
@@ -47,6 +47,7 @@ local function check(viewportHeight, textHeight, expectedHeight)
     assert(env.stage.CanvasPosition == 178)
 end
 check(200, 99.2, 64)
+assert(env.feedback.Size.X.Offset == -178, "resizing must keep the help button clear")
 assert(measuredWidth == 184 and persistent())
 check(200, 170, 64)
 check(200, 230, 64)

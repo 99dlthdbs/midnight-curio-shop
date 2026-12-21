@@ -28,6 +28,7 @@ local positions = layout.vertical(342, 42, 80, true, true, false, 40, true)
 local stateSnapshot = {phase = "inspect", itemId = "musicBox", version = 1, discovered = {mark = false, repair = false}}
 local env = {
     stage = stage, Layout = layout, positions = positions, lastViewportHeight = 342, GuiService = {GuiNavigationEnabled = true},
+    UserInputService = {GetLastInputType = function() return "Keyboard" end}, isGamepadInput = function() return false end,
     keyboardGuide = {Visible = false, AbsoluteSize = {X = 196}, Size = {Y = {Offset = 24}}, TextSize = 12, Font = "GothamBold"},
     selectedClue = nil, viewScrollRevision = 0, scrollRevision = 0, viewEpoch = 1,
     pending = false, recovering = false, statusMessage = "", recoveryDetail = "", retainedSpeech = nil,
@@ -35,15 +36,16 @@ local env = {
     speech = {Text = "원래 안내", TextSize = 16, Font = "GothamBold"},
     Vector2 = {zero = {X = 0, Y = 0}, new = function(x, y) return {X = x, Y = y} end},
     TextService = {GetTextSize = function(_, text) return {Y = (text:find("F6:", 1, true) or text:find("선택 불가", 1, true)) and 16 or (text == longError and 300 or 32)} end},
-    UDim2 = {new = function(_, _, _, y) return {Y = {Offset = y}} end,
+    UDim2 = {new = function(_, x, _, y) return {X = {Offset = x}, Y = {Offset = y}} end,
         fromOffset = function(_, y) return {Y = {Offset = y}} end},
     viewportMeasure = {AbsoluteSize = {Y = 360}}, noticeGuide = {},
     task = {delay = function(delay, fn) if delay == 2 then table.insert(callbacks, fn) end end},
     os = {clock = function() return 0 end}, feedback = {}, feedbackText = {}, feedbackNumber = 0,
     feedbackPersistent = false, palette = {teal = 1, gold = 2},
     Rules = {saleSummary = function() return nil end},
-    setOpen = function() end, recoveryNotice = {}, longError = longError,
-    scrollHint = {AbsoluteSize = {X = 196}, Size = {Y = {Offset = 42}}},
+    setOpen = function() end, recoveryNotice = {}, help = {}, longError = longError,
+    scrollHint = {AbsoluteSize = {X = 196}, Position = {X = {Offset = 48}}, Size = {X = {Offset = -124}, Y = {Offset = 42}}},
+    scrollHintLimit = {MaxSize = {X = 10000}},
     scrollHintText = {TextSize = 14, Font = "GothamBold"},
     focusInitial = function() error("unexpected initial focus") end,
     focusMessage = function() error("unexpected message focus") end,
@@ -84,7 +86,7 @@ return function(kind, change)
         local measured = kind == "error-long" and 300 or 32
         assert(scrollHintText.Size.Y.Offset == measured)
         assert(scrollHint.CanvasSize.Y.Offset == measured + 12, "canvas=" .. tostring(scrollHint.CanvasSize.Y.Offset))
-        assert(scrollHint.Size.Y.Offset == (kind == "error-long" and 200 or 44))
+        assert(scrollHint.Size.Y.Offset == (kind == "error-long" and 224 or 44))
         assert(noticeGuide.Visible and noticeGuide.Text == (kind == "error-long" and "안내 안, 화면 옆 밀어 더 보기" or "화면 옆을 밀어 더 보기"))
         assert(stage.Position.Y.Offset >= noticeGuide.Position.Y.Offset + 20)
         local beforeRetry = stage.CanvasPosition.Y
