@@ -10,7 +10,7 @@ local restoreStart = assert(source:find("restoredAction = function(", 1, true))
 local restoreEnd = assert(source:find("\nrender = function()", restoreStart, true))
 local testedRestoreAction = luau.load(source:sub(restoreStart, restoreEnd - 1) .. "\nreturn restoredAction")()
 
-local function scenario(mode, checks)
+local function scenario(mode, checks, prelude)
     local now, queue, count = 0, {}, 0
     local initialFocusCount, contentFocusCount, messageFocusCount, arrivalCount = 0, 0, 0, 0
     local env = {
@@ -50,7 +50,12 @@ local function scenario(mode, checks)
         end
         now = finish
     end
-    luau.load(snippet .. "\nrender = function() end\n" .. checks, { environment = env })()
+    if prelude then
+        env.help = {FindFirstChild = function() return nil end}
+        env.stage.Visible = true
+    end
+    local program = prelude and ("local state, invoke, displayConfirmed\n" .. prelude .. "\n" .. string.sub(source, first, last - 1)) or snippet
+    luau.load(program .. "\nrender = function() end\n" .. checks, { environment = env })()
 end
 local waitingState = {phase = "waiting", itemId = "musicBox", discovered = {mark = false, repair = false}}
 local inspectState = {phase = "inspect", itemId = "musicBox", discovered = {mark = false, repair = false}}
@@ -649,7 +654,7 @@ local noticeEnd = assert(string.find(source, "local purse =", noticeStart, true)
 local noticeCode = string.sub(source, noticeStart, noticeEnd - 1)
 local noticeEnv = {
     stage = { Visible = true, CanvasSize = { Y = { Offset = 600 } }, AbsoluteSize = { Y = 260 } },
-    recovering = false, pending = false, statusMessage = "", recoveryNotice = {}, help = {}, scrollHint = {Size = {X = {Offset = -124}, Y = {Offset = 42}}}, scrollHintText = {}, feedback = {}, keyboardGuide = {}, GuiService = {GuiNavigationEnabled = true},
+    recovering = false, pending = false, statusMessage = "", recoveryNotice = {}, help = {}, scrollHint = {Size = {X = {Offset = -124}, Y = {Offset = 42}}}, scrollHintText = {}, feedback = {Size = {X = {Offset = -124}, Y = {Offset = 42}}}, keyboardGuide = {}, GuiService = {GuiNavigationEnabled = true},
     UDim2 = {new = function(_, x, _, y) return {X = {Offset = x}, Y = {Offset = y}} end},
     Vector2 = {zero = 0},
 }
@@ -659,6 +664,8 @@ luau.load(noticeCode .. [[
     state = {phase = "inspect"}
     updateHeaderNotice()
     assert(scrollHintText.Text == "손님: 이 물건 좀 봐 주실래요?" and help.Visible)
+    assert(feedback.Size.X.Offset == -178 and scrollHint.Size.X.Offset == -178)
+    assert(110 + 320 + feedback.Size.X.Offset <= 320 - 58, "discovery feedback must not overlap help")
     assert(keyboardGuide.Visible and keyboardGuide.Text == "F6: 선택 시도/해제")
     GuiService.GuiNavigationEnabled = false
     updateHeaderNotice()
@@ -668,6 +675,7 @@ luau.load(noticeCode .. [[
     feedback.Visible = true
     updateHeaderNotice()
     assert(not feedback.Visible and scrollHint.Visible and string.find(scrollHintText.Text, "처리하고 있어요", 1, true))
+    assert(not help.Visible and feedback.Size.X.Offset == -124)
     assert(keyboardGuide.Visible and keyboardGuide.Text == "F6: 닫기 선택 시도/해제")
     GuiService.GuiNavigationEnabled = false
     updateHeaderNotice()
@@ -720,21 +728,44 @@ clickEnv.stage.CanvasPosition = 100
 clickHandler()
 assert(clickEnv.stage.CanvasPosition == 100)
 
-local helpStart = assert(source:find("showHelp = function()", 1, true))
+local helpStart = assert(source:find("local helpPreviousSpeech, helpText", 1, true))
 local helpEnd = assert(source:find("\npreview =", helpStart, true))
+scenario(function(action, count)
+    if count == 1 or action == "get" then return {ok = true, state = {phase = "inspect", itemId = "musicBox", discovered = {mark = true, repair = false}, disclosed = {mark = false, repair = false}}} end
+    error("response lost")
+end, [[
+    invoke("get")
+    stage.Visible = true
+    speech.Text = "거래 대사"
+    showHelp()
+    assert(speech.Text:find("희망 가격", 1, true))
+    invoke("disclose", "mark")
+    assert(recovering and retainedSpeech == "거래 대사" and speech.Text == "거래 대사")
+    advance(2)
+    assert(not recovering and speech.Text == "거래 대사")
+]], source:sub(helpStart, helpEnd - 1))
 local helpFocus = 0
-local helpEnv = {stage = {Visible = true}, state = {phase = "inspect", disclosed = {mark = false, repair = false}}, speech = {}, Rules = rules,
+local helpFace = {}
+local helpEnv = {stage = {Visible = true}, state = {phase = "inspect", disclosed = {mark = false, repair = false}}, speech = {Text = "원래 대사"}, Rules = rules,
+    help = {FindFirstChild = function() return helpFace end},
     focusMessage = function() helpFocus += 1 end}
-local showHelp, setHelpBusy = luau.load(source:sub(helpStart, helpEnd - 1)
-    .. "\nreturn showHelp, function(value) pending = value end", {environment = helpEnv})()
+local showHelp, dismissHelp, setHelpBusy = luau.load(source:sub(helpStart, helpEnd - 1)
+    .. "\nreturn showHelp, dismissHelp, function(value) pending = value end", {environment = helpEnv})()
 showHelp()
 assert(helpEnv.speech.Text:find("희망 가격 +20코인", 1, true))
 assert(helpEnv.speech.Text:find("희망 가격 -20코인", 1, true))
 assert(helpEnv.speech.Text:find("취소", 1, true) and helpEnv.speech.Text:find("점수는 가격에 영향이 없어요", 1, true))
 assert(helpFocus == 1)
+assert(helpFace.Text == "닫기")
+showHelp()
+assert(helpEnv.speech.Text == "원래 대사" and helpFace.Text == "?")
+showHelp()
+helpEnv.speech.Text = "새 오류 안내"
+dismissHelp()
+assert(helpEnv.speech.Text == "새 오류 안내", "closing help must not overwrite newer messages")
 setHelpBusy(true)
 showHelp()
-assert(helpFocus == 1)
+assert(helpFocus == 2 and helpEnv.speech.Text == "새 오류 안내")
 print("CurioClient: initial and recovery deadlines passed")
 
 -- A watch reaction follows only the confirmed first answer, never a recovery snapshot.

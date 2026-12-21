@@ -141,6 +141,7 @@ close.Size = UDim2.fromOffset(88, 44)
 close.ZIndex = 10
 close.Visible = false
 local showHelp
+local dismissHelp
 local help = makeButton(gui, "AppraisalHelp", "도움말", function() if showHelp then showHelp() end end)
 help.AnchorPoint = Vector2.new(1, 0)
 help.Position = UDim2.new(1, -14, 0, 12)
@@ -262,6 +263,9 @@ updateHeaderNotice = function()
 	help.Visible = stage.Visible and state ~= nil and state.phase == "inspect" and not pending and not recovering
 	local hintWidth = help.Visible and -178 or -124
 	if scrollHint.Size.X.Offset ~= hintWidth then scrollHint.Size = UDim2.new(1, hintWidth, 0, scrollHint.Size.Y.Offset) end
+	if feedback and feedback.Size and feedback.Size.X.Offset ~= hintWidth then
+		feedback.Size = UDim2.new(1, hintWidth, 0, feedback.Size.Y.Offset)
+	end
 	local noticeText = pending and "처리하고 있어요. 잠시 기다려 주세요."
 		or (statusMessage ~= "" and statusMessage or (state and state.phase == "inspect"
 			and "손님: 이 물건 좀 봐 주실래요?" or "옆 여백을 밀어 더 봐요"))
@@ -299,16 +303,32 @@ rounded(speech)
 speech.TextSize = 16
 recoveryNotice.Activated:Connect(function()
 	if recovering and stage.Visible then
+		if dismissHelp then dismissHelp() end
 		speech.Text = recoveryDetail
 		if focusMessage then focusMessage() else stage.CanvasPosition = Vector2.zero end
 	end
 end)
+local helpPreviousSpeech, helpText
+dismissHelp = function()
+	if helpPreviousSpeech == nil then return end
+	if speech.Text == helpText then speech.Text = helpPreviousSpeech end
+	helpPreviousSpeech, helpText = nil, nil
+	help.Text = "도움말"
+	local face = help:FindFirstChild("CompactFace")
+	if face then face.Text = "?" end
+end
 showHelp = function()
 	if not stage.Visible or not state or state.phase ~= "inspect" or pending or recovering then return end
+	if helpPreviousSpeech ~= nil then dismissHelp() return end
 	local prices = Rules.priceInfo(state)
-	speech.Text = "표시 공개: 희망 가격 " .. string.format("%+d", prices.mark) .. "코인\n"
+	helpPreviousSpeech = speech.Text
+	helpText = "표시 공개: 희망 가격 " .. string.format("%+d", prices.mark) .. "코인\n"
 		.. "수선 자국 공개: 희망 가격 " .. string.format("%+d", prices.repair) .. "코인\n"
 		.. "감정 중 다시 눌러 공개를 취소할 수 있어요. 점수는 가격에 영향이 없어요."
+	speech.Text = helpText
+	help.Text = "도움말 닫기"
+	local face = help:FindFirstChild("CompactFace")
+	if face then face.Text = "닫기" end
 	if focusMessage then focusMessage() end
 end
 
@@ -657,6 +677,7 @@ end)
 local function setOpen(open)
 	if open and arrival:isActive() then arrival:finish(false) end
 	if not open and keyboardEntry then keyboardEntry:cancel() end
+	if not open and dismissHelp then dismissHelp() end
 	if not open and rotationMode then rotationMode:blur() end
 	stopDrag()
 	viewEpoch += 1
@@ -835,7 +856,7 @@ resizeFeedback = function()
 		keyboardGuide.Position = UDim2.fromOffset(110, keyboardTop)
 		headerHeight = math.max(headerHeight, keyboardTop + keyboardHeight + 4)
 	end
-	if activeNotice and activeNotice.Size.Y.Offset ~= height then activeNotice.Size = UDim2.new(1, -124, 0, height) end
+	if activeNotice and activeNotice.Size.Y.Offset ~= height then activeNotice.Size = UDim2.new(1, activeNotice.Size.X.Offset, 0, height) end
 	if stage.Position.Y.Offset ~= headerHeight then stage.Position = UDim2.fromOffset(0, headerHeight) end
 	if stage.Size.Y.Offset ~= -headerHeight then stage.Size = UDim2.new(1, 0, 1, -headerHeight) end
 end
@@ -1136,6 +1157,7 @@ task.delay(15, function()
 	if not initializationFinished and not waitingExpired then stopWaiting(true) end
 end)
 local function startRecovery(requestScrollRevision, requestView)
+	if dismissHelp then dismissHelp() end
 	if not recovering and state then retainedSpeech = speech.Text end
 	if not recovering and state then recoveryScrollRevision, recoveryView = requestScrollRevision, requestView end
 	if not recovering and initializationFinished then
@@ -1149,6 +1171,7 @@ local function startRecovery(requestScrollRevision, requestView)
 end
 invoke = function(action, value)
 	if waitingExpired or pending or (recovering and action ~= "get") then return end
+	if dismissHelp then dismissHelp() end
 	if not feedbackIsReaction or action == "get" or action == "next" then clearFeedback() end
 	local priorReaction = feedbackIsReaction
 	local initialRequest = action == "get" and state == nil
@@ -1350,7 +1373,10 @@ invoke = function(action, value)
 end
 decline.Activated:Connect(function()
 	if pending or recovering then return end
-	if selectedClue then selectedClue = nil render() focusContent() else invoke("decline") end
+	if selectedClue then
+		if dismissHelp then dismissHelp() end
+		selectedClue = nil render() focusContent()
+	else invoke("decline") end
 end)
 local function button(name, text, callback, accent)
 	local node = makeButton(actions, name, text, callback)
@@ -1359,7 +1385,8 @@ local function button(name, text, callback, accent)
 	if state and state.phase == "inspect" and not selectedClue then
 		local label = ({MarkTool = "표시", RepairTool = "자국", Negotiate = "가격"})[name]
 		if label then
-			if name == "MarkTool" and state.disclosed.mark or name == "RepairTool" and state.disclosed.repair then label ..= "✓" end
+			local key = name == "MarkTool" and "mark" or name == "RepairTool" and "repair" or nil
+			if key then label ..= "\n" .. (not state.discovered[key] and "찾기" or state.disclosed[key] and "취소" or "공개") end
 			compactVisual(node, label, accent)
 		end
 	end
@@ -1441,9 +1468,12 @@ render = function()
 			if state.discovered.repair then tip.Text ..= "\n자국 공개: 희망 가격 " .. string.format("%+d", prices.repair) .. "코인" end
 			local function clue(key, name, initial, share)
 				local discovered, shared = state.discovered[key], state.disclosed[key]
-				local caption = not discovered and initial or (shared and (share .. " ✓") or (share .. " 알리기"))
+				local caption = not discovered and initial or (shared and (share .. " 공개 취소") or (share .. " 알리기"))
 				button(name, caption, function()
-					if discovered then invoke("disclose", key) else selectedClue = key render() focusContent() end
+					if discovered then invoke("disclose", key) else
+						if dismissHelp then dismissHelp() end
+						selectedClue = key render() focusContent()
+					end
 				end, shared)
 			end
 			clue("mark", "MarkTool", "표시 찾기", "표시")
