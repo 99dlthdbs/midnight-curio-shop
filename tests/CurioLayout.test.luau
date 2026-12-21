@@ -112,8 +112,12 @@ for _, dimensions in { {772, 196}, {568, 196}, {390, 342}, {360, 520}, {320, 196
 	assert(p.actionsTop >= 0 and p.actionsTop + p.actionsHeight <= height)
 	if p.sideTools then
 		assert(width * 0.2 >= 44 and p.actionsHeight >= 3 * 44 + 2 * 8)
-		assert(0.4 + 0.7 / 2 < 0.88 - 0.2 / 2)
+		local center, span = layout.previewFirstColumns(true)
+		assert(center == 0.5 and center + span / 2 < 0.88 - 0.2 / 2)
+		assert(width * span >= p.previewBottom - p.previewTop, "the preview must not be made narrower than tall")
 	else
+		local center, span = layout.previewFirstColumns(false)
+		assert(center == 0.5 and span == 0.9)
 		assert(p.actionsTop >= p.previewBottom and width * 0.96 * 0.31 - 6 >= 44)
 	end
 	local explained = layout.vertical(height, 42, 80, true, true, false, 80, false, width, true)

@@ -10,6 +10,10 @@ function Layout.columns(sideBySide)
 	return 0.5, 0.7, 0.5, 0.96
 end
 
+function Layout.previewFirstColumns(sideTools)
+	return 0.5, sideTools and 0.54 or 0.9
+end
+
 -- Heights here are measured text boxes, including padding.
 function Layout.vertical(viewportHeight, purseHeight, speechHeight, showPreview, showControls, showingClue, tipHeight, sideBySide, viewportWidth, needsPriceGuidance)
 	tipHeight = tipHeight or 40
@@ -45,7 +49,7 @@ function Layout.vertical(viewportHeight, purseHeight, speechHeight, showPreview,
 	-- Keep the item in view first when a short screen cannot fit the full panel.
 	if showPreview and not showingClue and (viewportHeight <= 500 or (viewportWidth and viewportWidth <= 500)) then
 		local portrait = viewportWidth and viewportWidth < 600 and viewportHeight >= 320
-		local previewTop = portrait and math.min(220, viewportHeight * 0.32) or math.min(56, math.max(8, viewportHeight * 0.17))
+		local previewTop = portrait and math.min(220, viewportHeight * 0.32) or math.min(80, math.max(8, viewportHeight * 0.25))
 		previewTop = math.min(previewTop, math.max(0, viewportHeight - 80))
 		local sideTools = (viewportWidth or 0) >= 600 and viewportHeight >= 160 and not needsPriceGuidance
 		local reserved = sideTools and 8 or 52

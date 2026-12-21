@@ -209,7 +209,10 @@ connectKeyboard(UserInputService.LastInputTypeChanged, function(inputType)
 end)
 connectKeyboard(UserInputService.TextBoxFocused, function() keyboardEntry:cancel() end)
 connectKeyboard(GuiService.MenuOpened, function() keyboardEntry:cancel() end)
-connectKeyboard(GuiService:GetPropertyChangedSignal("SelectedObject"), function() keyboardEntry:selectionChanged() end)
+connectKeyboard(GuiService:GetPropertyChangedSignal("SelectedObject"), function()
+	keyboardEntry:selectionChanged()
+	if updateHeaderNotice then updateHeaderNotice() end
+end)
 connectKeyboard(GuiService:GetPropertyChangedSignal("GuiNavigationEnabled"), function()
 	if not GuiService.GuiNavigationEnabled then
 		keyboardEntry:cancel()
@@ -226,7 +229,8 @@ gui.Destroying:Connect(disposeKeyboard)
 script.Destroying:Connect(disposeKeyboard)
 local scrollHint = Instance.new("ScrollingFrame")
 scrollHint.Name = "ScrollHint"
-scrollHint.Position = UDim2.fromOffset(110, 12)
+scrollHint.AnchorPoint = Vector2.new(0.5, 0)
+scrollHint.Position = UDim2.new(0.5, 48, 0, 12)
 scrollHint.Size = UDim2.new(1, -124, 0, 42)
 scrollHint.BackgroundColor3 = palette.cream
 scrollHint.BorderSizePixel = 0
@@ -237,6 +241,9 @@ scrollHint.Visible = false
 scrollHint.ZIndex = 10
 scrollHint.Parent = gui
 rounded(scrollHint)
+local scrollHintLimit = Instance.new("UISizeConstraint")
+scrollHintLimit.MaxSize = Vector2.new(10000, 10000)
+scrollHintLimit.Parent = scrollHint
 local scrollHintText = textLabel(scrollHint, "Text", "옆 여백을 밀어 더 봐요")
 scrollHintText.Position = UDim2.fromOffset(4, 6)
 scrollHintText.Size = UDim2.new(1, -12, 0, 0)
@@ -265,15 +272,23 @@ updateHeaderNotice = function()
 	help.Visible = stage.Visible and state ~= nil and state.phase == "inspect" and not pending and not recovering
 	local hintWidth = help.Visible and -178 or -124
 	if scrollHint.Size.X.Offset ~= hintWidth then scrollHint.Size = UDim2.new(1, hintWidth, 0, scrollHint.Size.Y.Offset) end
+	local hintCenter = help.Visible and 21 or 48
+	if scrollHint.Position.X.Offset ~= hintCenter then scrollHint.Position = UDim2.new(0.5, hintCenter, 0, 12) end
+	local compactGreeting = state and state.phase == "inspect" and statusMessage == "" and not pending and not recovering
+	local maxHintWidth = compactGreeting and 360 or 10000
+	if scrollHintLimit.MaxSize.X ~= maxHintWidth then scrollHintLimit.MaxSize = Vector2.new(maxHintWidth, 10000) end
 	if feedback and feedback.Size and feedback.Size.X.Offset ~= hintWidth then
 		feedback.Size = UDim2.new(1, hintWidth, 0, feedback.Size.Y.Offset)
 	end
 	local noticeText = pending and "처리하고 있어요. 잠시 기다려 주세요."
 		or (statusMessage ~= "" and statusMessage or (state and state.phase == "inspect"
-			and "손님: 이 물건 좀 봐 주실래요?" or "옆 여백을 밀어 더 봐요"))
+			and "이거 봐 주실래요?" or "옆 여백을 밀어 더 봐요"))
 	local gamepad = isGamepadInput(UserInputService:GetLastInputType())
-	keyboardGuide.Visible = stage.Visible and state ~= nil
 	local helpPrices = helpReading and state and state.phase == "inspect" and not pending and not recovering and Rules.priceInfo(state)
+	local selected = GuiService.SelectedObject
+	local ownSelection = selected and (selected == close or selected == help or selected == recoveryNotice
+		or selected == stage or selected == preview or selected:IsDescendantOf(stage))
+	keyboardGuide.Visible = stage.Visible and state ~= nil and (helpPrices or pending or recovering or ownSelection) and true or false
 	keyboardGuide.Text = helpPrices and ("공개: 표시 " .. string.format("%+d", helpPrices.mark) .. ", 자국 " .. string.format("%+d", helpPrices.repair) .. "코인")
 		or rotationMode and rotationMode:isActive() and (gamepad and "A/B: 끝내기" or "I 위, K 아래, J 왼쪽, L 오른쪽\nEsc/Enter: 끝내기")
 		or preview and GuiService.SelectedObject == preview and (gamepad and "A: 돌리기" or "Enter: 돌리기")
@@ -352,7 +367,7 @@ showHelp = function()
 	helpText = "표시 공개: 희망 가격 " .. string.format("%+d", prices.mark) .. "코인\n"
 		.. "수선 자국 공개: 희망 가격 " .. string.format("%+d", prices.repair) .. "코인\n"
 		.. "감정 중 다시 눌러 공개를 취소할 수 있어요. 점수는 가격에 영향이 없어요.\n"
-		.. "물건 선택 후 Enter: 돌리기. I 위, K 아래, J 왼쪽, L 오른쪽. Esc 또는 Enter: 끝내기."
+		.. "F6: 선택 시작/해제. 물건 선택 후 Enter: 돌리기. I 위, K 아래, J 왼쪽, L 오른쪽. Esc 또는 Enter: 끝내기."
 	speech.Text = helpText
 	help.Text = "도움말 닫기"
 	local face = help:FindFirstChild("CompactFace")
@@ -532,7 +547,7 @@ previewCamera.CFrame = CFrame.lookAt(Vector3.new(6, 4.5, 7), Vector3.zero)
 previewCamera.Parent = preview
 preview.CurrentCamera = previewCamera
 local previewDirection = Vector3.new(6, 4.5, 7).Unit
-local previewMinimumDistance = Vector3.new(6, 4.5, 7).Magnitude
+local previewMinimumDistance = 0
 local function fitPreviewCamera()
 	local size = preview.AbsoluteSize
 	local distance = CameraFit.distance(size.X, size.Y, previewCamera.FieldOfView, 3.2, previewMinimumDistance)
@@ -935,7 +950,7 @@ local function reflow()
 	positions = Layout.vertical(height, purseHeight, speechHeight, preview.Visible, decline.Visible or found.Visible, selectedClue ~= nil, tipHeight, sideBySide, width, needsPriceGuidance)
 	purse.Position = UDim2.new(1, -14, 0, positions.purseTop or 12)
 	if positions.previewFirst then
-		previewX, previewWidth = positions.sideTools and 0.4 or 0.5, positions.sideTools and 0.7 or 0.9
+		previewX, previewWidth = Layout.previewFirstColumns(positions.sideTools)
 		if positions.sideTools then actionsX, actionsWidth = 0.88, 0.2 end
 	end
 	speech.Position = UDim2.new(0.5, 0, 0, positions.speechTop)

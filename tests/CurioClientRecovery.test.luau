@@ -660,9 +660,9 @@ local noticeEnd = assert(string.find(source, "local purse =", noticeStart, true)
 local noticeCode = string.sub(source, noticeStart, noticeEnd - 1)
 local noticeEnv = {
     stage = { Visible = true, CanvasSize = { Y = { Offset = 600 } }, AbsoluteSize = { Y = 260 } },
-    recovering = false, pending = false, statusMessage = "", recoveryNotice = {}, help = {}, scrollHint = {Size = {X = {Offset = -124}, Y = {Offset = 42}}}, scrollHintText = {}, feedback = {Size = {X = {Offset = -124}, Y = {Offset = 42}}}, keyboardGuide = {}, GuiService = {GuiNavigationEnabled = true},
-    UDim2 = {new = function(_, x, _, y) return {X = {Offset = x}, Y = {Offset = y}} end},
-    Vector2 = {zero = 0},
+    recovering = false, pending = false, statusMessage = "", recoveryNotice = {}, help = {}, scrollHint = {Position = {X = {Scale = 0.5, Offset = 48}}, Size = {X = {Scale = 1, Offset = -124}, Y = {Offset = 42}}}, scrollHintLimit = {MaxSize = {X = 10000}}, scrollHintText = {}, feedback = {Size = {X = {Offset = -124}, Y = {Offset = 42}}}, keyboardGuide = {}, GuiService = {GuiNavigationEnabled = true},
+    UDim2 = {new = function(xs, x, ys, y) return {X = {Scale = xs, Offset = x}, Y = {Scale = ys, Offset = y}} end},
+    Vector2 = {zero = 0, new = function(x, y) return {X = x, Y = y} end},
     UserInputService = {GetLastInputType = function() return "Keyboard" end},
     isGamepadInput = function(input) return input == "Gamepad1" end,
     Rules = rules,
@@ -672,13 +672,20 @@ luau.load(noticeCode .. [[
     assert(scrollHint.Visible and not recoveryNotice.Visible)
     state = {phase = "inspect"}
     updateHeaderNotice()
-    assert(scrollHintText.Text == "손님: 이 물건 좀 봐 주실래요?" and help.Visible)
+    assert(scrollHintText.Text == "이거 봐 주실래요?" and help.Visible)
+    assert(scrollHintLimit.MaxSize.X == 360 and scrollHint.Position.X.Offset == 21)
+    for _, width in {320, 360, 772, 1200} do
+        local center = width * scrollHint.Position.X.Scale + scrollHint.Position.X.Offset
+        local bubbleWidth = math.min(scrollHintLimit.MaxSize.X, width * scrollHint.Size.X.Scale + scrollHint.Size.X.Offset)
+        assert(center - bubbleWidth / 2 >= 102 and center + bubbleWidth / 2 <= width - 58)
+        assert(bubbleWidth <= 360)
+    end
     assert(feedback.Size.X.Offset == -178 and scrollHint.Size.X.Offset == -178)
     assert(110 + 320 + feedback.Size.X.Offset <= 320 - 58, "discovery feedback must not overlap help")
-    assert(keyboardGuide.Visible and keyboardGuide.Text == "F6: 선택 시도/해제")
+    assert(not keyboardGuide.Visible and keyboardGuide.Text == "F6: 선택 시도/해제")
     preview = {} GuiService.SelectedObject = preview
     updateHeaderNotice()
-    assert(keyboardGuide.Text == "Enter: 돌리기")
+    assert(keyboardGuide.Visible and keyboardGuide.Text == "Enter: 돌리기")
     rotationMode = {isActive = function() return true end}
     updateHeaderNotice()
     assert(keyboardGuide.Text:find("I 위, K 아래, J 왼쪽, L 오른쪽", 1, true))
@@ -716,7 +723,8 @@ luau.load(noticeCode .. [[
     assert(scrollHintText.Text == statusMessage and scrollHint.CanvasPosition == 0)
     feedback.Visible = true
     updateHeaderNotice()
-    assert(feedback.Visible and not scrollHint.Visible and keyboardGuide.Visible and keyboardGuide.Text == "F6: 선택 시도/해제")
+    assert(feedback.Visible and not scrollHint.Visible and not keyboardGuide.Visible and keyboardGuide.Text == "F6: 선택 시도/해제")
+    assert(scrollHintLimit.MaxSize.X == 10000, "status messages must not be width limited")
     -- A short stage can show the disclosure row with the tip above the viewport.
     -- The fixed price help remains available even while discovery feedback is shown.
     stage.AbsoluteSize.Y = 96
@@ -730,7 +738,7 @@ luau.load(noticeCode .. [[
     updateHeaderNotice()
     assert(keyboardGuide.Text == "공개: 표시 +20, 자국 -20코인")
     assert(stage.CanvasPosition.Y == 482, "the fixed price guidance must not change the scroll")
-    local helpSelection = {}
+    local helpSelection = {IsDescendantOf = function() return false end}
     GuiService.SelectedObject = helpSelection
     stage.AbsoluteSize.Y = 140
     updateHeaderNotice()

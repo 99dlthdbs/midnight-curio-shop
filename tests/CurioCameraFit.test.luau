@@ -46,8 +46,11 @@ local camera = {FieldOfView = 50}
 luau.load(source:sub(cameraStart, cameraEnd - 1), {environment = {preview = viewport, previewCamera = camera,
     Vector3 = roblox.Vector3, CFrame = roblox.CFrame, CameraFit = fit}})()
 local original = camera.CFrame.Position.Magnitude
+local oldMinimum = math.sqrt(6 * 6 + 4.5 * 4.5 + 7 * 7)
+assert(original < oldMinimum * 0.8, "the new framing should enlarge both items")
+assert(original * math.sin(math.rad(25)) >= 3.2 - 0.000001, "rotated model corners must stay in frame")
 viewport.AbsoluteSize = {X = 80, Y = 200}
 resize()
 assert(camera.CFrame.Position.Magnitude > original)
-assert(math.abs(camera.CFrame.Position.Magnitude - fit.distance(80, 200, 50, 3.2, minimum)) < 0.0001)
+assert(math.abs(camera.CFrame.Position.Magnitude - fit.distance(80, 200, 50, 3.2, 0)) < 0.0001)
 print("CurioCameraFit: item bounds and aspect ratio framing passed with geometry doubles")

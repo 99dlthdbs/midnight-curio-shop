@@ -44,7 +44,8 @@ local env = {
     feedbackPersistent = false, palette = {teal = 1, gold = 2},
     Rules = {saleSummary = function() return nil end},
     setOpen = function() end, recoveryNotice = {}, help = {}, longError = longError,
-    scrollHint = {AbsoluteSize = {X = 196}, Size = {X = {Offset = -124}, Y = {Offset = 42}}},
+    scrollHint = {AbsoluteSize = {X = 196}, Position = {X = {Offset = 48}}, Size = {X = {Offset = -124}, Y = {Offset = 42}}},
+    scrollHintLimit = {MaxSize = {X = 10000}},
     scrollHintText = {TextSize = 14, Font = "GothamBold"},
     focusInitial = function() error("unexpected initial focus") end,
     focusMessage = function() error("unexpected message focus") end,
@@ -85,7 +86,7 @@ return function(kind, change)
         local measured = kind == "error-long" and 300 or 32
         assert(scrollHintText.Size.Y.Offset == measured)
         assert(scrollHint.CanvasSize.Y.Offset == measured + 12, "canvas=" .. tostring(scrollHint.CanvasSize.Y.Offset))
-        assert(scrollHint.Size.Y.Offset == (kind == "error-long" and 200 or 44))
+        assert(scrollHint.Size.Y.Offset == (kind == "error-long" and 224 or 44))
         assert(noticeGuide.Visible and noticeGuide.Text == (kind == "error-long" and "안내 안, 화면 옆 밀어 더 보기" or "화면 옆을 밀어 더 보기"))
         assert(stage.Position.Y.Offset >= noticeGuide.Position.Y.Offset + 20)
         local beforeRetry = stage.CanvasPosition.Y
