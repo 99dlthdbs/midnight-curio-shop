@@ -114,13 +114,16 @@ end
 
 -- The customer line survives local clue selection and confirmed answers, but not recovery or a different transaction.
 for _, item in {"musicBox", "pocketWatch"} do
-    local waiting = {phase = "waiting", itemId = item, day = 4, discovered = {mark = false, repair = false}, disclosed = {mark = false, repair = false}}
-    local inspect = {phase = "inspect", itemId = item, day = 4, discovered = {mark = false, repair = false}, disclosed = {mark = false, repair = false}}
-    local other = {phase = "inspect", itemId = item == "musicBox" and "pocketWatch" or "musicBox", day = 4, discovered = {mark = false, repair = false}, disclosed = {mark = false, repair = false}}
+    local waiting = {phase = "waiting", itemId = item, day = 4, version = 1, discovered = {mark = false, repair = false}, disclosed = {mark = false, repair = false}}
+    local inspect = {phase = "inspect", itemId = item, day = 4, version = 2, discovered = {mark = false, repair = false}, disclosed = {mark = false, repair = false}}
+    local other = {phase = "inspect", itemId = item == "musicBox" and "pocketWatch" or "musicBox", day = 4, version = 4, discovered = {mark = false, repair = false}, disclosed = {mark = false, repair = false}}
     scenario(function(action, count)
         if count == 1 then return {ok = true, state = waiting} end
         if count == 2 then return {ok = true, state = inspect, message = "물건을 살펴보세요."} end
-        if count == 3 then return {ok = true, state = inspect, message = "다시 살펴봐요."} end
+        if count == 3 then
+            local answered = table.clone(inspect) answered.version = 3
+            return {ok = true, state = answered, message = "다시 살펴봐요."}
+        end
         return {ok = true, state = other, message = "새 물건"}
     end, [[
         invoke("get") invoke("start")
@@ -991,13 +994,168 @@ for _, item in {"musicBox", "pocketWatch"} do
         assert(speech.Text:find("물건을 살펴보세요.", 1, true))
     ]], source:sub(helpStart, helpEnd - 1))
 end
--- Reading again remains local after an answer, including while result feedback is visible.
+-- A lost answer never restores a story merely because item, day and revision resemble the old customer.
 for _, item in {"musicBox", "pocketWatch"} do
-    local waiting = {phase = "waiting", itemId = item, day = 3, discovered = {mark = false, repair = false}, disclosed = {mark = false, repair = false}}
-    local inspect = {phase = "inspect", itemId = item, day = 3, discovered = {mark = false, repair = false}, disclosed = {mark = false, repair = false}}
+    local waiting = {phase = "waiting", itemId = item, day = 3, version = 10, discovered = {mark = false, repair = false}, disclosed = {mark = false, repair = false}}
+    local inspect = {phase = "inspect", itemId = item, day = 3, version = 11, discovered = {mark = false, repair = false}, disclosed = {mark = false, repair = false}}
+    local recovered = {phase = "inspect", itemId = item, day = 3, version = 12, discovered = {mark = true, repair = false}, disclosed = {mark = false, repair = false}}
     scenario(function(action, count)
         if count == 1 then return {ok = true, state = waiting} end
-        return {ok = true, state = inspect, message = action == "start" and "살펴보세요." or "다시 살펴봐요."}
+        if action == "start" then return {ok = true, state = inspect, message = "살펴보세요."} end
+        if action == "answer" then error("lost response after server commit") end
+        return {ok = true, state = recovered}
+    end, [[
+        invoke("get") invoke("start")
+        local story = customerStory.text
+        selectedClue = "mark"
+        invoke("answer", {clue = "mark", answer = "star"})
+        assert(recovering and customerStory == nil and not retainedSpeech:find(story, 1, true))
+        showHelp() assert(not helpPanel.Visible)
+        advance(2)
+        assert(not recovering and state.version == 12 and customerStory == nil)
+        showHelp() assert(helpPanel.Visible and not helpPanelText.Text:find(story, 1, true))
+    ]], source:sub(helpStart, helpEnd - 1))
+end
+
+-- Even the same item and day do not establish that a rejected or discontinuous response belongs to the same customer.
+for _, item in {"musicBox", "pocketWatch"} do
+    for _, mode in {"conflict", "jump", "missing", "day"} do
+        local waiting = {phase = "waiting", itemId = item, day = 3, version = 10, discovered = {mark = false, repair = false}, disclosed = {mark = false, repair = false}}
+        local inspect = {phase = "inspect", itemId = item, day = 3, version = 11, discovered = {mark = false, repair = false}, disclosed = {mark = false, repair = false}}
+        local changed = table.clone(inspect)
+        changed.version = mode == "conflict" and 12 or mode == "jump" and 15 or mode == "day" and 12 or nil
+        if mode == "day" then changed.day = 4 end
+        scenario(function(action, count)
+            if count == 1 then return {ok = true, state = waiting} end
+            if count == 2 then return {ok = true, state = inspect, message = "살펴보세요."} end
+            return {ok = mode ~= "conflict", state = changed, message = "상태가 바뀌었어요."}
+        end, [[
+            invoke("get") invoke("start") assert(customerStory)
+            invoke("answer", {clue = "mark", answer = "star"})
+            assert(customerStory == nil, "uncertain continuity must fail closed")
+        ]])
+    end
+end
+
+-- A response arriving after the deadline cannot resurrect an earlier story.
+for _, item in {"musicBox", "pocketWatch"} do
+    local waiting = {phase = "waiting", itemId = item, day = 3, version = 10, discovered = {mark = false, repair = false}, disclosed = {mark = false, repair = false}}
+    local inspect = {phase = "inspect", itemId = item, day = 3, version = 11, discovered = {mark = false, repair = false}, disclosed = {mark = false, repair = false}}
+    scenario(function(action, count)
+        if count == 1 then return {ok = true, state = waiting} end
+        if count == 2 then return {ok = true, state = inspect, message = "살펴보세요."} end
+        coroutine.yield()
+        local late = table.clone(inspect) late.version = 12
+        return {ok = true, state = late}
+    end, [[
+        invoke("get") invoke("start") assert(customerStory)
+        local request = coroutine.create(function() invoke("answer", {clue = "mark", answer = "star"}) end)
+        assert(coroutine.resume(request) and pending)
+        advance(15)
+        assert(waitingExpired and recovering and customerStory == nil)
+        assert(coroutine.resume(request))
+        assert(waitingExpired and recovering and customerStory == nil and state.version == 11)
+    ]])
+end
+
+-- Restore only a live session token after confirmed recovery.
+for _, item in {"musicBox", "pocketWatch"} do
+    for _, mode in {"match", "mismatch", "missing", "oldserver", "phase", "version", "item", "day", "getfailure"} do
+        local waiting = {phase = "waiting", itemId = item, day = 3, version = 10, discovered = {mark = false, repair = false}, disclosed = {mark = false, repair = false}}
+        local inspect = {phase = "inspect", itemId = item, day = 3, version = 11, discovered = {mark = false, repair = false}, disclosed = {mark = false, repair = false}}
+        local recovered = table.clone(inspect)
+        recovered.version = mode == "version" and 10 or 12
+        recovered.phase = mode == "phase" and "closed" or "inspect"
+        recovered.itemId = mode == "item" and (item == "musicBox" and "pocketWatch" or "musicBox") or item
+        recovered.day = mode == "day" and 4 or 3
+        scenario(function(action, count)
+            if count == 1 then return {ok = true, state = waiting} end
+            if action == "start" then return {ok = true, state = inspect, storyToken = mode ~= "oldserver" and "session-A" or nil, message = "살펴보세요."} end
+            if action == "answer" then error("response lost") end
+            if mode == "getfailure" then return {ok = false, message = "다시 접속해 주세요."} end
+            local token = mode == "mismatch" and "session-B" or "session-A"
+            if mode == "missing" then token = nil end
+            return {ok = true, state = recovered, storyToken = token}
+        end, [[
+            invoke("get") invoke("start")
+            local story = customerStory.text
+            invoke("answer", {clue = "mark", answer = "star"})
+            assert(recovering and customerStory == nil and not retainedSpeech:find(story, 1, true))
+            showHelp() assert(not helpPanel.Visible)
+            invoke("answer", {clue = "mark", answer = "star"}) assert(calls() == 3)
+            advance(2)
+            local mode = ]] .. string.format("%q", mode) .. [[
+            if mode == "match" then
+                assert(not recovering and customerStory and customerStory.text == story)
+                showHelp() assert(helpPanel.Visible and helpPanelText.Text:find(story, 1, true))
+            else assert(customerStory == nil, mode) end
+        ]], source:sub(helpStart, helpEnd - 1))
+    end
+end
+
+-- Correct, incorrect and disclosure writes can lose their replies without losing a confirmed story.
+for _, item in {"musicBox", "pocketWatch"} do
+    for _, kind in {"correct", "incorrect", "disclose"} do
+        local waiting = {phase = "waiting", itemId = item, day = 3, version = 10, discovered = {mark = false, repair = false}, disclosed = {mark = false, repair = false}}
+        local before = {phase = "inspect", itemId = item, day = 3, version = 11, discovered = {mark = kind == "disclose", repair = false}, disclosed = {mark = false, repair = false}}
+        local after = {phase = "inspect", itemId = item, day = 3, version = 12, discovered = {mark = kind ~= "incorrect", repair = false}, disclosed = {mark = kind == "disclose", repair = false}}
+        scenario(function(action, count)
+            if count == 1 then return {ok = true, state = waiting} end
+            if count == 2 then return {ok = true, state = before, storyToken = "same-session", message = "살펴보세요."} end
+            if action == "get" then return {ok = true, state = after, storyToken = "same-session"} end
+            error("reply lost after commit")
+        end, [[
+            invoke("get") invoke("start")
+            local story = customerStory.text
+            local kind = ]] .. string.format("%q", kind) .. [[
+            if kind == "disclose" then invoke("disclose", "mark")
+            else invoke("answer", {clue = "mark", answer = kind == "correct" and "star" or "circle"}) end
+            assert(recovering and customerStory == nil and not retainedSpeech:find(story, 1, true))
+            advance(2)
+            assert(not recovering and customerStory and customerStory.text == story and state.version == 12)
+            showHelp()
+            assert(helpPanelText.Text:find(story, 1, true) and helpPanelText.Text:find("표시 공개 +20코인", 1, true))
+        ]], source:sub(helpStart, helpEnd - 1))
+    end
+end
+
+-- A stale delayed get cannot restore a token after the recovery deadline.
+scenario(function(action, count)
+    local waiting = {phase = "waiting", itemId = "musicBox", day = 3, version = 10, discovered = {mark = false, repair = false}, disclosed = {mark = false, repair = false}}
+    local inspect = {phase = "inspect", itemId = "musicBox", day = 3, version = 11, discovered = {mark = false, repair = false}, disclosed = {mark = false, repair = false}}
+    if count == 1 then return {ok = true, state = waiting} end
+    if count == 2 then return {ok = true, state = inspect, storyToken = "session-A", message = "살펴보세요."} end
+    if action == "answer" then error("lost answer") end
+    coroutine.yield()
+    return {ok = true, state = inspect, storyToken = "session-A"}
+end, [[
+    invoke("get") invoke("start")
+    invoke("answer", {clue = "mark", answer = "star"})
+    local retry = coroutine.create(function() invoke("get") end)
+    assert(coroutine.resume(retry) and pending and recovering)
+    advance(15)
+    assert(waitingExpired and customerStory == nil)
+    assert(coroutine.resume(retry) and customerStory == nil and waitingExpired)
+]])
+-- A start whose response was lost never manufactures a story from the recovery token.
+scenario(function(action, count)
+    if count == 1 then return {ok = true, state = {phase = "waiting", itemId = "musicBox", day = 3, version = 10, discovered = {mark = false, repair = false}}} end
+    if action == "start" then error("lost start response") end
+    return {ok = true, storyToken = "session-A", state = {phase = "inspect", itemId = "musicBox", day = 3, version = 11, discovered = {mark = false, repair = false}}}
+end, [[
+    invoke("get") invoke("start") assert(recovering and customerStory == nil)
+    advance(2) assert(not recovering and customerStory == nil)
+]])
+
+-- Reading again remains local after an answer, including while result feedback is visible.
+for _, item in {"musicBox", "pocketWatch"} do
+    local waiting = {phase = "waiting", itemId = item, day = 3, version = 1, discovered = {mark = false, repair = false}, disclosed = {mark = false, repair = false}}
+    local inspect = {phase = "inspect", itemId = item, day = 3, version = 2, discovered = {mark = false, repair = false}, disclosed = {mark = false, repair = false}}
+    scenario(function(action, count)
+        if count == 1 then return {ok = true, state = waiting} end
+        if action == "start" then return {ok = true, state = inspect, message = "살펴보세요."} end
+        local answered = table.clone(inspect) answered.version = 3
+        return {ok = true, state = answered, message = "다시 살펴봐요."}
     end, [[
         invoke("get") invoke("start")
         local story = customerStory.text

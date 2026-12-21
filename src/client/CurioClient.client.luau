@@ -1403,14 +1403,14 @@ syncFeedbackVisibility = function()
 	updateHeaderNotice()
 end
 local render, restoredAction
-local storySuffix
+local storySuffix, recoveryStory
 local requestNumber = 0
 local initializationFinished, waitingExpired = false, false
 local recoveryNumber = 0
 local recoveryScrollRevision, recoveryView
 local activeFocusWatch
 local function stopWaiting(initial)
-	customerStory = nil
+	customerStory, recoveryStory = nil, nil
 	if activeFocusWatch then activeFocusWatch:Disconnect() activeFocusWatch = nil end
 	clearFeedback()
 	requestNumber += 1
@@ -1429,6 +1429,9 @@ task.delay(15, function()
 	if not initializationFinished and not waitingExpired then stopWaiting(true) end
 end)
 local function startRecovery(requestScrollRevision, requestView)
+	if not recovering and customerStory and type(customerStory.token) == "string" and state then
+		recoveryStory = {story = customerStory, version = state.version}
+	end
 	customerStory = nil
 	if dismissHelp then dismissHelp() end
 	focusContextRevision = (focusContextRevision or 0) + 1
@@ -1458,6 +1461,7 @@ invoke = function(action, value)
 	local initialRequest = action == "get" and state == nil
 	local previousPhase = state and state.phase
 	local previousItemId, previousDay = state and state.itemId, state and state.day
+	local previousVersion = state and state.version
 	local previousExpected = state and (previousPhase == "negotiate" or previousPhase == "counter") and Rules.priceInfo(state).expected
 	local previousCounter = state and state.counter
 	local previousMoney = state and state.money
@@ -1502,6 +1506,7 @@ invoke = function(action, value)
 	pending = false
 	if not success or type(result) ~= "table" or (result.ok == true and type(result.state) ~= "table") then
 		clearFeedback()
+		if action == "get" then recoveryStory = nil end
 		startRecovery(requestScrollRevision, requestView)
 		recoveryDetail = "연결이 끊겼어요. 저장된 진행을 확인하고 있어요."
 		if not state then speech.Text = recoveryDetail end
@@ -1511,6 +1516,7 @@ invoke = function(action, value)
 	end
 	if not result.ok then clearFeedback() end
 	if action == "get" and not result.ok then
+		recoveryStory = nil
 		startRecovery(requestScrollRevision, requestView)
 		recoveryDetail = result.message or "진행을 확인하지 못했어요. 다시 접속해 주세요."
 		if not state then speech.Text = recoveryDetail end
@@ -1529,8 +1535,21 @@ invoke = function(action, value)
 	local wasFound = action == "answer" and state and state.discovered[value.clue]
 	displayConfirmed = result.ok == true and type(result.state) == "table"
 	if result.state then state = result.state end
-	if customerStory and (not state or state.phase ~= "inspect" or (state.itemId or "musicBox") ~= customerStory.itemId or state.day ~= customerStory.day) then
+	-- A rejected, missing or discontinuous revision cannot confirm continuity.
+	if customerStory and (not result.ok or not state or state.phase ~= "inspect"
+		or (state.itemId or "musicBox") ~= customerStory.itemId or state.day ~= customerStory.day
+		or type(previousVersion) ~= "number" or type(state.version) ~= "number" or state.version ~= previousVersion + 1) then
 		customerStory = nil
+	end
+	if action == "get" and result.ok and recoveryStory then
+		local saved = recoveryStory
+		recoveryStory = nil
+		if state and state.phase == "inspect" and type(result.storyToken) == "string"
+			and result.storyToken == saved.story.token and (state.itemId or "musicBox") == saved.story.itemId
+			and state.day == saved.story.day and type(state.version) == "number"
+			and type(saved.version) == "number" and state.version >= saved.version then
+			customerStory = saved.story
+		end
 	end
 	local clueResolved = selectedClue and state and result.state
 		and (state.phase ~= "inspect" or state.discovered[selectedClue])
@@ -1605,7 +1624,7 @@ invoke = function(action, value)
 		local story = (state.itemId == nil or state.itemId == "musicBox") and "이 오르골 소리를 들으며 잠들곤 했어요."
 			or (state.itemId == "pocketWatch" and "이 시계는 소중한 약속을 떠올리게 해요." or nil)
 		if story then
-			customerStory = {text = story, itemId = state.itemId or "musicBox", day = state.day}
+			customerStory = {text = story, itemId = state.itemId or "musicBox", day = state.day, token = type(result.storyToken) == "string" and result.storyToken ~= "" and result.storyToken or nil}
 			storySuffix = "\n" .. story
 			speech.Text ..= storySuffix
 		end
