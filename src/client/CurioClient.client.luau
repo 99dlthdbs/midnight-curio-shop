@@ -1561,13 +1561,13 @@ invoke = function(action, value)
 		if not feedbackIsReaction then
 			feedbackIsReaction = watchReaction
 			feedbackText.Text = watchReaction and watchReactionText
-				or (correct and (value.clue == "mark" and "★ 표시 발견!" or "★ 고친 자국 발견!") or "다시 살펴봐요!")
+				or (correct and (value.clue == "mark" and "★ 표시 발견!" or "★ 고친 자국 발견!") or "↻ 다시 살펴보고 골라요!")
 			feedback.BackgroundColor3 = correct and palette.teal or palette.gold
 			feedback.CanvasPosition = Vector2.zero
-			feedbackRemaining = watchReaction and 5 or 2.5
+			feedbackRemaining = 5
 		else
 			local clueName = value.clue == "mark" and "표시" or "자국"
-			local resultText = correct and (clueName .. " 발견!") or (clueName .. ", 다시 살펴봐요!")
+			local resultText = correct and ("★ " .. clueName .. " 발견!") or ("↻ " .. clueName .. ", 다시 살펴보고 골라요!")
 			feedbackText.Text = resultText .. "\n" .. watchReactionText
 			feedback.BackgroundColor3 = correct and palette.teal or palette.gold
 			feedback.CanvasPosition = Vector2.zero

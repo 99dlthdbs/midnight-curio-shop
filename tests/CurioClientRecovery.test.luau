@@ -1489,16 +1489,46 @@ end, [[
     invoke("answer", {clue = "repair", answer = "1"})
     assert(feedback.Visible and feedback.CanvasPosition == 0 and stage.CanvasPosition == 488)
     assert(contentFocusCalls() == focusBefore)
-    assert(feedbackText.Text == "자국, 다시 살펴봐요!\n★ 별 표시 발견!\n손님: 별 모양을 찾았네요!")
+    assert(feedbackText.Text == "↻ 자국, 다시 살펴보고 골라요!\n★ 별 표시 발견!\n손님: 별 모양을 찾았네요!")
     assert(feedback.BackgroundColor3 == palette.gold)
     feedback.CanvasPosition = 23
     invoke("answer", {clue = "repair", answer = "3"})
     assert(feedback.Visible and feedback.CanvasPosition == 0 and state.discovered.repair)
-    assert(feedbackText.Text == "자국 발견!\n★ 별 표시 발견!\n손님: 별 모양을 찾았네요!")
+    assert(feedbackText.Text == "★ 자국 발견!\n★ 별 표시 발견!\n손님: 별 모양을 찾았네요!")
     assert(feedback.BackgroundColor3 == palette.teal)
     invoke("answer", {clue = "repair", answer = "3"})
     assert(not feedback.Visible and statusMessage == "이미 찾은 단서예요.")
 ]])
+-- Both items and clues keep the answer choices after repeated misses and show
+-- a distinct discovery only after the server confirms the correct retry.
+for _, item in {"musicBox", "pocketWatch"} do
+    for _, clue in {"mark", "repair"} do
+        local before = {phase = "inspect", itemId = item, discovered = {mark = false, repair = false}}
+        local after = {phase = "inspect", itemId = item, discovered = {mark = clue == "mark", repair = clue == "repair"}}
+        scenario(function(_, count)
+            return {ok = true, state = count < 4 and before or after}
+        end, [[
+            invoke("get")
+            stage.Visible = true
+            selectedClue = ]] .. string.format("%q", clue) .. [[
+            invoke("answer", {clue = selectedClue, answer = "wrong"})
+            assert(selectedClue and feedback.Visible and feedbackText.Text == "↻ 다시 살펴보고 골라요!")
+            advance(4.9)
+            assert(feedback.Visible)
+            invoke("answer", {clue = selectedClue, answer = "wrong"})
+            advance(4.9)
+            assert(feedback.Visible and selectedClue)
+            invoke("answer", {clue = selectedClue, answer = "correct"})
+            assert(selectedClue == nil and state.discovered[]] .. string.format("%q", clue) .. [[])
+            assert(feedback.Visible and string.find(feedbackText.Text, "발견!", 1, true))
+            assert(not string.find(feedbackText.Text, "다시", 1, true))
+            advance(4.9)
+            assert(feedback.Visible)
+            advance(0.1)
+            assert(not feedback.Visible and state.discovered[]] .. string.format("%q", clue) .. [[])
+        ]])
+    end
+end
 -- Other items keep their ordinary clue feedback.
 scenario(function(action, count)
     local before = {phase = "inspect", itemId = "musicBox", discovered = {mark = false, repair = false}}
@@ -1528,7 +1558,7 @@ end, [[
     advance(10)
     stage.Visible = true
     syncFeedbackVisibility()
-    assert(feedback.Visible and string.find(feedbackText.Text, "자국, 다시 살펴봐요!", 1, true))
+    assert(feedback.Visible and string.find(feedbackText.Text, "↻ 자국, 다시 살펴보고 골라요!", 1, true))
 ]])
 scenario(function(action, count)
     if count == 1 then return {ok = true, state = watchBefore} end
@@ -1572,7 +1602,7 @@ end, [[
     advance(4.9)
     invoke("answer", {clue = "repair", answer = "1"})
     advance(4.9)
-    assert(feedback.Visible and string.find(feedbackText.Text, "자국, 다시 살펴봐요!", 1, true))
+    assert(feedback.Visible and string.find(feedbackText.Text, "↻ 자국, 다시 살펴보고 골라요!", 1, true))
     advance(0.1)
     assert(not feedback.Visible)
 ]])
