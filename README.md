@@ -25,7 +25,7 @@
 
 ## 시제품 실행
 
-Roblox Studio와 [Rojo CLI](https://rojo.space/docs/v7/getting-started/installation/)를 준비합니다.
+Roblox Studio와 [Rojo CLI](https://rojo.space/docs/v7/getting-started/installation/) 7.7.1을 준비합니다. 이전 버전 7.4.4는 이 프로젝트의 LightingStyle과 PrioritizeLightingQuality를 인식하지 못합니다. Lighting 속성은 파일에 명시되어 있어야 하며, syncback 후에는 빌드 산출물의 세 속성을 확인하세요 ([rbx-dom 이슈](https://github.com/rojo-rbx/rbx-dom/issues/637)). CI는 XML과 별도 판독기로 이를 검사합니다.
 
 ```sh
 rojo build default.project.json -o midnight-curio-prototype.rbxlx
