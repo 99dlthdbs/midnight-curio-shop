@@ -30,7 +30,7 @@ local palette = {
 }
 local pending, recovering = false, false
 local helpReading = false
-local state, invoke, stage, preview, keyboardEntry, updateHeaderNotice, recoveryNotice, focusMessage, rotationMode, helpPanel
+local state, invoke, stage, preview, keyboardEntry, updateHeaderNotice, recoveryNotice, focusMessage, rotationMode, helpPanel, reflow, stopDrag
 local scrollRevision, initialScrollRevision, viewScrollRevision, viewEpoch = 0, nil, nil, 0
 local displayConfirmed = false
 local arrivalMessage = "손님: 안녕하세요! 이 물건 좀 봐 주실래요?"
@@ -185,6 +185,7 @@ local function resizeHelpPanel()
 	helpPanel.CanvasSize = UDim2.fromOffset(0, height + 12)
 end
 helpPanel:GetPropertyChangedSignal("AbsoluteSize"):Connect(resizeHelpPanel)
+helpPanel:GetPropertyChangedSignal("AbsoluteSize"):Connect(function() if helpReading and reflow then reflow() end end)
 helpPanelText:GetPropertyChangedSignal("Text"):Connect(resizeHelpPanel)
 keyboardEntry = KeyboardEntry.new({
 	getSelected = function() return GuiService.SelectedObject end,
@@ -221,6 +222,13 @@ local function isGamepadInput(inputType)
 	return string.find(tostring(inputType), "Gamepad", 1, true) ~= nil
 end
 connectKeyboard(UserInputService.InputBegan, function(input, processed)
+	local selected = GuiService.SelectedObject
+	local helpBack = input.KeyCode == Enum.KeyCode.Escape or input.KeyCode == Enum.KeyCode.ButtonB
+	if helpReading and helpBack and not processed and not GuiService.MenuIsOpen
+		and UserInputService:GetFocusedTextBox() == nil and not keyboardModifierDown()
+		and (selected == help or selected == helpPanel) then
+		if dismissHelp then dismissHelp() end
+	end
 	if input.UserInputType == Enum.UserInputType.Keyboard then
 		if input.KeyCode == Enum.KeyCode.F6 then
 			local blocked = processed or keyboardModifierDown()
@@ -364,22 +372,25 @@ local helpText
 dismissHelp = function()
 	if not helpReading then return end
 	helpReading = false
-	helpPanel.Visible = false
-	if GuiService.SelectedObject == helpPanel then
+	local panelOwnedSelection = GuiService.SelectedObject == helpPanel
+	if panelOwnedSelection then
 		local target = stage.Visible and help.Visible and help.Selectable and help
 			or (stage.Visible and close.Visible and close.Selectable and close or nil)
 		if target and keyboardEntry then keyboardEntry:transfer(helpPanel, target) end
 		GuiService.SelectedObject = target
 	end
+	helpPanel.Visible = false
 	help.Text = "가격 도움말"
 	local face = help:FindFirstChild("CompactFace")
 	if face then face.Text = "가격\n도움" end
+	if reflow then reflow() end
 	if updateHeaderNotice then updateHeaderNotice() end
 end
 showHelp = function()
 	if not stage.Visible or not state or state.phase ~= "inspect" or pending or recovering then return end
 	if helpReading then dismissHelp() return end
 	if rotationMode then rotationMode:exit() end
+	if stopDrag then stopDrag() end
 	local prices = Rules.priceInfo(state)
 	helpReading = true
 	helpText = "손님 희망가\n표시 공개 " .. string.format("%+d", prices.mark) .. "코인\n"
@@ -392,6 +403,7 @@ showHelp = function()
 	help.Text = "도움말 닫기"
 	local face = help:FindFirstChild("CompactFace")
 	if face then face.Text = "닫기" end
+	if reflow then reflow() end
 	if updateHeaderNotice then updateHeaderNotice() end
 end
 
@@ -568,7 +580,7 @@ preview:GetPropertyChangedSignal("AbsoluteSize"):Connect(fitPreviewCamera)
 fitPreviewCamera()
 local drag = PreviewDrag.new()
 local dragInput, previousScrollingEnabled
-local function stopDrag()
+stopDrag = function()
 	drag:cancel()
 	dragInput = nil
 	if previousScrollingEnabled ~= nil then
@@ -947,7 +959,7 @@ local function actionsFitWidth(width)
 	end
 	return true
 end
-local function reflow()
+reflow = function()
 	local width, height = stage.AbsoluteSize.X, stage.AbsoluteSize.Y
 	if width < 1 or height < 1 then return end
 	local purseWidth = math.max(1, math.min(400, width - 130))
@@ -967,6 +979,12 @@ local function reflow()
 	if positions.previewFirst then
 		previewX, previewWidth = Layout.previewFirstColumns(positions.sideTools)
 		if positions.sideTools then actionsX, actionsWidth = 0.88, 0.2 end
+	end
+	if helpReading then
+		local panelWidth = helpPanel.AbsoluteSize.X
+		if panelWidth <= 0 then panelWidth = math.clamp(width * 0.2, 108, 160) end
+		local panelLeft = helpPanel.AbsolutePosition.X - stage.AbsolutePosition.X
+		previewX, previewWidth = Layout.avoidHelpPanel(width, previewX, previewWidth, panelLeft + panelWidth)
 	end
 	speech.Position = UDim2.new(0.5, 0, 0, positions.speechTop)
 	speech.Size = UDim2.fromOffset(speechWidth, speechHeight)

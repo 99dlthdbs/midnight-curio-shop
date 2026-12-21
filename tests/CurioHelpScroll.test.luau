@@ -6,8 +6,13 @@ local first = assert(source:find("local helpText\n", 1, true))
 local last = assert(source:find("\npreview =", first, true))
 local function run(change)
     local stage = {Visible = true, CanvasPosition = {X = 0, Y = 15}}
-    local info = {Visible = false, CanvasPosition = {X = 0, Y = 9}}
     local gui = {SelectedObject = {}}
+    local infoValues = {Visible = false, CanvasPosition = {X = 0, Y = 9}}
+    local info
+    info = setmetatable({}, {__index = infoValues, __newindex = function(_, key, value)
+        if key == "Visible" and not value and gui.SelectedObject == info then gui.SelectedObject = {Name = "Decline"} end
+        infoValues[key] = value
+    end})
     local updates, transfers = 0, 0
     local env = {stage = stage, helpPanel = info, helpPanelText = {}, GuiService = gui,
         state = {phase = "inspect", disclosed = {mark = false, repair = false}}, speech = {Text = "기존 대사"}, Rules = rules,
@@ -67,5 +72,29 @@ local center, width = layout.previewFirstColumns(true)
 for _, viewportWidth in {600, 772, 1200} do
     local panelRight = 12 + math.clamp(viewportWidth * 0.2, 108, 160)
     assert(panelRight < viewportWidth * (center - width / 2), "the panel must not cover the landscape preview hit area")
+end
+for _, viewportWidth in {240, 320, 360, 568, 600, 772, 1200} do
+    local panelRight = 12 + math.clamp(viewportWidth * 0.2, 108, 160)
+    for _, old in {{0.5, 0.9}, {0.5, 0.54}, {0.25, 0.44}, {0.5, 0.7}} do
+        local x, span = layout.avoidHelpPanel(viewportWidth, old[1], old[2], panelRight)
+        if span > 0 then
+            assert((x - span / 2) * viewportWidth >= panelRight + 8 - 0.0001)
+            assert((x + span / 2) * viewportWidth <= viewportWidth + 0.0001)
+        end
+    end
+end
+for _, viewportWidth in {240, 320, 360, 568, 600, 772} do
+    for _, discovered in {false, true} do
+        for _, clue in {false, true} do
+            local side = layout.useSideBySide(viewportWidth, 196, true, clue)
+            local p = layout.vertical(196, 42, 80, true, true, clue, 80, side, viewportWidth, discovered)
+            local x, span = layout.columns(side)
+            if p.previewFirst then x, span = layout.previewFirstColumns(p.sideTools) end
+            local panelRight = 12 + math.clamp(viewportWidth * 0.2, 108, 160)
+            local safeX, safeSpan = layout.avoidHelpPanel(viewportWidth, x, span, panelRight)
+            assert(safeSpan * viewportWidth >= 44, "preview input must remain usable for each actual layout")
+            assert((safeX - safeSpan / 2) * viewportWidth >= panelRight + 8 - 0.0001)
+        end
+    end
 end
 print("CurioHelpScroll: independent panel preserves stage, speech and focus with doubles")

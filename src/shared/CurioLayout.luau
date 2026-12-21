@@ -14,6 +14,14 @@ function Layout.previewFirstColumns(sideTools)
 	return 0.5, sideTools and 0.54 or 0.9
 end
 
+function Layout.avoidHelpPanel(width, center, span, panelRight)
+	if width <= 0 then return center, span end
+	local right = math.min(width, (center + span / 2) * width)
+	local left = math.max(0, (center - span / 2) * width, panelRight + 8)
+	if left >= right then return 1, 0 end
+	return (left + right) / (2 * width), (right - left) / width
+end
+
 -- Heights here are measured text boxes, including padding.
 function Layout.vertical(viewportHeight, purseHeight, speechHeight, showPreview, showControls, showingClue, tipHeight, sideBySide, viewportWidth, needsPriceGuidance)
 	tipHeight = tipHeight or 40

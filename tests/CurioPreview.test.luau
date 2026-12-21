@@ -107,7 +107,7 @@ infoState.discovered.mark = false
 showDetail(false, infoState)
 assert(detailEnv.tip.Text:find("자국 공개: 희망 가격 -20코인", 1, true) == 1)
 local clueFirst = assert(source:find("local function clueInstruction(", 1, true))
-local clueLast = assert(source:find("\nlocal function reflow()", clueFirst, true))
+local clueLast = assert(source:find("\nreflow = function()", clueFirst, true))
 local clueInstruction = luau.load(source:sub(clueFirst, clueLast - 1) .. "\nreturn clueInstruction", {environment = {isWatch = function(s) return s.watch end}})()
 for _, watch in { false, true } do
 	for _, clue in { "mark", "repairs" } do
@@ -120,7 +120,7 @@ for _, watch in { false, true } do
 	end
 end
 local fitFirst = assert(source:find("local function actionsFitWidth(", 1, true))
-local fitLast = assert(source:find("\nlocal function reflow()", fitFirst, true))
+local fitLast = assert(source:find("\nreflow = function()", fitFirst, true))
 local measuredWidth, injectedHeight = 0, 59
 local nodes = {}
 for _, label in { "표시 찾기", "자국 찾기", "가격 정하기 →", "● ◆ ●", "세 줄" } do

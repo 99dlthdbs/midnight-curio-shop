@@ -219,12 +219,35 @@ local guiService = {GuiNavigationEnabled = true, MenuIsOpen = false, SelectedObj
 local inputService = {InputBegan = began, InputEnded = ended, WindowFocusReleased = lost, LastInputTypeChanged = device, TextBoxFocused = textFocus,
 	GetFocusedTextBox = function(self) return self.textbox end, IsKeyDown = function(self, keyCode) return self.modifier == keyCode end}
 local key = {UserInputType = "keyboard", KeyCode = "F6"}
-local keyCodes = {F6 = "F6"}
+local keyCodes = {F6 = "F6", Escape = "Escape", ButtonB = "ButtonB"}
 for _, name in {"LeftShift", "RightShift", "LeftControl", "RightControl", "LeftAlt", "RightAlt", "LeftMeta", "RightMeta", "LeftSuper", "RightSuper"} do keyCodes[name] = name end
 local env = {KeyboardEntry = KeyboardEntry, GuiService = guiService, UserInputService = inputService,
 	stage = {Visible = true, SelectionGained = stageGained}, state = {phase = "inspect"}, close = close, recoveryNotice = recoveryNotice, gui = {Destroying = guiDestroyed}, script = {Destroying = scriptDestroyed},
-	Enum = {UserInputType = {Keyboard = "keyboard"}, KeyCode = keyCodes, GuiNavigationDirection = {None = "none"}}}
-local setBusy, wiredEntry = luau.load(source:sub(first, last - 1) .. "\nreturn function(p, r) pending = p recovering = r end, keyboardEntry", {environment = env})()
+    Enum = {UserInputType = {Keyboard = "keyboard"}, KeyCode = keyCodes, GuiNavigationDirection = {None = "none"}}}
+env.help, env.helpPanel = {}, {}
+local dismissed = 0
+env.dismissHelp = function() dismissed += 1 end
+local setBusy, wiredEntry, setHelp = luau.load(source:sub(first, last - 1) .. "\nreturn function(p, r) pending = p recovering = r end, keyboardEntry, function(v) helpReading = v end", {environment = env})()
+setHelp(true)
+guiService.SelectedObject = env.helpPanel
+local escape = {UserInputType = "keyboard", KeyCode = "Escape"}
+began:fire(escape, true)
+guiService.MenuIsOpen = true began:fire(escape, false) guiService.MenuIsOpen = false
+inputService.textbox = {} began:fire(escape, false) inputService.textbox = nil
+inputService.modifier = "LeftShift" began:fire(escape, false) inputService.modifier = nil
+guiService.SelectedObject = {} began:fire(escape, false)
+assert(dismissed == 0, "processed, menu, text, modifier and external selection must be respected")
+guiService.SelectedObject = env.helpPanel began:fire(escape, false)
+assert(dismissed == 1)
+guiService.SelectedObject = env.help
+local backButton = {UserInputType = "Enum.UserInputType.Gamepad1", KeyCode = "ButtonB"}
+began:fire(backButton, true)
+guiService.SelectedObject = {} began:fire(backButton, false)
+assert(dismissed == 1, "processed B and external selection must not dismiss the panel")
+guiService.SelectedObject = env.help
+began:fire(backButton, false)
+assert(dismissed == 2, "unprocessed B is a candidate, not engine verification")
+setHelp(false) guiService.SelectedObject = nil
 began:fire(key, false)
 assert(guiService.SelectedObject == close)
 ended:fire(key)
