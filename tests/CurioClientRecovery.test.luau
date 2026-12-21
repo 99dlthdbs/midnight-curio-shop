@@ -52,6 +52,8 @@ local function scenario(mode, checks, prelude)
     end
     if prelude then
         env.help = {FindFirstChild = function() return nil end}
+        env.helpPanel = {Visible = false}
+        env.helpPanelText = {}
         env.stage.Visible = true
         env.stage.CanvasPosition = {X = 0, Y = 0}
         env.stage.AbsoluteSize = {X = 320, Y = 200}
@@ -736,13 +738,13 @@ luau.load(noticeCode .. [[
     state.disclosed = {mark = false, repair = false}
     helpReading = true
     updateHeaderNotice()
-    assert(keyboardGuide.Text == "공개: 표시 +20, 자국 -20코인")
+    assert(not keyboardGuide.Visible, "the side panel must not add a wide price banner")
     assert(stage.CanvasPosition.Y == 482, "the fixed price guidance must not change the scroll")
     local helpSelection = {IsDescendantOf = function() return false end}
     GuiService.SelectedObject = helpSelection
     stage.AbsoluteSize.Y = 140
     updateHeaderNotice()
-    assert(keyboardGuide.Text == "공개: 표시 +20, 자국 -20코인" and GuiService.SelectedObject == helpSelection)
+    assert(GuiService.SelectedObject == helpSelection and not keyboardGuide.Visible)
     assert(stage.CanvasPosition.Y == 482, "resizing with help open must preserve the reading position")
     pending = true
     updateHeaderNotice()
@@ -786,7 +788,7 @@ clickEnv.stage.CanvasPosition = 100
 clickHandler()
 assert(clickEnv.stage.CanvasPosition == 100)
 
-local helpStart = assert(source:find("local helpPreviousSpeech, helpText", 1, true))
+local helpStart = assert(source:find("local helpText\n", 1, true))
 local helpEnd = assert(source:find("\npreview =", helpStart, true))
 scenario(function(action, count)
     if count == 1 or action == "get" then return {ok = true, state = {phase = "inspect", itemId = "musicBox", discovered = {mark = true, repair = false}, disclosed = {mark = false, repair = false}}} end
@@ -796,9 +798,9 @@ end, [[
     stage.Visible = true
     speech.Text = "거래 대사"
     showHelp()
-    assert(speech.Text:find("희망 가격", 1, true))
+    assert(speech.Text == "거래 대사" and helpPanel.Visible and helpPanelText.Text:find("+20", 1, true))
     invoke("disclose", "mark")
-    assert(recovering and retainedSpeech == "거래 대사" and speech.Text == "거래 대사")
+    assert(recovering and not helpPanel.Visible and retainedSpeech == "거래 대사" and speech.Text == "거래 대사")
     advance(2)
     assert(not recovering and speech.Text == "거래 대사")
 ]], source:sub(helpStart, helpEnd - 1))
@@ -806,17 +808,18 @@ local helpFocus = 0
 local helpFace = {}
 local signal = function() return {Connect = function() return {Disconnect = function() end} end} end
 local helpEnv = {stage = {Visible = true, CanvasPosition = {X = 0, Y = 0}, AbsoluteSize = {X = 320, Y = 200}, CanvasSize = {Y = {Offset = 500}}, GetPropertyChangedSignal = signal}, state = {phase = "inspect", disclosed = {mark = false, repair = false}}, speech = {Text = "원래 대사"}, Rules = rules,
-    help = {FindFirstChild = function() return helpFace end},
+    help = {FindFirstChild = function() return helpFace end}, helpPanel = {}, helpPanelText = {},
     GuiService = {GetPropertyChangedSignal = signal}, Vector2 = {new = function(x, y) return {X = x, Y = y} end},
     focusMessage = function() helpFocus += 1 end}
 local showHelp, dismissHelp, setHelpBusy = luau.load(source:sub(helpStart, helpEnd - 1)
     .. "\nreturn showHelp, dismissHelp, function(value) pending = value end", {environment = helpEnv})()
 showHelp()
-assert(helpEnv.speech.Text:find("희망 가격 +20코인", 1, true))
-assert(helpEnv.speech.Text:find("희망 가격 -20코인", 1, true))
-assert(helpEnv.speech.Text:find("취소", 1, true) and helpEnv.speech.Text:find("점수는 가격에 영향이 없어요", 1, true))
-assert(helpEnv.speech.Text:find("I 위, K 아래, J 왼쪽, L 오른쪽", 1, true))
-assert(helpFocus == 1)
+assert(helpEnv.speech.Text == "원래 대사" and helpEnv.helpPanel.Visible)
+assert(helpEnv.helpPanelText.Text:find("표시 공개 +20코인", 1, true))
+assert(helpEnv.helpPanelText.Text:find("자국 공개 -20코인", 1, true))
+assert(helpEnv.helpPanelText.Text:find("취소", 1, true) and helpEnv.helpPanelText.Text:find("점수는 가격에 영향이 없어요", 1, true))
+assert(helpEnv.helpPanelText.Text:find("I 위, K 아래, J 왼쪽, L 오른쪽", 1, true))
+assert(helpFocus == 0)
 assert(helpFace.Text == "닫기")
 showHelp()
 assert(helpEnv.speech.Text == "원래 대사" and helpFace.Text == "가격\n도움" and helpEnv.help.Text == "가격 도움말")
@@ -826,7 +829,7 @@ dismissHelp()
 assert(helpEnv.speech.Text == "새 오류 안내", "closing help must not overwrite newer messages")
 setHelpBusy(true)
 showHelp()
-assert(helpFocus == 2 and helpEnv.speech.Text == "새 오류 안내")
+assert(helpFocus == 0 and helpEnv.speech.Text == "새 오류 안내")
 print("CurioClient: initial and recovery deadlines passed")
 
 -- A watch reaction follows only the confirmed first answer, never a recovery snapshot.

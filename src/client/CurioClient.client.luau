@@ -30,7 +30,7 @@ local palette = {
 }
 local pending, recovering = false, false
 local helpReading = false
-local state, invoke, stage, preview, keyboardEntry, updateHeaderNotice, recoveryNotice, focusMessage, rotationMode
+local state, invoke, stage, preview, keyboardEntry, updateHeaderNotice, recoveryNotice, focusMessage, rotationMode, helpPanel
 local scrollRevision, initialScrollRevision, viewScrollRevision, viewEpoch = 0, nil, nil, 0
 local displayConfirmed = false
 local arrivalMessage = "손님: 안녕하세요! 이 물건 좀 봐 주실래요?"
@@ -152,10 +152,44 @@ help.TextSize = 12
 help.ZIndex = 10
 help.Visible = false
 compactVisual(help, "가격\n도움", false)
+helpPanel = Instance.new("ScrollingFrame")
+helpPanel.Name = "PriceHelpPanel"
+helpPanel.Position = UDim2.fromOffset(12, 64)
+helpPanel.Size = UDim2.new(0.2, 0, 1, -76)
+helpPanel.BackgroundColor3 = palette.cream
+helpPanel.BorderSizePixel = 0
+helpPanel.ScrollBarThickness = 4
+helpPanel.ScrollingDirection = Enum.ScrollingDirection.Y
+helpPanel.Active = true
+helpPanel.Selectable = true
+helpPanel.Visible = false
+helpPanel.ZIndex = 12
+helpPanel.Parent = gui
+rounded(helpPanel)
+local helpPanelLimit = Instance.new("UISizeConstraint")
+helpPanelLimit.MinSize = Vector2.new(108, 44)
+helpPanelLimit.MaxSize = Vector2.new(160, 220)
+helpPanelLimit.Parent = helpPanel
+local helpPanelText = textLabel(helpPanel, "Text", "")
+helpPanelText.Position = UDim2.fromOffset(6, 6)
+helpPanelText.Size = UDim2.new(1, -12, 0, 0)
+helpPanelText.TextSize = 14
+helpPanelText.TextXAlignment = Enum.TextXAlignment.Left
+helpPanelText.TextYAlignment = Enum.TextYAlignment.Top
+helpPanelText.ZIndex = 13
+local function resizeHelpPanel()
+	local width = helpPanel.AbsoluteSize.X
+	if width < 1 then return end
+	local height = math.ceil(TextService:GetTextSize(helpPanelText.Text, helpPanelText.TextSize, helpPanelText.Font, Vector2.new(math.max(1, width - 12), 10000)).Y)
+	helpPanelText.Size = UDim2.new(1, -12, 0, height)
+	helpPanel.CanvasSize = UDim2.fromOffset(0, height + 12)
+end
+helpPanel:GetPropertyChangedSignal("AbsoluteSize"):Connect(resizeHelpPanel)
+helpPanelText:GetPropertyChangedSignal("Text"):Connect(resizeHelpPanel)
 keyboardEntry = KeyboardEntry.new({
 	getSelected = function() return GuiService.SelectedObject end,
 	setSelected = function(node) GuiService.SelectedObject = node end,
-	isOwn = function(node) return node == close or node == help or node == recoveryNotice or node == stage or node:IsDescendantOf(stage) end,
+	isOwn = function(node) return node == close or node == help or node == helpPanel or node == recoveryNotice or node == stage or node:IsDescendantOf(stage) end,
 	canInteract = function()
 		return stage.Visible and state ~= nil
 			and GuiService.GuiNavigationEnabled and not GuiService.MenuIsOpen and UserInputService:GetFocusedTextBox() == nil
@@ -284,13 +318,11 @@ updateHeaderNotice = function()
 		or (statusMessage ~= "" and statusMessage or (state and state.phase == "inspect"
 			and "이거 봐 주실래요?" or "옆 여백을 밀어 더 봐요"))
 	local gamepad = isGamepadInput(UserInputService:GetLastInputType())
-	local helpPrices = helpReading and state and state.phase == "inspect" and not pending and not recovering and Rules.priceInfo(state)
 	local selected = GuiService.SelectedObject
-	local ownSelection = selected and (selected == close or selected == help or selected == recoveryNotice
+	local ownSelection = selected and (selected == close or selected == help or selected == helpPanel or selected == recoveryNotice
 		or selected == stage or selected == preview or selected:IsDescendantOf(stage))
-	keyboardGuide.Visible = stage.Visible and state ~= nil and (helpPrices or pending or recovering or ownSelection) and true or false
-	keyboardGuide.Text = helpPrices and ("공개: 표시 " .. string.format("%+d", helpPrices.mark) .. ", 자국 " .. string.format("%+d", helpPrices.repair) .. "코인")
-		or rotationMode and rotationMode:isActive() and (gamepad and "A/B: 끝내기" or "I 위, K 아래, J 왼쪽, L 오른쪽\nEsc/Enter: 끝내기")
+	keyboardGuide.Visible = stage.Visible and state ~= nil and (pending or recovering or ownSelection) and true or false
+	keyboardGuide.Text = rotationMode and rotationMode:isActive() and (gamepad and "A/B: 끝내기" or "I 위, K 아래, J 왼쪽, L 오른쪽\nEsc/Enter: 끝내기")
 		or preview and GuiService.SelectedObject == preview and (gamepad and "A: 돌리기" or "Enter: 돌리기")
 		or not GuiService.GuiNavigationEnabled and ((pending or recovering) and "선택 불가, 처리 중" or "선택 불가, 터치/마우스")
 		or (recovering and "F6: 안내/닫기 선택 시도/해제" or (pending and "F6: 닫기 선택 시도/해제" or "F6: 선택 시도/해제"))
@@ -328,60 +360,39 @@ recoveryNotice.Activated:Connect(function()
 		if focusMessage then focusMessage() else stage.CanvasPosition = Vector2.zero end
 	end
 end)
-local helpPreviousSpeech, helpText
-local helpScroll
-local function clearHelpScroll()
-	if not helpScroll then return end
-	for _, connection in helpScroll.connections do connection:Disconnect() end
-	helpScroll = nil
-end
-dismissHelp = function(restoreScroll)
-	if helpPreviousSpeech == nil then return end
-	local saved = helpScroll
-	local restore = restoreScroll and saved and not saved.changed and stage.Visible and not pending and not recovering
-		and state == saved.state and state.phase == "inspect" and viewEpoch == saved.view
-		and GuiService.SelectedObject == saved.selected and stage.CanvasPosition == saved.helpPosition
-		and stage.AbsoluteSize == saved.size and speech.Text == helpText
-	clearHelpScroll()
+local helpText
+dismissHelp = function()
+	if not helpReading then return end
 	helpReading = false
-	if speech.Text == helpText then speech.Text = helpPreviousSpeech end
-	helpPreviousSpeech, helpText = nil, nil
+	helpPanel.Visible = false
+	if GuiService.SelectedObject == helpPanel then
+		local target = stage.Visible and help.Visible and help.Selectable and help
+			or (stage.Visible and close.Visible and close.Selectable and close or nil)
+		if target and keyboardEntry then keyboardEntry:transfer(helpPanel, target) end
+		GuiService.SelectedObject = target
+	end
 	help.Text = "가격 도움말"
 	local face = help:FindFirstChild("CompactFace")
 	if face then face.Text = "가격\n도움" end
 	if updateHeaderNotice then updateHeaderNotice() end
-	if restore then
-		local maxY = math.max(0, stage.CanvasSize.Y.Offset - stage.AbsoluteSize.Y)
-		stage.CanvasPosition = Vector2.new(saved.position.X, math.clamp(saved.position.Y, 0, maxY))
-		viewScrollRevision = scrollRevision
-	end
 end
 showHelp = function()
 	if not stage.Visible or not state or state.phase ~= "inspect" or pending or recovering then return end
-	if helpPreviousSpeech ~= nil then dismissHelp(true) return end
+	if helpReading then dismissHelp() return end
 	if rotationMode then rotationMode:exit() end
 	local prices = Rules.priceInfo(state)
-	local previousPosition = stage.CanvasPosition
-	helpPreviousSpeech = speech.Text
 	helpReading = true
-	helpText = "표시 공개: 희망 가격 " .. string.format("%+d", prices.mark) .. "코인\n"
-		.. "수선 자국 공개: 희망 가격 " .. string.format("%+d", prices.repair) .. "코인\n"
-		.. "감정 중 다시 눌러 공개를 취소할 수 있어요. 점수는 가격에 영향이 없어요.\n"
+	helpText = "손님 희망가\n표시 공개 " .. string.format("%+d", prices.mark) .. "코인\n"
+		.. "자국 공개 " .. string.format("%+d", prices.repair) .. "코인\n"
+		.. "감정 중 다시 눌러 공개를 취소해요. 점수는 가격에 영향이 없어요.\n\n"
 		.. "F6: 선택 시작/해제. 물건 선택 후 Enter: 돌리기. I 위, K 아래, J 왼쪽, L 오른쪽. Esc 또는 Enter: 끝내기."
-	speech.Text = helpText
+	helpPanelText.Text = helpText
+	helpPanel.CanvasPosition = Vector2.zero
+	helpPanel.Visible = true
 	help.Text = "도움말 닫기"
 	local face = help:FindFirstChild("CompactFace")
 	if face then face.Text = "닫기" end
 	if updateHeaderNotice then updateHeaderNotice() end
-	if focusMessage then focusMessage() end
-	local saved = {position = previousPosition, helpPosition = stage.CanvasPosition, size = stage.AbsoluteSize,
-		selected = GuiService.SelectedObject, state = state, view = viewEpoch, changed = false, connections = {}}
-	helpScroll = saved
-	local function changed() saved.changed = true end
-	for _, property in {"CanvasPosition", "AbsoluteSize", "CanvasSize"} do
-		table.insert(saved.connections, stage:GetPropertyChangedSignal(property):Connect(changed))
-	end
-	table.insert(saved.connections, GuiService:GetPropertyChangedSignal("SelectedObject"):Connect(changed))
 end
 
 preview = Instance.new("ViewportFrame")
@@ -911,6 +922,10 @@ resizeFeedback = function()
 	if activeNotice and activeNotice.Size.Y.Offset ~= height then activeNotice.Size = UDim2.new(1, activeNotice.Size.X.Offset, 0, height) end
 	if stage.Position.Y.Offset ~= headerHeight then stage.Position = UDim2.fromOffset(0, headerHeight) end
 	if stage.Size.Y.Offset ~= -headerHeight then stage.Size = UDim2.new(1, 0, 1, -headerHeight) end
+	if helpPanel then
+		helpPanel.Position = UDim2.fromOffset(12, headerHeight + 4)
+		helpPanel.Size = UDim2.new(0.2, 0, 1, -headerHeight - 16)
+	end
 end
 feedback:GetPropertyChangedSignal("AbsoluteSize"):Connect(resizeFeedback)
 scrollHint:GetPropertyChangedSignal("AbsoluteSize"):Connect(resizeFeedback)
