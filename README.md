@@ -25,10 +25,18 @@
 
 ## 시제품 실행
 
-Roblox Studio와 [Rojo CLI](https://rojo.space/docs/v7/getting-started/installation/) 7.7.1을 준비합니다. 이전 버전 7.4.4는 이 프로젝트의 LightingStyle과 PrioritizeLightingQuality를 인식하지 못합니다. Lighting 속성은 파일에 명시되어 있어야 하며, syncback 후에는 빌드 산출물의 세 속성을 확인하세요 ([rbx-dom 이슈](https://github.com/rojo-rbx/rbx-dom/issues/637)). CI는 XML과 별도 판독기로 이를 검사합니다.
+Roblox Studio와 [Rojo CLI](https://rojo.space/docs/v7/getting-started/installation/) 7.7.1을 준비합니다. 이전 버전 7.4.4는 이 프로젝트의 LightingStyle과 PrioritizeLightingQuality를 인식하지 못합니다. Rojo 7.7.1 syncback은 세 Lighting 속성을 생략할 수 있습니다 ([rbx-dom 이슈](https://github.com/rojo-rbx/rbx-dom/issues/637)). 이 검사는 syncback 자체를 막지는 않습니다. syncback 후 `python3 scripts/check-lighting-project.py`를 실행하고 실패하면 `default.project.json`의 `tree.Lighting.$properties`에 다음 세 항목을 직접 복원하세요. 기존 Ambient, OutdoorAmbient, Brightness, ClockTime 및 다른 syncback 변경은 그대로 유지하고 JSON 쉼표를 맞춥니다.
+
+```json
+"Technology": "Voxel",
+"LightingStyle": "Soft",
+"PrioritizeLightingQuality": false
+```
+
+검사를 다시 실행해 통과하면 아래 스크립트로 빌드하세요. 이 스크립트와 CI는 원본 속성과 산출물 XML을 검사하고 실패 시 기존 출력 파일을 대체하지 않습니다. 직접 `rojo build`를 실행하면 이 보호를 건너뜁니다. 실제 Studio 팝업 재발이나 시각 효과는 별도 Studio 확인 전까지 검증되지 않았습니다.
 
 ```sh
-rojo build default.project.json -o midnight-curio-prototype.rbxlx
+sh scripts/build-place.sh midnight-curio-prototype.rbxlx
 ```
 
 생성한 파일을 Roblox Studio에서 열고 테스트 모드를 실행합니다. Studio에서는 임시 세션으로 동작하며 테스트를 중지하면 진행이 초기화됩니다. 게시된 게임에서는 서버 DataStore를 사용하도록 작성했으나 실제 저장과 재접속 검증은 아직 하지 않았습니다.

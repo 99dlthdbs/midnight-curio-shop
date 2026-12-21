@@ -81,11 +81,13 @@ jobs:
           chmod +x "$RUNNER_TEMP/curio-reader/lune"
           echo "$RUNNER_TEMP/curio-tools" >> "$GITHUB_PATH"
       - name: Build Roblox place
-        run: rojo build default.project.json -o "$RUNNER_TEMP/midnight-curio.rbxlx"
+        run: sh scripts/build-place.sh "$RUNNER_TEMP/midnight-curio.rbxlx"
       - name: Verify serialized and decoded lighting
         run: |
           python3 tests/LightingXml.test.py "$RUNNER_TEMP/midnight-curio.rbxlx"
           "$RUNNER_TEMP/curio-reader/lune" run tests/LightingRead.test.luau "$RUNNER_TEMP/midnight-curio.rbxlx"
+      - name: Verify syncback guard on a disposable project
+        run: python3 tests/LightingSyncback.test.py
       - name: Test trade, persistence, recovery and layout
         run: |
           lune run tests/CurioRules.test.luau
