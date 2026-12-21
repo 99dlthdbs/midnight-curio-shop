@@ -6,7 +6,7 @@ local first = assert(source:find("local function clueInstruction(", 1, true))
 local last = assert(source:find("\nfocusInitial = function()", first, true))
 local function dim(xs, xo, ys, yo) return {X = {Scale = xs, Offset = xo}, Y = {Scale = ys, Offset = yo}} end
 local function node() return {Text = "", TextSize = 16, Font = "font", Visible = true} end
-for _, dimensions in {{320, 196}, {568, 196}, {360, 500}, {240, 196}, {772, 196}} do
+for _, dimensions in {{320, 196}, {568, 196}, {640, 196}, {678, 196}, {360, 500}, {240, 196}, {772, 196}} do
     for _, item in {"musicBox", "pocketWatch"} do
         for _, clue in {"mark", "repair"} do
             for _, discovered in {{false, false}, {true, false}, {false, true}, {true, true}} do

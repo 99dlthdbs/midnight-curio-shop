@@ -6,7 +6,7 @@ function Layout.useSideBySide(width, height, showPreview, showingClue)
 end
 
 function Layout.useLandscapeAnswers(width, height, showPreview, showingClue, helpOpen)
-	return showPreview and showingClue and not helpOpen and width >= 600 and height >= 160 and height <= 500
+	return showPreview and showingClue and not helpOpen and width >= 600 and height >= 96 and height <= 500
 end
 
 function Layout.columns(sideBySide)
@@ -80,22 +80,23 @@ function Layout.helpControls(width, panelRight, positions, foundVisible, clueBes
 end
 
 -- Heights here are measured text boxes, including padding.
-function Layout.vertical(viewportHeight, purseHeight, speechHeight, showPreview, showControls, showingClue, tipHeight, sideBySide, viewportWidth, needsPriceGuidance, helpOpen, landscapeAnswers)
+function Layout.vertical(viewportHeight, purseHeight, speechHeight, showPreview, showControls, showingClue, tipHeight, sideBySide, viewportWidth, needsPriceGuidance, helpOpen, landscapeAnswers, landscapeRow)
 	tipHeight = tipHeight or 40
 	local speechTop = 12 + purseHeight + 8
 	local controlsTop = speechTop + speechHeight + 8
 	local contentTop = controlsTop + (showControls and 54 or 0)
 	if landscapeAnswers then
 		local top = contentTop + 8
-		local actionsHeight = 3 * 72 + 2 * 8
-		local previewBottom = top + 160
-		local tipTop = top + actionsHeight + 4
+		local actionsHeight = landscapeRow and 72 or 3 * 72 + 2 * 8
+		local previewBottom = top + math.min(160, viewportHeight)
+		local tipTop = top
+		local actionsTop = tipTop + tipHeight + 8
 		return {
 			speechTop = speechTop, controlsTop = controlsTop,
 			previewTop = top, previewBottom = previewBottom,
-			tipTop = tipTop, actionsTop = top, actionsHeight = actionsHeight,
-			sideBySide = true, landscapeAnswers = true,
-			canvasHeight = math.max(viewportHeight, tipTop + tipHeight + 12),
+			tipTop = tipTop, actionsTop = actionsTop, actionsHeight = actionsHeight,
+			sideBySide = true, landscapeAnswers = true, landscapeRow = landscapeRow,
+			canvasHeight = math.max(viewportHeight, previewBottom + 12, actionsTop + actionsHeight + 12),
 		}
 	end
 	if showPreview and showingClue and viewportWidth and (viewportWidth <= 500 or (helpOpen and viewportWidth < 700 and viewportHeight <= 260)) then
@@ -220,8 +221,8 @@ function Layout.ensureActionsVisible(positions, viewportHeight, currentScroll, s
 	local current = math.clamp(currentScroll, 0, maxScroll)
 	local actionHeight = positions.actionsHeight or 72
 	if positions.landscapeAnswers then
-		if positions.actionsTop >= current and positions.actionsTop + actionHeight <= current + viewportHeight then return current end
-		return math.clamp(positions.actionsTop, 0, maxScroll)
+		if positions.tipTop >= current and positions.actionsTop + actionHeight <= current + viewportHeight then return current end
+		return math.clamp(positions.tipTop, 0, maxScroll)
 	end
 	if positions.guidanceBeforeActions and positions.actionsTop + actionHeight - positions.tipTop <= viewportHeight then
 		if positions.tipTop >= current and positions.actionsTop + actionHeight <= current + viewportHeight then return current end

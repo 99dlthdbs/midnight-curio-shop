@@ -125,7 +125,7 @@ for _, watch in { false, true } do
 end
 local fitFirst = assert(source:find("local function actionsFitWidth(", 1, true))
 local fitLast = assert(source:find("\nreflow = function()", fitFirst, true))
-local measuredWidth, injectedHeight = 0, 59
+local measuredWidth, injectedHeight = 0, 54
 local nodes = {}
 for _, label in { "표시 찾기", "자국 찾기", "가격 정하기 →", "● ◆ ●", "세 줄" } do
 	table.insert(nodes, {Text = label, TextSize = 16, Font = "GothamBold", IsA = function(_, class) return class == "TextButton" end, GetAttribute = function() return false end})
@@ -138,7 +138,7 @@ local fitEnv = {
 local actionsFitWidth = luau.load(source:sub(fitFirst, fitLast - 1) .. "\nreturn actionsFitWidth", {environment = fitEnv})()
 assert(actionsFitWidth(700))
 assert(math.abs(measuredWidth - (700 * 0.44 * 0.31 - 14)) < 0.001)
-injectedHeight = 61
+injectedHeight = 55
 assert(not actionsFitWidth(700))
 assert(not (require("../src/shared/CurioLayout").useSideBySide(700, 342, true) and actionsFitWidth(700)))
 -- Exercise the actual resize callback after a manually scrolled landscape view.

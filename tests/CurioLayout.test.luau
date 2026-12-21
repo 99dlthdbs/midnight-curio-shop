@@ -44,15 +44,13 @@ for _, size in { { 260, 70, 180 }, { 320, 42, 80 }, { 320, 70, 180 }, { 342, 42,
 		assert(compact.actionsTop >= compact.canvasHeight - height)
 	end
 end
--- Calculation only: with these assumed text heights, fitting the answer row
--- in an extremely short 640px stage can scroll the preview above the viewport.
--- This does not establish actual device dimensions or a rendered defect.
+-- Calculated stage sizes only, not a claim that these are real device sizes.
 for _, height in {96, 120} do
-	local sideBySide = layout.useSideBySide(640, height, true, true)
-	local p = layout.vertical(height, 42, 46, true, true, true, 60, sideBySide, 640, false, false)
+	local sideBySide = layout.useLandscapeAnswers(640, height, true, true, false)
+	local p = layout.vertical(height, 42, 46, true, true, true, 60, sideBySide, 640, false, false, true, true)
 	local scroll = layout.ensureActionsVisible(p, height, 0, true)
-	assert(not sideBySide and p.previewBottom <= scroll)
-	assert(p.actionsTop >= scroll and p.actionsTop + 72 <= scroll + height)
+	assert(sideBySide and p.tipTop == scroll and p.previewBottom <= scroll + height)
+	assert(p.actionsTop + 72 <= p.canvasHeight)
 end
 local tiny = layout.vertical(260, 42, 80, true, true, true)
 local tinyScroll = layout.scrollOffset(tiny, 260, true)

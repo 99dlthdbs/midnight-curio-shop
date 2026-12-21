@@ -231,6 +231,20 @@ local function compactVisual(node, label, accent)
 	face.ZIndex = node.ZIndex + 1
 	rounded(face, 8)
 end
+local function compactAnswer(node, hasSymbols)
+	node:SetAttribute("CompactVisual", true)
+	node.BackgroundTransparency = 1
+	node.TextTransparency = 1
+	local face = textLabel(node, "CompactFace", node.Text)
+	face.Position = UDim2.fromOffset(0, 0)
+	face.Size = UDim2.new(1, 0, 1, 0)
+	face.TextSize = node.TextSize
+	face.TextYAlignment = hasSymbols and Enum.TextYAlignment.Bottom or Enum.TextYAlignment.Center
+	face.BackgroundTransparency = 0
+	face.BackgroundColor3 = palette.cream
+	face.ZIndex = node.ZIndex + 1
+	rounded(face)
+end
 
 local start = makeButton(gui, "OpenAppraisal", "물건 살펴보기", function() end)
 start.Active = false
@@ -1115,7 +1129,7 @@ resizeFeedback = function()
 	local statusGuide = scrollHint.Visible and (pending or statusMessage ~= "")
 	noticeGuide.Text = compactLeft and (noticeOverflow and (stageOverflow and "안내·화면 밀어 보기" or "안내를 밀어 보기") or "화면 옆을 밀어 보기")
 		or (noticeOverflow and (stageOverflow and "안내 안, 화면 옆 밀어 더 보기" or "안내 안을 밀어 더 보기") or "화면 옆을 밀어 더 보기")
-	noticeGuide.Visible = noticeOverflow or (stageOverflow and (feedback.Visible or statusGuide))
+	noticeGuide.Visible = noticeOverflow or (stageOverflow and (feedback.Visible or statusGuide or selectedClue ~= nil))
 	noticeGuide.Position = UDim2.fromOffset(compactLeft or 110, 12 + height + 2)
 	local headerHeight = activeNotice and math.max(Layout.headerHeight, height + (noticeGuide.Visible and 40 or 18)) or Layout.headerHeight
 	if keyboardGuide.Visible then
@@ -1137,7 +1151,11 @@ keyboardGuide:GetPropertyChangedSignal("AbsoluteSize"):Connect(resizeFeedback)
 viewportMeasure:GetPropertyChangedSignal("AbsoluteSize"):Connect(resizeFeedback)
 -- Stack the status row, message and clue controls so 320px-wide screens do not overlap.
 local positions, lastViewportHeight
-local function clueInstruction(s, clue, height)
+local function clueInstruction(s, clue, height, compact)
+	if compact then
+		local question = clue == "mark" and (isWatch(s) and "시계 표시와 같은 모양을 골라요" or "뚜껑 표시와 같은 모양을 골라요") or "수선 자국은 몇 줄일까요?"
+		return question .. "\n상하좌우로 밀어 돌려봐요" .. (height < 280 and "\n옆 여백을 밀어 더 봐요" or "")
+	end
 	local clueTip = clue == "mark" and (isWatch(s) and "시계의 표시를 살펴보고 같은 모양을 골라 주세요" or "뚜껑의 표시와 같은 모양을 골라요") or "수선 자국은 몇 줄일까요?"
 	return (isWatch(s) and "오래된 회중시계 · " or "") .. clueTip .. "\n상하좌우로 밀어서 돌려봐요" .. (height < 280 and "\n옆 여백을 밀어 보기를 봐요" or "")
 end
@@ -1146,7 +1164,7 @@ local function actionsFitWidth(width)
 	for _, node in actions:GetChildren() do
 		if node:IsA("TextButton") and node.Text ~= "" then
 			local measured = TextService:GetTextSize(node.Text, node.TextSize, node.Font, Vector2.new(buttonWidth, 10000))
-			if measured.Y + (node:GetAttribute("HasSymbols") and 28 or 12) > 72 then return false end
+			if measured.Y + (node:GetAttribute("HasSymbols") and 28 or 12) > 66 then return false end
 		end
 	end
 	return true
@@ -1159,15 +1177,16 @@ reflow = function()
 	purse.Size = UDim2.fromOffset(purseWidth, purseHeight)
 	local speechWidth = math.max(1, math.min(500, width - 28))
 	local speechHeight = math.max(46, TextService:GetTextSize(speech.Text, speech.TextSize, speech.Font, Vector2.new(speechWidth - 12, 10000)).Y + 16)
-	if selectedClue then tip.Text = clueInstruction(state, selectedClue, height) end
 	local landscapeAnswers = Layout.useLandscapeAnswers(width, height, preview.Visible, selectedClue ~= nil, helpReading)
+	if selectedClue then tip.Text = clueInstruction(state, selectedClue, height, landscapeAnswers) end
+	local landscapeRow = landscapeAnswers and actionsFitWidth(width)
 	local sideBySide = landscapeAnswers or (Layout.useSideBySide(width, height, preview.Visible, selectedClue ~= nil) and actionsFitWidth(width))
 	local previewX, previewWidth, actionsX, actionsWidth = Layout.columns(sideBySide)
 	local tipScale = sideBySide and actionsWidth or 0.9
 	local tipWidth = math.max(1, width * tipScale - 12)
 	local tipHeight = math.max(40, math.ceil(TextService:GetTextSize(tip.Text, tip.TextSize, tip.Font, Vector2.new(tipWidth, 10000)).Y) + 8)
 	local needsPriceGuidance = state and state.discovered and (state.discovered.mark or state.discovered.repair)
-	positions = Layout.vertical(height, purseHeight, speechHeight, preview.Visible, decline.Visible or found.Visible, selectedClue ~= nil, tipHeight, sideBySide, width, needsPriceGuidance, helpReading, landscapeAnswers)
+	positions = Layout.vertical(height, purseHeight, speechHeight, preview.Visible, decline.Visible or found.Visible, selectedClue ~= nil, tipHeight, sideBySide, width, needsPriceGuidance, helpReading, landscapeAnswers, landscapeRow)
 	if positions.previewFirst then
 		previewX, previewWidth = Layout.previewFirstColumns(positions.sideTools)
 		if positions.sideTools then actionsX, actionsWidth = 0.88, 0.2 end
@@ -1211,10 +1230,19 @@ reflow = function()
 	actions.AnchorPoint = Vector2.new(0.5, 0)
 	actions.Position = UDim2.new(actionsX, 0, 0, positions.actionsTop)
 	actions.Size = UDim2.new(actionsWidth, 0, 0, positions.actionsHeight or 72)
-	layout.FillDirection = (positions.sideTools or helpVertical or positions.landscapeAnswers) and Enum.FillDirection.Vertical or Enum.FillDirection.Horizontal
+	local verticalActions = positions.sideTools or helpVertical or (positions.landscapeAnswers and not positions.landscapeRow)
+	layout.FillDirection = verticalActions and Enum.FillDirection.Vertical or Enum.FillDirection.Horizontal
 	for _, node in actions:GetChildren() do
 		if node:IsA("TextButton") then
-			node.Size = (positions.sideTools or helpVertical or positions.landscapeAnswers) and UDim2.new(1, 0, 0, positions.landscapeAnswers and 72 or positions.sideTools and 44 or helpRowHeight) or UDim2.new(0.31, -6, 1, 0)
+			node.Size = verticalActions and UDim2.new(1, 0, 0, positions.landscapeAnswers and 72 or positions.sideTools and 44 or helpRowHeight) or UDim2.new(0.31, -6, 1, 0)
+			if node:GetAttribute("AnswerClue") then
+				local face = node:FindFirstChild("CompactFace")
+				if face then
+					local inset = positions.landscapeAnswers and 3 or 0
+					face.Position = UDim2.fromOffset(inset, inset)
+					face.Size = UDim2.new(1, -2 * inset, 1, -2 * inset)
+				end
+			end
 		end
 	end
 	stage.CanvasSize = UDim2.fromOffset(0, positions.canvasHeight)
@@ -1805,11 +1833,13 @@ render = function()
 						shape.Size = UDim2.fromOffset(14, 14)
 						shape.BackgroundColor3 = palette.ink
 						shape.BorderSizePixel = 0
+						shape.ZIndex = choice.ZIndex + 2
 						shape.Rotation = diamond and 45 or 0
 						shape.Parent = choice
 						if not diamond then rounded(shape, 7) end
 					end
 				end
+				compactAnswer(choice, selectedClue == "mark" and not watch)
 			end
 		else
 			tip.Text = (watch and "오래된 회중시계" or "오르골") .. "\n밀어서 돌려봐요. 점수는 가격에 영향이 없어요."
