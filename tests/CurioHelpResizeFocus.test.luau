@@ -80,6 +80,8 @@ local function scenario(item, clue, transition, change)
         api.queue(ticket, helpOpen) flush()
         assert(stage.CanvasPosition.Y == (helpOpen and 282 or 328) and gui.SelectedObject == node,
             "the selected answer must become visible after help transitions")
+    elseif change == "help-change" then
+        assert(stage.CanvasPosition.Y == before, "an old resize job must not move the current help state")
     else
         assert(not ticket, change .. " must invalidate the old resize baseline")
         assert(stage.CanvasPosition.Y == before, change .. " must not alter a later scroll")

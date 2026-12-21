@@ -36,6 +36,7 @@ local scrollRevision, initialScrollRevision, viewScrollRevision, viewEpoch = 0, 
 local selectionRevision, sizeRevision, helpRefocusGeneration = 0, 0, 0
 local focusContextRevision, baselineGeneration = 0, 0
 local selectedScrollBaseline, resizeFocusCandidate
+local queueHelpFocus
 local displayConfirmed = false
 local arrivalMessage = "손님: 안녕하세요! 이 물건 좀 봐 주실래요?"
 local statusMessage, recoveryDetail, retainedSpeech = "", "", nil
@@ -52,31 +53,62 @@ local function recordSelectionScroll(node, retainPrior, guardScroll)
 			or GuiService.SelectedObject ~= node or selectionRevision ~= selection or sizeRevision ~= sizeVersion
 			or not stage.Visible or stage.CanvasPosition ~= position or stage.AbsoluteSize ~= size
 			or viewEpoch ~= view or state ~= snapshot or not state or state.phase ~= phase or pending or recovering then return end
+		local helpToComplete = resizeFocusCandidate
 		selectedScrollBaseline = {node = node, position = position, size = size, view = view, state = snapshot,
-			phase = phase, selection = selection, sizeVersion = sizeVersion, scroll = scrollRevision, context = context}
+			phase = phase, selection = selection, sizeVersion = sizeVersion, scroll = scrollRevision, context = context, generation = generation}
 		resizeFocusCandidate = nil
+		if helpToComplete and helpToComplete.helpPending and helpToComplete.node == node
+			and helpReading == helpToComplete.helpExpected and stage.CanvasPosition == helpToComplete.position
+			and (scrollRevision == helpToComplete.scroll or (helpToComplete.resizeMoved and scrollRevision == helpToComplete.scroll + 1))
+			and queueHelpFocus then queueHelpFocus(selectedScrollBaseline, helpToComplete.helpExpected) end
 	end)
 end
+local captureResizeFocus
 local function captureHelpFocus()
 	local saved = selectedScrollBaseline
-	if not saved or GuiService.SelectedObject ~= saved.node or not stage.Visible or pending or recovering
-		or not saved.node.Visible or not saved.node.Active or not saved.node.Selectable or not saved.node.Parent
-		or not saved.node:IsDescendantOf(stage) or state ~= saved.state or not state or state.phase ~= saved.phase
-		or viewEpoch ~= saved.view or selectionRevision ~= saved.selection or sizeRevision ~= saved.sizeVersion
-		or (focusContextRevision or 0) ~= saved.context
-		or stage.AbsoluteSize ~= saved.size or stage.CanvasPosition ~= saved.position or scrollRevision ~= saved.scroll then return nil end
-	return saved
+	if saved and GuiService.SelectedObject == saved.node and stage.Visible and not pending and not recovering
+		and saved.node.Visible and saved.node.Active and saved.node.Selectable and saved.node.Parent
+		and saved.node:IsDescendantOf(stage) and state == saved.state and state and state.phase == saved.phase
+		and viewEpoch == saved.view and selectionRevision == saved.selection and sizeRevision == saved.sizeVersion
+		and (focusContextRevision or 0) == saved.context and baselineGeneration == saved.generation
+		and stage.AbsoluteSize == saved.size and stage.CanvasPosition == saved.position and scrollRevision == saved.scroll then return saved end
+	local candidate = captureResizeFocus and captureResizeFocus()
+	if not candidate or candidate ~= resizeFocusCandidate or not candidate.baseline
+		or GuiService.SelectedObject ~= candidate.node or not stage.Visible or pending or recovering
+		or not candidate.node.Visible or not candidate.node.Active or not candidate.node.Selectable or not candidate.node.Parent
+		or not candidate.node:IsDescendantOf(stage) or state ~= candidate.state or not state or state.phase ~= candidate.phase
+		or viewEpoch ~= candidate.view or selectionRevision ~= candidate.selection
+		or (focusContextRevision or 0) ~= candidate.context or stage.CanvasPosition ~= candidate.position then return nil end
+	return {node = candidate.node, position = stage.CanvasPosition, size = stage.AbsoluteSize, view = viewEpoch,
+		state = state, phase = state.phase, selection = selectionRevision, sizeVersion = sizeRevision,
+		scroll = scrollRevision, context = focusContextRevision or 0, generation = baselineGeneration,
+		baseline = candidate.baseline, allowResizeAdvance = candidate.resizeMoved and scrollRevision == candidate.scroll}
 end
-local function queueHelpFocus(saved, expectedHelp)
+queueHelpFocus = function(saved, expectedHelp)
 	helpRefocusGeneration += 1
 	local generation = helpRefocusGeneration
-	if not saved then return end
+	if not saved then
+		if resizeFocusCandidate then resizeFocusCandidate.helpPending = false end
+		return
+	end
+	local base = selectedScrollBaseline
+	if base and selectedScrollBaseline == base then
+		local candidate = resizeFocusCandidate
+		if not candidate or candidate.baseline ~= base or candidate.position ~= saved.position then
+			candidate = {baseline = base, node = saved.node, selection = saved.selection, view = saved.view,
+				state = saved.state, phase = saved.phase, context = saved.context, position = saved.position}
+			resizeFocusCandidate = candidate
+		end
+		candidate.scroll, candidate.resizeMoved = saved.scroll, saved.allowResizeAdvance
+		candidate.helpPending, candidate.helpExpected = true, expectedHelp
+	end
 	task.defer(function()
 		if generation ~= helpRefocusGeneration or helpReading ~= expectedHelp or not stage.Visible or pending or recovering
-			or (focusContextRevision or 0) ~= saved.context
+			or (focusContextRevision or 0) ~= saved.context or baselineGeneration ~= saved.generation
 			or GuiService.SelectedObject ~= saved.node or selectionRevision ~= saved.selection or sizeRevision ~= saved.sizeVersion
 			or viewEpoch ~= saved.view or state ~= saved.state or not state or state.phase ~= saved.phase
-			or stage.AbsoluteSize ~= saved.size or stage.CanvasPosition ~= saved.position or scrollRevision ~= saved.scroll
+			or stage.AbsoluteSize ~= saved.size or stage.CanvasPosition ~= saved.position
+			or (scrollRevision ~= saved.scroll and not (saved.allowResizeAdvance and scrollRevision == saved.scroll + 1))
 			or not saved.node.Visible or not saved.node.Active or not saved.node.Selectable or not saved.node.Parent
 			or not saved.node:IsDescendantOf(stage) then return end
 		local top = saved.node.AbsolutePosition.Y - stage.AbsolutePosition.Y + stage.CanvasPosition.Y
@@ -85,14 +117,22 @@ local function queueHelpFocus(saved, expectedHelp)
 		if top < offset or bottom - top > stage.AbsoluteSize.Y then offset = top
 		elseif bottom > offset + stage.AbsoluteSize.Y then offset = bottom - stage.AbsoluteSize.Y end
 		offset = math.clamp(offset, 0, math.max(0, stage.CanvasSize.Y.Offset - stage.AbsoluteSize.Y))
+		if resizeFocusCandidate and resizeFocusCandidate.baseline == base then resizeFocusCandidate.helpPending = false end
 		if offset ~= stage.CanvasPosition.Y then
 			stage.CanvasPosition = Vector2.new(stage.CanvasPosition.X, offset)
 			viewScrollRevision = scrollRevision
-			recordSelectionScroll(saved.node)
+			resizeFocusCandidate = {baseline = selectedScrollBaseline, node = saved.node,
+				selection = saved.selection, view = saved.view, state = saved.state, phase = saved.phase, context = saved.context,
+				position = stage.CanvasPosition, scroll = scrollRevision, resizeMoved = true}
+			recordSelectionScroll(saved.node, true)
+		elseif saved.baseline then
+			recordSelectionScroll(saved.node, true, true)
+		else
+			resizeFocusCandidate = nil
 		end
 	end)
 end
-local function captureResizeFocus()
+captureResizeFocus = function()
 	local saved = resizeFocusCandidate and resizeFocusCandidate.baseline == selectedScrollBaseline and resizeFocusCandidate or selectedScrollBaseline
 	if not saved or not stage.Visible or pending or recovering or GuiService.SelectedObject ~= saved.node
 		or selectionRevision ~= saved.selection or viewEpoch ~= saved.view or (focusContextRevision or 0) ~= saved.context
@@ -109,7 +149,8 @@ local function refreshFocusAfterResize(saved)
 	local moved = position ~= saved.position
 	local base = saved.baseline or saved
 	local candidate = {baseline = base, node = saved.node, selection = saved.selection, view = saved.view,
-		state = saved.state, phase = saved.phase, context = saved.context, position = position, scroll = scroll, resizeMoved = moved}
+		state = saved.state, phase = saved.phase, context = saved.context, position = position, scroll = scroll, resizeMoved = moved,
+		helpPending = saved.helpPending, helpExpected = saved.helpExpected}
 	resizeFocusCandidate = candidate
 	task.defer(function()
 		-- A resize can emit one deferred scroll signal for its own adjustment.
@@ -121,7 +162,12 @@ local function refreshFocusAfterResize(saved)
 			or not state or state.phase ~= saved.phase or stage.CanvasPosition ~= position or stage.AbsoluteSize ~= size
 			or (advance ~= 0 and not (moved and advance == 1)) or not saved.node.Visible or not saved.node.Active
 			or not saved.node.Selectable or not saved.node.Parent or not saved.node:IsDescendantOf(stage) then return end
-		recordSelectionScroll(saved.node, true, true)
+		if candidate.helpPending and helpReading == candidate.helpExpected then
+			local ticket = captureHelpFocus()
+			if ticket then queueHelpFocus(ticket, candidate.helpExpected) end
+		else
+			recordSelectionScroll(saved.node, true, true)
+		end
 	end)
 end
 local function rounded(node, radius)

@@ -90,6 +90,7 @@ jobs:
           lune run tests/CurioHelpControls.test.luau
           lune run tests/CurioHelpFocus.test.luau
           lune run tests/CurioHelpResizeFocus.test.luau
+          lune run tests/CurioHelpResizeToggle.test.luau
           lune run tests/CurioDeferredResize.test.luau
           lune run tests/CurioCounterVisibility.test.luau
           lune run tests/CurioRepresentativeRefresh.test.luau
