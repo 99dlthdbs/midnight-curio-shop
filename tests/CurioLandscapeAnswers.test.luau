@@ -218,7 +218,7 @@ end
 -- pending, recovery, portrait and extremely short screens retain the old path.
 local a = assert(source:find("local function compactClueHeader()", 1, true))
 local b = assert(source:find("\nupdateHeaderNotice = function()", a, true))
-local env = {viewportMeasure = {AbsoluteSize = {X = 678, Y = 316}}, selectedClue = "mark", stage = {Visible = true}, pending = false, recovering = false, helpReading = false, Layout = Layout}
+local env = {viewportMeasure = {AbsoluteSize = {X = 678, Y = 316}}, state = {phase = "inspect"}, selectedClue = "mark", stage = {Visible = true}, pending = false, recovering = false, helpReading = false, Layout = Layout}
 local geometry, flags = luau.load(source:sub(a, b - 1) .. [[
     return compactClueHeader, function(p, r, h, clue) pending, recovering, helpReading, selectedClue = p, r, h, clue end
 ]], {environment = env})()
@@ -227,7 +227,9 @@ assert(left >= 678 * 0.63 and left + width <= 678 - 70)
 flags(true, false, false, "mark") assert(geometry() == nil)
 flags(false, true, false, "mark") assert(geometry() == nil)
 flags(false, false, true, "mark") assert(geometry() ~= nil)
-flags(false, false, false, nil) assert(geometry() == nil)
+flags(false, false, false, nil) assert(geometry() ~= nil, "the basic tool screen keeps the compact header")
+env.state.phase = "negotiate" assert(geometry() == nil, "transaction and recovery notices keep their existing layout")
+env.state.phase = "inspect"
 flags(false, false, false, "repair")
 env.viewportMeasure.AbsoluteSize = {X = 565, Y = 338} assert(geometry() ~= nil)
 env.viewportMeasure.AbsoluteSize = {X = 559, Y = 338} assert(geometry() == nil)
@@ -262,13 +264,14 @@ do
     function e.viewportMeasure:GetPropertyChangedSignal(name)
         assert(name == "AbsoluteSize") return {Connect = function(_, fn) viewportChanged = fn end}
     end
-    local run, request, selectClose, persistent, finishClue, backToClue, setHelp = luau.load(source:sub(a, headerEnd - 1) .. "\n" .. source:sub(resizeStart, resizeEnd - 1)
+    local run, request, selectClose, persistent, finishClue, backToClue, setHelp, expireFeedback = luau.load(source:sub(a, headerEnd - 1) .. "\n" .. source:sub(resizeStart, resizeEnd - 1)
         .. "\n" .. source:sub(viewportStart, viewportEnd - 1) .. [[
         return updateHeaderNotice, function(p, r) pending, recovering = p, r end,
             function() GuiService.SelectedObject = close end, function() return feedbackPersistent end,
             function() selectedClue = nil end,
             function() selectedClue = "mark" feedback.Visible = false GuiService.SelectedObject = nil end,
-            function(v) helpReading = v end
+            function(v) helpReading = v end,
+            function() feedback.Visible = false end
     ]], {environment = e})()
     run()
     assert(feedback.Position.X.Offset >= 678 * 0.63 and feedback.Size.X.Scale == 0)
@@ -291,11 +294,25 @@ do
     assert(stage.Position.Y.Offset >= e.keyboardGuide.Position.Y.Offset + e.keyboardGuide.Size.Y.Offset)
     finishClue() run()
     assert(feedback.Visible and feedback.Position.X.Offset >= 678 * 0.63, "confirmed discovery retains the side notice")
+    expireFeedback() run()
+    assert(hint.Position.X.Offset >= 678 * 0.72, "the basic screen remains compact after feedback expires")
     backToClue() run()
     assert(e.noticeGuide.Visible and hint.Visible, "overflowing answers have a scroll cue before any response")
     request(true, false) run()
     assert(not feedback.Visible and hint.Visible and hint.Size.X.Scale == 1 and hint.Size.X.Offset == -124)
     request(false, true) run()
     assert(e.recoveryNotice.Visible and not hint.Visible and stage.CanvasPosition.Y == 17)
+end
+
+-- The actual result focus helper returns to the preview instead of the lower guidance.
+do
+    local start = assert(source:find("focusPreview = function()", 1, true))
+    local finish = assert(source:find("\nfocusMessage = function()", start, true))
+    local stage = {AbsoluteSize = {Y = 198}, CanvasPosition = {Y = 316}}
+    local env = {stage = stage, positions = {previewTop = 49, previewBottom = 155, canvasHeight = 700}, Layout = Layout,
+        Vector2 = {new = function(x, y) return {X = x, Y = y} end}, scrollRevision = 7}
+    local run = luau.load(source:sub(start, finish - 1) .. "\nreturn focusPreview", {environment = env})()
+    run()
+    assert(stage.CanvasPosition.Y == 49 and stage.CanvasPosition.Y + 198 >= env.positions.previewBottom)
 end
 print("CurioLandscapeAnswers: preview, 44px actions, scrolling and notice geometry passed with doubles")

@@ -12,7 +12,7 @@ local testedRestoreAction = luau.load(source:sub(restoreStart, restoreEnd - 1) .
 
 local function scenario(mode, checks, prelude)
     local now, queue, count = 0, {}, 0
-    local initialFocusCount, contentFocusCount, messageFocusCount, arrivalCount = 0, 0, 0, 0
+    local initialFocusCount, contentFocusCount, previewFocusCount, messageFocusCount, arrivalCount = 0, 0, 0, 0, 0
     local env = {
         task = { delay = function(delay, fn) table.insert(queue, { at = now + delay, fn = fn }) end },
         speech = { Text = "" }, stage = {}, Vector2 = { zero = 0 }, GuiService = {}, testedRestoreAction = testedRestoreAction,
@@ -20,11 +20,13 @@ local function scenario(mode, checks, prelude)
         updateHeaderNotice = function() end, os = { clock = function() return now end },
         focusInitial = function() initialFocusCount += 1 end,
         focusContent = function() contentFocusCount += 1 end,
+        focusPreview = function() previewFocusCount += 1 end,
         focusMessage = function() messageFocusCount += 1 end,
         initialFocusCalls = function() return initialFocusCount end,
         contentFocusCalls = function() return contentFocusCount end,
+        previewFocusCalls = function() return previewFocusCount end,
         messageFocusCalls = function() return messageFocusCount end,
-        pending = false, recovering = false, scrollRevision = 0, viewEpoch = 0,
+        pending = false, recovering = false, scrollRevision = 0, selectionRevision = 0, viewEpoch = 0,
         arrival = {start = function() arrivalCount += 1 end},
         arrivalCalls = function() return arrivalCount end,
         statusMessage = "", recoveryDetail = "", retainedSpeech = nil,
@@ -410,7 +412,7 @@ local longMessage = string.rep("손님이 바라는 가격을 살펴보세요. "
 local negotiating = { phase = "negotiate", disclosed = {mark = false, repair = false}, version = 3 }
 for _, clue in { "mark", "repair" } do
     for _, committed in { false, true } do
-        for _, scrolled in { false, true } do
+        for _, changed in { "none", "scroll", "focus" } do
             scenario(function(action, count)
                 if count == 1 then return {ok = true, state = {phase = "inspect", discovered = {mark = false, repair = false}}, message = "살펴보세요."} end
                 if count == 2 then error("response lost") end
@@ -422,11 +424,11 @@ for _, clue in { "mark", "repair" } do
                 stage.Visible = true
                 selectedClue = "]] .. clue .. [["
                 invoke("answer", {clue = "]] .. clue .. [["})
-            ]] .. (scrolled and "scrollRevision += 1\n" or "") .. [[
+            ]] .. (changed == "scroll" and "scrollRevision += 1\n" or changed == "focus" and "selectionRevision += 1\n" or "") .. [[
                 advance(2)
                 assert(state.discovered["]] .. clue .. [["] == ]] .. tostring(committed) .. [[)
                 assert(selectedClue == ]] .. (committed and "nil" or ('"' .. clue .. '"')) .. [[)
-                assert(contentFocusCalls() == ]] .. (committed and not scrolled and "1" or "0") .. [[)
+                assert(previewFocusCalls() == ]] .. (committed and changed == "none" and "1" or "0") .. [[)
                 assert(not feedback.Visible)
             ]])
         end
@@ -665,8 +667,33 @@ for _, scrolled in { false, true } do
         assert(coroutine.resume(request))
     ]] .. (scrolled and 'scrollRevision += 1\n' or '') .. [[
         assert(coroutine.resume(request))
-        assert(contentFocusCalls() == ]] .. (scrolled and '0' or '1') .. [[)
+        assert(previewFocusCalls() == ]] .. (scrolled and '0' or '1') .. [[)
     ]])
+end
+-- A late confirmed answer must not move a newly chosen focus or reading position.
+for _, item in {"musicBox", "pocketWatch"} do
+    for _, clue in {"mark", "repair"} do
+        for _, changed in {"none", "scroll", "focus"} do
+            scenario(function(action, count)
+                if count == 1 then return {ok = true, state = {phase = "inspect", itemId = item, discovered = {mark = false, repair = false}}} end
+                coroutine.yield()
+                local found = {mark = false, repair = false}
+                found[clue] = true
+                return {ok = true, state = {phase = "inspect", itemId = item, discovered = found}}
+            end, [[
+                invoke("get")
+                stage.Visible = true
+                selectedClue = "]] .. clue .. [["
+                local request = coroutine.create(function() invoke("answer", {clue = "]] .. clue .. [["}) end)
+                assert(coroutine.resume(request))
+            ]] .. (changed == "scroll" and 'scrollRevision += 1\n' or changed == "focus" and 'selectionRevision += 1\ndeferredResize = {view = viewEpoch, revision = scrollRevision}\n' or '') .. [[
+                assert(coroutine.resume(request))
+                assert(state.discovered["]] .. clue .. [["] and selectedClue == nil)
+                assert(previewFocusCalls() == ]] .. (changed == "none" and '1' or '0') .. [[)
+                assert(contentFocusCalls() == 0, "a deferred resize must not override a new focus")
+            ]])
+        end
+    end
 end
 -- Only a successful server snapshot may make the display count definite.
 scenario(function(action, count)
@@ -1228,7 +1255,7 @@ end, [[
     selectedClue = "mark"
     invoke("answer", {clue = "mark", answer = "star"})
     assert(feedback.Visible and feedbackText.Text == "★ 별 표시 발견!\n손님: 별 모양을 찾았네요!")
-    assert(contentFocusCalls() == 1 and stage.CanvasPosition == 225)
+    assert(previewFocusCalls() == 1 and stage.CanvasPosition == 225)
     advance(2.5)
     assert(feedback.Visible)
     advance(2.5)

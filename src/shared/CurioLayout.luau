@@ -148,12 +148,13 @@ function Layout.vertical(viewportHeight, purseHeight, speechHeight, showPreview,
 		speechTop = purseTop + purseHeight + 8
 		controlsTop = speechTop + speechHeight + 8
 		local tipTop = controlsTop + (showControls and 54 or 0) + 8
-		if needsPriceGuidance then actionsTop = tipTop + tipHeight + 8 end
+		local guidanceBeforeActions = needsPriceGuidance and (not viewportWidth or viewportWidth < Layout.landscapeMinWidth)
+		if guidanceBeforeActions then actionsTop = tipTop + tipHeight + 8 end
 		return {
 			speechTop = speechTop, controlsTop = controlsTop,
 			previewTop = previewTop, previewBottom = previewBottom,
 			tipTop = tipTop, actionsTop = actionsTop, previewFirst = true,
-			purseTop = purseTop, actionsHeight = sideTools and 148 or 44, sideTools = sideTools, guidanceBeforeActions = needsPriceGuidance,
+			purseTop = purseTop, actionsHeight = sideTools and 148 or 44, sideTools = sideTools, guidanceBeforeActions = guidanceBeforeActions,
 			canvasHeight = math.max(viewportHeight, actionsTop + 56, tipTop + tipHeight + 12),
 		}
 	end

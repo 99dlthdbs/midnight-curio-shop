@@ -486,8 +486,7 @@ customerBubble.ZIndex = 10
 rounded(customerBubble)
 local feedback, feedbackText, syncFeedbackVisibility, resizeFeedback
 local function compactClueHeader()
-	local showingResult = state and state.phase == "inspect" and feedback and feedback.Visible
-	if not viewportMeasure or (not selectedClue and not showingResult) or not stage.Visible or pending or recovering then return nil end
+	if not viewportMeasure or not state or state.phase ~= "inspect" or not stage.Visible or pending or recovering then return nil end
 	local size = viewportMeasure.AbsoluteSize
 	if size.X < Layout.landscapeMinWidth or size.Y < 260 or size.Y > 500 or size.X <= size.Y then return nil end
 	local left = math.floor(size.X * 0.72)
@@ -944,7 +943,7 @@ local characterDescendantConnection
 local playerListWasEnabled
 local feedbackNumber = 0
 local feedbackPersistent = false
-local focusContent, focusInitial
+local focusContent, focusInitial, focusPreview
 local deferredResize
 local setInteractive
 local arrival = Arrival.new({
@@ -1342,6 +1341,12 @@ focusContent = function()
 	stage.CanvasPosition = Vector2.new(0, offset)
 	viewScrollRevision = scrollRevision
 end
+focusPreview = function()
+	if not positions then return end
+	local offset = Layout.ensurePreviewVisible(positions, stage.AbsoluteSize.Y, stage.CanvasPosition.Y)
+	stage.CanvasPosition = Vector2.new(0, offset)
+	viewScrollRevision = scrollRevision
+end
 focusMessage = function()
 	if not positions then return end
 	local offset = Layout.ensureMessageStartVisible(positions, stage.AbsoluteSize.Y, stage.CanvasPosition.Y)
@@ -1541,7 +1546,7 @@ local storySuffix, recoveryStory
 local requestNumber = 0
 local initializationFinished, waitingExpired = false, false
 local recoveryNumber = 0
-local recoveryScrollRevision, recoveryView
+local recoveryScrollRevision, recoveryView, recoverySelectionRevision
 local activeFocusWatch
 local function stopWaiting(initial)
 	customerStory, recoveryStory = nil, nil
@@ -1603,6 +1608,8 @@ invoke = function(action, value)
 	local previousMark = state and state.disclosed and state.disclosed.mark
 	local previousRepair = state and state.disclosed and state.disclosed.repair
 	local requestScrollRevision, requestView = scrollRevision, viewEpoch
+	local recoveryFocusUnchanged = not (action == "get" and recovering and recoverySelectionRevision ~= nil)
+		or selectionRevision == recoverySelectionRevision
 	local requestFocus, focusWatch, focusChanged
 	if stage.Visible and state then
 		local selected = GuiService.SelectedObject
@@ -1619,6 +1626,7 @@ invoke = function(action, value)
 	requestNumber += 1
 	local thisRequest = requestNumber
 	setInteractive()
+	local requestSelectionRevision = selectionRevision
 	if requestFocus and GuiService.SelectedObject == close then
 		focusWatch = GuiService:GetPropertyChangedSignal("SelectedObject"):Connect(function() focusChanged = true end)
 		activeFocusWatch = focusWatch
@@ -1641,20 +1649,24 @@ invoke = function(action, value)
 	if not success or type(result) ~= "table" or (result.ok == true and type(result.state) ~= "table") then
 		clearFeedback()
 		if action == "get" then recoveryStory = nil end
+		local enteringRecovery = not recovering
 		startRecovery(requestScrollRevision, requestView)
 		recoveryDetail = "연결이 끊겼어요. 저장된 진행을 확인하고 있어요."
 		if not state then speech.Text = recoveryDetail end
 		setInteractive()
+		if enteringRecovery then recoverySelectionRevision = selectionRevision end
 		task.delay(2, function() invoke("get") end)
 		return
 	end
 	if not result.ok then clearFeedback() end
 	if action == "get" and not result.ok then
 		recoveryStory = nil
+		local enteringRecovery = not recovering
 		startRecovery(requestScrollRevision, requestView)
 		recoveryDetail = result.message or "진행을 확인하지 못했어요. 다시 접속해 주세요."
 		if not state then speech.Text = recoveryDetail end
 		setInteractive()
+		if enteringRecovery then recoverySelectionRevision = selectionRevision end
 		if result.message == "잠시 후 다시 시도하세요." or result.message == "요청이 너무 많아요. 잠시 후 다시 시도하세요." then
 			task.delay(3, function() invoke("get") end)
 		else
@@ -1782,6 +1794,7 @@ invoke = function(action, value)
 		if keyboardEntry then keyboardEntry:transfer(recoveryNotice, close) end
 		GuiService.SelectedObject = close
 	end
+	local focusUnchanged = recoveryFocusUnchanged and selectionRevision == requestSelectionRevision and not focusChanged
 	if state then render() end
 	if result.ok and feedbackRemaining then syncFeedbackVisibility() end
 	local focused = false
@@ -1793,13 +1806,13 @@ invoke = function(action, value)
 			and viewEpoch == requestView and scrollRevision == requestScrollRevision then
 			focusMessage()
 			focused = true
-		elseif (correct or clueResolved) and viewEpoch == requestView and scrollRevision == requestScrollRevision then
-			focusContent()
+		elseif (correct or clueResolved) and result.ok and not recovering and focusUnchanged and viewEpoch == requestView and scrollRevision == requestScrollRevision then
+			focusPreview()
 			focused = true
 		end
 	end
 	if not recovering then
-		if result.ok and not focused and deferredResize and stage.Visible
+		if result.ok and not focused and focusUnchanged and deferredResize and stage.Visible
 			and deferredResize.view == viewEpoch and deferredResize.revision == scrollRevision then
 			focusContent()
 		end

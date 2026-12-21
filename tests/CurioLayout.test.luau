@@ -129,10 +129,15 @@ for _, dimensions in { {772, 196}, {568, 196}, {390, 342}, {360, 520}, {320, 196
 		assert(p.actionsTop >= p.previewBottom and width * 0.96 * 0.31 - 6 >= 44)
 	end
 	local explained = layout.vertical(height, 42, 80, true, true, false, 80, false, width, true)
-	assert(explained.guidanceBeforeActions and explained.actionsTop >= explained.tipTop + 80)
+	if width >= layout.landscapeMinWidth then
+		assert(not explained.guidanceBeforeActions and explained.actionsTop >= explained.previewBottom and explained.actionsTop + explained.actionsHeight <= height)
+		assert(explained.tipTop >= explained.actionsTop + explained.actionsHeight, "price and discovered clues stay reachable after the tools")
+	else
+		assert(explained.guidanceBeforeActions and explained.actionsTop >= explained.tipTop + 80)
+	end
 	local offset = layout.ensureActionsVisible(explained, height, 0, false)
 	assert(explained.actionsTop >= offset and explained.actionsTop + explained.actionsHeight <= offset + height)
-	if explained.actionsHeight + 88 <= height then assert(explained.tipTop >= offset) end
+	if explained.guidanceBeforeActions and explained.actionsHeight + 88 <= height then assert(explained.tipTop >= offset) end
 end
 
 for _, height in {196, 520} do
