@@ -77,7 +77,7 @@ class SceneGeometryTest(unittest.TestCase):
                 x = 0.5 + dot(relative, right) / (2 * depth * tangent * width / height)
                 y = 0.5 - dot(relative, up) / (2 * depth * tangent)
                 self.assertTrue(0 <= x <= 1 and 0 <= y <= 1, (width, height, x, y))
-                self.assertTrue(54 <= y * height <= 155, (width, height, y))
+                self.assertTrue(35 <= y * height <= 170, (width, height, y))
 
     def test_head_is_larger_without_entering_the_bubble(self):
         # Calculated at 70°; GUI insets, actual FOV and rendering need Studio QA.
@@ -93,8 +93,8 @@ class SceneGeometryTest(unittest.TestCase):
                 projected.append((width / 2 + 169 * dot(relative, right) / (depth * tangent),
                                   169 - 169 * dot(relative, up) / (depth * tangent)))
             xs = [point[0] for point in projected]
-            self.assertGreater(max(xs) - min(xs), 80)
-            self.assertLess(max(xs), width / 2 + 50)
+            self.assertGreater(max(xs) - min(xs), 120)
+            self.assertLess(max(xs), width / 2 + 70)
 
 
 if __name__ == "__main__":

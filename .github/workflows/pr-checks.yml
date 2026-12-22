@@ -119,6 +119,7 @@ jobs:
           lune run tests/CurioRotationMode.test.luau
           lune run tests/CurioRotationWiring.test.luau
           lune run tests/CurioCameraFit.test.luau
+          lune run tests/CurioCameraResize.test.luau
           lune run tests/CurioFigmaLayout.test.luau
           lune run tests/CurioFigmaRuntime.test.luau
       - name: Test shop layout

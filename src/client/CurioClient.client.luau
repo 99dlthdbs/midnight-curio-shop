@@ -607,7 +607,7 @@ updateHeaderNotice = function()
 		customerBubble.Visible = compactLeft ~= nil and state and state.phase == "inspect" and not pending and not recovering
 			and not (showFigma and ((feedback and feedback.Visible) or statusMessage ~= ""))
 		if showFigma then
-			customerBubble.Position = UDim2.new(0.5, 97, 0, 14)
+			customerBubble.Position = UDim2.new(0.5, 125, 0, 14)
 			customerBubble.Size = UDim2.fromOffset(110, 30)
 		else
 			customerBubble.Position = UDim2.new(0.3, 0, 0, 0)
@@ -1172,11 +1172,11 @@ local function setOpen(open)
 	local camera = workspace.CurrentCamera
 	if cameraTween then cameraTween:Cancel() cameraTween = nil end
 	if open and camera then
-		cameraState = { cameraType = camera.CameraType, subject = camera.CameraSubject, cframe = camera.CFrame, character = player.Character }
+		cameraState = { camera = camera, cameraType = camera.CameraType, subject = camera.CameraSubject, cframe = camera.CFrame, character = player.Character }
 		camera.CameraType = Enum.CameraType.Scriptable
-		cameraTween = TweenService:Create(camera, TweenInfo.new(0.45), { CFrame = CFrame.lookAt(Vector3.new(0, 6.2, -10.7), Vector3.new(0, 3, -5)) })
+		cameraTween = TweenService:Create(camera, TweenInfo.new(0.45), { CFrame = CFrame.lookAt(Vector3.new(0, 5.8, -9.2), Vector3.new(0, 3.4, -5)) })
 		cameraTween:Play()
-	elseif camera and cameraState then
+	elseif camera and cameraState and camera == cameraState.camera then
 		camera.CameraType = cameraState.cameraType
 		local subject = cameraState.subject
 		if player.Character and player.Character ~= cameraState.character then
@@ -1193,6 +1193,8 @@ local function setOpen(open)
 		end
 		camera.CameraSubject = subject
 		camera.CFrame = cameraState.cframe
+		cameraState = nil
+	elseif not open then
 		cameraState = nil
 	end
 	if controls then if open then controls:Disable() else controls:Enable() end end
@@ -1227,6 +1229,19 @@ viewportMeasure.BackgroundTransparency = 1
 viewportMeasure.BorderSizePixel = 0
 viewportMeasure.Active = false
 viewportMeasure.Parent = gui
+-- A viewport resize can coincide with a platform camera update. Restore only
+-- the camera this view owns; never claim a replacement or another camera mode.
+viewportMeasure:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
+	local owner, epoch = cameraState, viewEpoch
+	if not stage.Visible or not owner then return end
+	task.defer(function()
+		local camera = workspace.CurrentCamera
+		if not stage.Visible or viewEpoch ~= epoch or cameraState ~= owner or camera ~= owner.camera
+			or camera.CameraType ~= Enum.CameraType.Scriptable then return end
+		if cameraTween then cameraTween:Cancel() cameraTween = nil end
+		camera.CFrame = CFrame.lookAt(Vector3.new(0, 5.8, -9.2), Vector3.new(0, 3.4, -5))
+	end)
+end)
 feedback = Instance.new("ScrollingFrame")
 feedback.Name = "DiscoveryFeedback"
 feedback.Position = UDim2.fromOffset(110, 12)

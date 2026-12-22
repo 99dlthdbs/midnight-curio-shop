@@ -413,6 +413,12 @@ setOpen(true)
 openEnv.GuiService.SelectedObject = externalSelection
 setOpen(false)
 assert(openEnv.GuiService.SelectedObject == externalSelection, "closing the panel preserves external selection")
+setOpen(true)
+local replacement = {CameraType = "custom", CameraSubject = "external", CFrame = roblox.CFrame.new(1, 2, 3)}
+openEnv.workspace.CurrentCamera = replacement
+setOpen(false)
+assert(replacement.CameraType == "custom" and replacement.CameraSubject == "external" and replacement.CFrame == roblox.CFrame.new(1, 2, 3), "closing must not take over a replacement camera")
+openEnv.workspace.CurrentCamera = camera
 -- Skip reaches the customer without sending a transaction; the next activation uses the server.
 local entryStart = assert(source:find("local function enterAppraisal()", 1, true))
 local entryEnd = assert(source:find("\nstart.Activated:Connect", entryStart, true))
