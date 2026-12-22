@@ -84,6 +84,37 @@ end
 do
 	local a = assert(source:find('stage:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()', 1, true))
 	local b = assert(source:find('\nstage:GetPropertyChangedSignal("CanvasPosition")', a, true))
+	for _, item in {"musicBox", "pocketWatch"} do
+		for _, clue in {"mark", "repair"} do
+			for _, mode in {"manual", "focused", "pending", "recovering"} do
+				local changed
+				local stage = {Visible = true, AbsoluteSize = {X = 677, Y = 278}, CanvasPosition = {X = 0, Y = 12}}
+				function stage:GetPropertyChangedSignal() return {Connect = function(_, callback) changed = callback end} end
+				local helpPanel = {CanvasPosition = {X = 0, Y = 200}}
+				local selected = mode == "focused" and {IsDescendantOf = function() return false end} or nil
+				local figma = {mode = true, layoutPending = false}
+				local e = {stage = stage, figma = figma, Layout = Layout, selectedClue = clue, GuiService = {SelectedObject = selected},
+					state = {phase = "inspect", itemId = item}, pending = mode == "pending", recovering = mode == "recovering",
+					positions = {actionsTop = 20, actionsHeight = 100, speechTop = 0}, lastViewportHeight = 278,
+					scrollRevision = 2, viewScrollRevision = 1, helpPanel = helpPanel,
+					speech = {TextSize = 17, Font = "font"}, TextService = {GetTextSize = function() return {Y = 18} end},
+					Vector2 = {new = function(x, y) return {X = x, Y = y} end},
+					reflow = function() stage.CanvasSize = dim(0, 0, 0, math.max(278, stage.CanvasPosition.Y + 278)) end}
+				luau.load(source:sub(a, b - 1), {environment = e})()
+				for _, width in {565, 677} do
+					stage.AbsoluteSize.X = width
+					changed()
+					assert(stage.CanvasPosition.Y == 12, item .. " " .. clue .. " " .. mode .. " must preserve a manual 12px scroll")
+					assert(stage.CanvasSize.Y.Offset - stage.AbsoluteSize.Y >= 12, "current scroll remains inside the reflow canvas")
+					assert(helpPanel.CanvasPosition.Y == 200 and e.GuiService.SelectedObject == selected, "information scroll and focus must remain")
+				end
+			end
+		end
+	end
+end
+do
+	local a = assert(source:find('stage:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()', 1, true))
+	local b = assert(source:find('\nstage:GetPropertyChangedSignal("CanvasPosition")', a, true))
 	local changed
 	local stage = {Visible = true, AbsoluteSize = {Y = 198}, CanvasPosition = {Y = 37}}
 	function stage:GetPropertyChangedSignal() return {Connect = function(_, callback) changed = callback end} end

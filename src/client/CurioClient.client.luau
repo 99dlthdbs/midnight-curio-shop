@@ -1838,7 +1838,9 @@ stage:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
 		local offset = Layout.ensureActionsVisible(positions, stage.AbsoluteSize.Y, stage.CanvasPosition.Y, selectedClue ~= nil)
 		stage.CanvasPosition = Vector2.new(0, offset)
 		viewScrollRevision = scrollRevision
-	elseif stage.Visible and positions and userScrolled then
+	elseif stage.Visible and positions and userScrolled and not (figma and figma.mode) then
+		-- Compact details scroll independently, so speechTop no longer belongs to
+		-- the stage and must not move the user's stage position on resize.
 		local lineHeight = math.ceil(TextService:GetTextSize("가", speech.TextSize, speech.Font, Vector2.new(10000, 10000)).Y)
 		local offset = Layout.revealClippedFirstLine(positions, stage.CanvasPosition.Y, lineHeight)
 		if offset ~= stage.CanvasPosition.Y then stage.CanvasPosition = Vector2.new(0, offset) end

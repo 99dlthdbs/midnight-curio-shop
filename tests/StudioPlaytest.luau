@@ -225,6 +225,16 @@ local ok,err=pcall(function()
   assert(decor.Visible,'decor should return after help closes')
   click(gui:WaitForChild('ClueStory'))
   assert(info.Visible and info.CanvasPosition.Y==readingOffset and panel.CanvasPosition==stagePosition,'reopening must preserve the reading position')
+  -- Resize the actual stage object in this isolated run; this is not a device simulator viewport change.
+  panel.CanvasPosition=Vector2.new(0,12)
+  local originalSize=panel.Size
+  panel.Size=UDim2.new(originalSize.X.Scale,originalSize.X.Offset-112,originalSize.Y.Scale,originalSize.Y.Offset)
+  task.wait(.3)
+  assert(panel.CanvasPosition.Y==12 and info.CanvasPosition.Y==readingOffset,'narrow stage resize changed user scroll')
+  panel.Size=originalSize
+  task.wait(.3)
+  assert(panel.CanvasPosition.Y==12 and info.CanvasPosition.Y==readingOffset,'return stage resize changed user scroll')
+  print('CURIO_STAGE_RESIZE_SCROLL_PASS',panel.CanvasPosition,info.CanvasPosition,panel.CanvasSize,panel.AbsoluteSize)
   click(gui:WaitForChild('AppraisalHelp'))
   panel.CanvasPosition=Vector2.zero -- Simulate the user returning to the tools.
   action('InspectTool')
