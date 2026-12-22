@@ -119,7 +119,7 @@ local ok,err=pcall(function()
   if open.Active and open.Text=='물건 살펴보기' then click(open) end
  end
  assert(panel.Visible, 'appraisal did not open')
- assert(panel:FindFirstChild('ItemPreview',true), 'missing preview')
+ assert(gui:FindFirstChild('ItemPreview',true), 'missing preview')
  task.wait(.6) -- Record the settled inspection camera, not the opening tween.
  local measure=gui:WaitForChild('ViewportMeasure',10)
  local safe=measure.AbsoluteSize
@@ -129,7 +129,7 @@ local ok,err=pcall(function()
  local function checkSceneBounds(item)
   if not figmaExpected then return end
   local camera=workspace.CurrentCamera
-  local preview=panel:FindFirstChild('ItemPreview',true)
+  local preview=gui:FindFirstChild('ItemPreview',true)
   local inset=game:GetService('GuiService'):GetGuiInset()
   local function verticalBounds(part, upperHalf)
    local low,high=math.huge,-math.huge
@@ -168,7 +168,7 @@ local ok,err=pcall(function()
  end
  checkSceneBounds('music')
  local function rotatePreview(item)
-  local preview=panel:FindFirstChild('ItemPreview',true)
+  local preview=gui:FindFirstChild('ItemPreview',true)
   local model=preview:FindFirstChildWhichIsA('Model')
   local before=model:GetPivot()
   local inset=game:GetService('GuiService'):GetGuiInset()
@@ -200,13 +200,33 @@ local ok,err=pcall(function()
   local balance=gui:WaitForChild('AppraisalBalance')
   assert(balance.Visible and balance.Text:find('1000',1,true),'balance not bound to state')
   assert(gui.ClueBoard.MarkStatus.Text:find('아직',1,true),'undiscovered status missing')
+  local fixedPreview=gui:FindFirstChild('ItemPreview',true)
+  local sceneBefore=fixedPreview.AbsolutePosition
+  -- Inject a legacy overflow range and user scroll to exercise preservation.
+  panel.CanvasSize=UDim2.fromOffset(0,panel.AbsoluteSize.Y+300)
+  panel.CanvasPosition=Vector2.new(0,250)
+  task.wait(.2)
+  assert(panel.CanvasPosition.Y==250 and fixedPreview.AbsolutePosition==sceneBefore,'manual stage scroll must not move the item')
   click(gui:WaitForChild('ClueStory'))
   local info=gui:WaitForChild('PriceHelpPanel')
   assert(info.Visible and info.Text.Text:find('표시 공개 +20코인',1,true),'price and story information unavailable')
+  local preview=gui:FindFirstChild('ItemPreview',true)
+  local previewPosition,stagePosition=preview.AbsolutePosition,panel.CanvasPosition
+  assert(preview.Parent==gui and info:FindFirstChild('Message') and info:FindFirstChild('Money') and info:FindFirstChild('Decline'),'independent information content missing')
+  assert(info.Decline.AbsoluteSize.X>=44 and info.Decline.AbsoluteSize.Y>=44,'decline target too small')
+  local readingOffset=math.min(80,math.max(0,info.CanvasSize.Y.Offset-info.AbsoluteSize.Y))
+  assert(readingOffset>0,'information pane cannot scroll')
+  info.CanvasPosition=Vector2.new(0,readingOffset)
+  task.wait(.2)
+  assert(preview.AbsolutePosition==previewPosition and panel.CanvasPosition==stagePosition,'information scroll moved the scene')
   assert(not decor.Visible,'decor must leave the help reading area')
   click(gui:WaitForChild('AppraisalHelp'))
   assert(not info.Visible,'could not close price and story information')
   assert(decor.Visible,'decor should return after help closes')
+  click(gui:WaitForChild('ClueStory'))
+  assert(info.Visible and info.CanvasPosition.Y==readingOffset and panel.CanvasPosition==stagePosition,'reopening must preserve the reading position')
+  click(gui:WaitForChild('AppraisalHelp'))
+  panel.CanvasPosition=Vector2.zero -- Simulate the user returning to the tools.
   action('InspectTool')
   assert(gui.ScrollHint.Text.Text:find('돌려봐요',1,true),'inspection instruction unavailable')
   local hintDeadline=os.clock()+8
@@ -234,7 +254,7 @@ local ok,err=pcall(function()
  assert(notice.Visible and notice.Text.Text=='다시 살펴보고 골라요!', 'retry feedback missing')
  action('Answer1'); assert(getState().discovered.mark, 'mark not found')
  assert(notice.Visible and notice.Text.Text=='★ 표시 발견!', 'discovery feedback missing')
- assert(panel:FindFirstChild('FoundClues',true).Visible, 'discovery not shown')
+ assert(gui:FindFirstChild('FoundClues',true).Visible, 'discovery not shown')
  if figmaExpected then assert(gui.ClueBoard.MarkStatus.Text:find('찾았어요',1,true),'confirmed clue not shown on board') end
  action('MarkTool'); assert(getState().disclosed.mark, 'mark not shared')
  action('RepairTool'); action('Answer3'); assert(getState().discovered.repair, 'repair not found')
@@ -264,6 +284,14 @@ local ok,err=pcall(function()
  action('Answer1'); assert(getState().discovered.mark, 'watch mark not found')
  action('RepairTool'); action('Answer1'); assert(not getState().discovered.repair, 'wrong watch repair was accepted')
  action('Answer3'); assert(getState().discovered.repair, 'watch repair not found')
+ if figmaExpected then
+  click(gui:WaitForChild('ClueStory'))
+  local info=gui:WaitForChild('PriceHelpPanel')
+  assert(info.Visible and info:FindFirstChild('Decline'), 'decline must be reachable in information pane')
+  info.CanvasPosition=Vector2.zero
+  click(info.Decline)
+  assert(getState().phase=='closed','declining from the information pane failed')
+ end
  click(gui:WaitForChild('CloseAppraisal'))
  assert(not panel.Visible and prompt.Enabled, 'could not return to shop or restore prompt')
 end)

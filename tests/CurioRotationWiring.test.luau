@@ -41,6 +41,12 @@ local env = {RotationMode = mode, ContextActionService = cas, preview = preview,
 local setBusy = luau.load(source:sub(first, last - 1) .. "\nreturn function(p, r) pending = p recovering = r end", {environment = env})()
 focused:fire("down")
 assert(bindings.CurioPreviewEnter and not bindings.CurioPreviewMove)
+preview.Parent = env.gui
+stage.CanvasPosition = {Y = 80}
+focused:fire("down")
+assert(stage.CanvasPosition.Y == 80, "focusing the fixed preview must preserve manual stage scroll")
+preview.Parent = nil
+stage.CanvasPosition = {Y = 0}
 assert(bindings.CurioPreviewEnter.fn("", "begin") == "sink")
 assert(bindings.CurioPreviewMove and bindings.CurioPreviewExit)
 local before = pivot

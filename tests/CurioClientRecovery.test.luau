@@ -1068,6 +1068,30 @@ setClickRecovering(false)
 clickEnv.stage.CanvasPosition = 100
 clickHandler()
 assert(clickEnv.stage.CanvasPosition == 100)
+do
+    local recoveryEnd = assert(source:find("\nlocal helpText", clickStart, true))
+    local handler, setReading
+    local notice = {Activated = {Connect = function(_, fn) handler = fn end}}
+    local pane = {Visible = false, Selectable = true, CanvasPosition = {Y = 80}}
+    local stage = {Visible = true, CanvasPosition = {Y = 250}}
+    local selected = {SelectedObject = notice}
+    local transfers = 0
+    local env = {recoveryNotice = notice, recovering = true, recoveryDetail = "연결을 확인해 주세요.",
+        speech = {Text = "기존 사연"}, stage = stage, figma = {mode = true}, helpPanel = pane, helpPanelText = {},
+        GuiService = selected, Vector2 = {zero = {X = 0, Y = 0}},
+        keyboardEntry = {transfer = function(_, from, to) assert(from == notice and to == pane) transfers += 1 end},
+        dismissHelp = function() if setReading then setReading(false) end pane.Visible = false end,
+        reflow = function() end, updateHeaderNotice = function() end}
+    local reading
+    reading, setReading = luau.load(source:sub(clickStart, recoveryEnd - 1) .. [[
+        return function() return helpReading end, function(value) helpReading = value end
+    ]], {environment = env})()
+    handler()
+    assert(pane.Visible and reading() and env.helpPanelText.Text == env.recoveryDetail)
+    assert(stage.CanvasPosition.Y == 250 and selected.SelectedObject == pane and transfers == 1)
+    handler()
+    assert(not pane.Visible and not reading() and stage.CanvasPosition.Y == 250, "recovery detail toggles without moving the scene")
+end
 
 local helpStart = assert(source:find("local helpText\n", 1, true))
 local helpEnd = assert(source:find("\npreview =", helpStart, true))

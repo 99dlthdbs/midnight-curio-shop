@@ -26,17 +26,19 @@ for _, dimensions in {{565, 338, 60}, {677, 338, 60}, {565, 280, 60}, {677, 280,
 			local stage = {Visible = true, AbsoluteSize = {X = width, Y = safeHeight - stageTop}, AbsolutePosition = {X = 0, Y = stageTop}, CanvasPosition = {Y = 37}}
 			local figma = {layout = FigmaLayout, inspectTool = inspect, answerPanel = {}, price = button("FigmaPrice"),
 				decor = {root = {}, window = {}, shelf = {}, lamp = {}}}
-			local e = {stage = stage, viewportMeasure = {AbsoluteSize = {X = width, Y = safeHeight}, AbsolutePosition = {Y = 0}},
+			local e = {stage = stage, gui = {}, helpPanel = {}, viewportMeasure = {AbsoluteSize = {X = width, Y = safeHeight}, AbsolutePosition = {Y = 0}},
 				Layout = Layout, figma = figma, selectedClue = nil, helpReading = false,
 				state = {phase = "inspect", itemId = item, discovered = {mark = false, repair = false}},
 				purse = textNode("잔액"), speech = textNode("사연"), tip = textNode("안내"), decline = textNode(), found = textNode(), preview = textNode(),
 				actions = actions, layout = {Parent = actions}, palette = {ink = "ink", cream = "cream"},
-				GuiService = {}, isWatch = function(s) return s.itemId == "pocketWatch" end, updateHeaderNotice = function() end,
+				GuiService = {}, isWatch = function(s) return s.itemId == "pocketWatch" end, updateHeaderNotice = function() end, resizeHelpPanel = function() end,
 				TextService = {GetTextSize = function(_, text) return {Y = (text == "어떤 표시일까요?" or text == "자국은 몇 줄일까요?") and 14 or 32} end},
 				Vector2 = {zero = {X = 0, Y = 0}, new = function(x, y) return {X = x, Y = y} end},
 				UDim2 = {new = dim, fromOffset = function(x, y) return dim(0, x, 0, y) end, fromScale = function(x, y) return dim(x, 0, y, 0) end},
 				Enum = {FillDirection = {Vertical = "vertical", Horizontal = "horizontal"}}}
 			e.found.Visible = false
+			figma.decline = e.decline
+			figma.detailsNodes = {e.purse, e.speech, e.decline, e.found, e.tip}
 			local run, setClue, getPositions = luau.load(source:sub(first, last - 1)
 				.. "\nreturn reflow, function(value) selectedClue = value end, function() return positions end", {environment = e})()
 			run()
@@ -46,7 +48,8 @@ for _, dimensions in {{565, 338, 60}, {677, 338, 60}, {565, 280, 60}, {677, 280,
 			local plan = assert(FigmaLayout.plan(width, safeHeight, {questionHeight = 14, answerHeights = {44, 44, 44}}))
 			assert(figma.decor.window.Position.X.Offset == plan.decorWindow.x and figma.decor.shelf.Position.X.Offset == plan.decorShelf.x)
 			assert(figma.decor.lamp.Position.Y.Offset == plan.decorLamp.y, "decor uses the safe area without changing user scroll")
-			assert(e.preview.Position.X.Offset == width / 2 and math.abs(e.preview.Position.Y.Offset - (math.max(plan.itemReference.y, stageTop) - stageTop)) < 0.001)
+			assert(e.preview.Parent == e.gui and e.preview.Position.X.Offset == width / 2 and math.abs(e.preview.Position.Y.Offset - math.max(plan.itemReference.y, stageTop)) < 0.001)
+			for _, node in figma.detailsNodes do assert(node.Parent == e.helpPanel, "details use the independent pane") end
 			assert(e.preview.Size.X.Offset == plan.itemReference.width and math.abs(e.preview.Size.Y.Offset - plan.itemReference.height) < 0.001)
 			assert(inspect.Position.X.Offset == width - 58 and inspect.Size.Y.Offset == 44)
 			local shift = math.max(0, stageTop - 72)
@@ -61,6 +64,7 @@ for _, dimensions in {{565, 338, 60}, {677, 338, 60}, {565, 280, 60}, {677, 280,
 			children = {inspect, a, b, c}
 			run()
 			assert(figma.mode and not figma.layoutPending and not inspect.Visible and figma.answerPanel.Visible and figma.price.Visible and stage.CanvasPosition.Y == 37)
+			assert(e.tip.Parent == stage and e.preview.Parent == e.gui and e.speech.Parent == e.helpPanel, "question stays accessible and scene remains fixed")
 			assert(e.tip.BackgroundTransparency == 1 and e.tip.TextColor3 == "ink", "question uses its answer-panel background")
 			assert(figma.price.Position.X.Offset == 14 and figma.price.Position.Y.Offset == math.max(safeHeight - 55, stageTop) - stageTop and figma.price.Size.Y.Offset == 44)
 			assert(a.Position.X.Offset == width - 124 and a.Size.X.Offset == 101)
@@ -72,6 +76,7 @@ for _, dimensions in {{565, 338, 60}, {677, 338, 60}, {565, 280, 60}, {677, 280,
 			e.viewportMeasure.AbsoluteSize.X = 559
 			run()
 			assert(not figma.mode and not figma.answerPanel.Visible and not figma.price.Visible and e.layout.Parent == actions and actions.ZIndex == 1, "unsupported sizes retain the existing layout")
+			assert(e.preview.Parent == stage and e.speech.Parent == stage and e.decline.Parent == stage, "fallback restores original parents")
 			assert(e.tip.BackgroundTransparency == 1, "fallback restores the prior tip surface")
 		end
 	end

@@ -13,6 +13,7 @@ local function run(change)
         if key == "Visible" and not value and gui.SelectedObject == info then gui.SelectedObject = {Name = "Decline"} end
         infoValues[key] = value
     end})
+    local panelChild = {IsDescendantOf = function(_, parent) return parent == info end}
     local updates, transfers = 0, 0
     local env = {stage = stage, helpPanel = info, helpPanelText = {}, GuiService = gui,
         state = {phase = "inspect", disclosed = {mark = false, repair = false}}, speech = {Text = "기존 대사"}, Rules = rules,
@@ -20,7 +21,7 @@ local function run(change)
         close = {Visible = true, Selectable = true},
         updateHeaderNotice = function() updates += 1 end,
         keyboardEntry = {transfer = function(_, from, to) assert(from == info and to == env.help) transfers += 1 end}}
-    env.keyboardEntry.transfer = function(_, from, to) assert(from == info and to == env.help) transfers += 1 end
+    env.keyboardEntry.transfer = function(_, from, to) assert((from == info or from == panelChild) and to == env.help) transfers += 1 end
     local api = luau.load(source:sub(first, last - 1) .. [[
         return {open = showHelp, dismiss = dismissHelp, reading = function() return helpReading end,
             setPhase = function(v) state.phase = v end, setBusy = function(p, r) pending, recovering = p, r end}
@@ -33,6 +34,7 @@ local function run(change)
     if change == "scroll" then stage.CanvasPosition = {X = 0, Y = 100}
     elseif change == "focus" then gui.SelectedObject = {}
     elseif change == "panel-focus" then gui.SelectedObject = info
+    elseif change == "child-focus" then gui.SelectedObject = panelChild
     elseif change == "resize" then stage.AbsoluteSize = {X = 772, Y = 196}
     elseif change == "phase" then api.setPhase("negotiate")
     elseif change == "pending" then api.setBusy(true, false)
@@ -44,11 +46,11 @@ local function run(change)
     api.dismiss()
     assert(not api.reading() and not info.Visible and updates == 2)
     assert(stage.CanvasPosition == beforePosition, change .. " must not move the stage")
-    if change == "panel-focus" then assert(gui.SelectedObject == env.help and transfers == 1)
+    if change == "panel-focus" or change == "child-focus" then assert(gui.SelectedObject == env.help and transfers == 1)
     else assert(gui.SelectedObject == beforeSelection and transfers == 0) end
     assert(env.speech.Text == (change == "new-message" and "새 오류" or "기존 대사"))
 end
-for _, change in {"none", "scroll", "focus", "panel-focus", "resize", "phase", "pending", "recovering", "close", "new-message", "panel-scroll"} do run(change) end
+for _, change in {"none", "scroll", "focus", "panel-focus", "child-focus", "resize", "phase", "pending", "recovering", "close", "new-message", "panel-scroll"} do run(change) end
 local resizeFirst = assert(source:find("local function resizeHelpPanel()", 1, true))
 local resizeLast = assert(source:find('\nhelpPanel:GetPropertyChangedSignal("AbsoluteSize")', resizeFirst, true))
 local measuredWidth
@@ -67,6 +69,30 @@ assert(panel.CanvasPosition.Y == 37, "resizing must keep the panel reading posit
 panel.AbsoluteSize.X = 154
 resize()
 assert(measuredWidth == 142 and panel.CanvasPosition.Y == 37)
+do
+    -- The compact inspect view appends its real information nodes inside the
+    -- pane without changing either the user's reading or outer scene scroll.
+    local info = {AbsoluteSize = {X = 113}, CanvasPosition = {Y = 80}}
+    local label = {Text = "긴 안내", TextSize = 14, Font = "font"}
+    local decline = {Parent = info, Visible = true, Text = "안 살래요", TextSize = 16, Font = "font"}
+    local money = {Parent = info, Visible = true, Text = "잔액", TextSize = 14, Font = "font"}
+    local story = {Parent = info, Visible = true, Text = "긴 사연", TextSize = 16, Font = "font"}
+    local hidden = {Parent = info, Visible = false, Text = "미발견", TextSize = 14, Font = "font"}
+    local detail = {Parent = info, Visible = true, Text = "확인한 단서", TextSize = 17, Font = "font"}
+    local outer = {CanvasPosition = {Y = 250}}
+    local e = {helpPanel = info, helpPanelText = label, stage = outer,
+        figma = {mode = true, decline = decline, detailsNodes = {money, story, decline, hidden, detail}},
+        Vector2 = {zero = {X = 0, Y = 0}, new = function(x,y) return {X=x,Y=y} end},
+        UDim2 = {new = function(_,x,_,y) return {X={Offset=x},Y={Offset=y}} end,
+            fromOffset = function(x,y) return {X={Offset=x},Y={Offset=y}} end},
+        TextService = {GetTextSize = function(_,text) return {Y = text == "긴 사연" and 210 or 45} end}}
+    local layoutPane = luau.load(source:sub(resizeFirst, resizeLast - 1) .. "\nreturn resizeHelpPanel", {environment=e})()
+    layoutPane()
+    assert(decline.Size.Y.Offset == 44 and label.Position.Y.Offset == 58)
+    assert(story.Size.Y.Offset >= 222 and detail.Position.Y.Offset > story.Position.Y.Offset)
+    assert(info.CanvasSize.Y.Offset > detail.Position.Y.Offset + detail.Size.Y.Offset)
+    assert(info.CanvasPosition.Y == 80 and outer.CanvasPosition.Y == 250)
+end
 local layout = require("../src/shared/CurioLayout")
 local center, width = layout.previewFirstColumns(true)
 for _, viewportWidth in {600, 772, 1200} do

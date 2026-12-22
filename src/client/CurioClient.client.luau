@@ -341,9 +341,30 @@ helpPanelText.ZIndex = 13
 local function resizeHelpPanel()
 	local width = helpPanel.AbsoluteSize.X
 	if width < 1 then return end
+	local firstY = 6
+	if figma and figma.mode and figma.decline and figma.decline.Parent == helpPanel and figma.decline.Visible then
+		figma.decline.AnchorPoint = Vector2.zero
+		figma.decline.Position, figma.decline.Size = UDim2.fromOffset(6, 6), UDim2.fromOffset(math.max(1, width - 12), 44)
+		figma.decline.ZIndex = 13
+		firstY = 58
+	end
+	helpPanelText.Position = UDim2.fromOffset(6, firstY)
 	local height = math.ceil(TextService:GetTextSize(helpPanelText.Text, helpPanelText.TextSize, helpPanelText.Font, Vector2.new(math.max(1, width - 12), 10000)).Y)
 	helpPanelText.Size = UDim2.new(1, -12, 0, height)
-	helpPanel.CanvasSize = UDim2.fromOffset(0, height + 12)
+	local bottom = firstY + height + 6
+	if figma and figma.mode and figma.detailsNodes then
+		for _, node in figma.detailsNodes do
+			if node ~= figma.decline and node.Parent == helpPanel and node.Visible then
+				local rowHeight = math.max(38,
+					math.ceil(TextService:GetTextSize(node.Text, node.TextSize, node.Font, Vector2.new(math.max(1, width - 24), 10000)).Y) + 12)
+				node.AnchorPoint = Vector2.zero
+				node.Position, node.Size = UDim2.fromOffset(6, bottom), UDim2.fromOffset(math.max(1, width - 12), rowHeight)
+				node.ZIndex = 13
+				bottom += rowHeight + 8
+			end
+		end
+	end
+	helpPanel.CanvasSize = UDim2.fromOffset(0, bottom)
 end
 helpPanel:GetPropertyChangedSignal("AbsoluteSize"):Connect(resizeHelpPanel)
 local function reflowHelpPanel()
@@ -479,7 +500,7 @@ rounded(figma.balance, 14)
 keyboardEntry = KeyboardEntry.new({
 	getSelected = function() return GuiService.SelectedObject end,
 	setSelected = function(node) GuiService.SelectedObject = node end,
-	isOwn = function(node) return node == close or node == help or (figma and node == figma.storyButton) or node == helpPanel or node == recoveryNotice or node == stage or node:IsDescendantOf(stage) end,
+	isOwn = function(node) return node == close or node == help or (figma and node == figma.storyButton) or node == helpPanel or node == recoveryNotice or node == stage or node == preview or node:IsDescendantOf(stage) or node:IsDescendantOf(helpPanel) end,
 	canInteract = function()
 		return stage.Visible and state ~= nil
 			and GuiService.GuiNavigationEnabled and not GuiService.MenuIsOpen and UserInputService:GetFocusedTextBox() == nil
@@ -514,7 +535,7 @@ connectKeyboard(UserInputService.InputBegan, function(input, processed)
 	local selected = GuiService.SelectedObject
 	local helpBack = input.KeyCode == Enum.KeyCode.Escape or input.KeyCode == Enum.KeyCode.ButtonB
 	local ownHelpSelection = helpReading and helpBack and selected and (selected == help or selected == helpPanel or selected == close
-		or selected == recoveryNotice or selected == stage or selected == preview or selected:IsDescendantOf(stage))
+		or selected == recoveryNotice or selected == stage or selected == preview or selected:IsDescendantOf(stage) or selected:IsDescendantOf(helpPanel))
 	if helpReading and helpBack and not processed and not pending and not recovering and stage.Visible and not GuiService.MenuIsOpen
 		and UserInputService:GetFocusedTextBox() == nil and not keyboardModifierDown()
 		and not (rotationMode and rotationMode:isActive()) and not rotationBackHandled[input.KeyCode] and ownHelpSelection then
@@ -720,6 +741,15 @@ rounded(purse)
 local decline = makeButton(stage, "Decline", "안 살래요", function() end)
 decline.Position = UDim2.new(0, 14, 0, 60)
 decline.Size = UDim2.fromOffset(88, 44)
+figma.decline = decline
+decline.SelectionGained:Connect(function()
+	if decline.Parent ~= helpPanel then return end
+	local top = decline.AbsolutePosition.Y - helpPanel.AbsolutePosition.Y + helpPanel.CanvasPosition.Y
+	local bottom = top + decline.AbsoluteSize.Y
+	local scroll = helpPanel.CanvasPosition.Y
+	if top < scroll then scroll = top elseif bottom > scroll + helpPanel.AbsoluteSize.Y then scroll = bottom - helpPanel.AbsoluteSize.Y end
+	helpPanel.CanvasPosition = Vector2.new(helpPanel.CanvasPosition.X, math.clamp(scroll, 0, math.max(0, helpPanel.CanvasSize.Y.Offset - helpPanel.AbsoluteSize.Y)))
+end)
 local speech = textLabel(stage, "Message", "")
 speech.AnchorPoint = Vector2.new(0.5, 0)
 speech.Position = UDim2.new(0.5, 0, 0, 10)
@@ -730,9 +760,20 @@ rounded(speech)
 speech.TextSize = 16
 recoveryNotice.Activated:Connect(function()
 	if recovering and stage.Visible then
+		if figma and figma.mode and helpReading then if dismissHelp then dismissHelp() end return end
 		if dismissHelp then dismissHelp() end
 		speech.Text = recoveryDetail
-		if focusMessage then focusMessage() else stage.CanvasPosition = Vector2.zero end
+		if figma and figma.mode then
+			helpPanelText.Text = recoveryDetail
+			helpPanel.CanvasPosition = Vector2.zero
+			helpReading, helpPanel.Visible = true, true
+			if GuiService.SelectedObject == recoveryNotice and helpPanel.Selectable then
+				if keyboardEntry then keyboardEntry:transfer(recoveryNotice, helpPanel) end
+				GuiService.SelectedObject = helpPanel
+			end
+			if reflow then reflow() end
+			if updateHeaderNotice then updateHeaderNotice() end
+		elseif focusMessage then focusMessage() else stage.CanvasPosition = Vector2.zero end
 	end
 end)
 local helpText
@@ -740,11 +781,12 @@ dismissHelp = function(refocusSelection)
 	if not helpReading then return end
 	local focusTicket = refocusSelection and captureHelpFocus and captureHelpFocus() or nil
 	helpReading = false
-	local panelOwnedSelection = GuiService.SelectedObject == helpPanel
+	local panelSelection = GuiService.SelectedObject
+	local panelOwnedSelection = panelSelection == helpPanel or (panelSelection and panelSelection.IsDescendantOf and panelSelection:IsDescendantOf(helpPanel))
 	if panelOwnedSelection then
 		local target = stage.Visible and not (figma and figma.mode) and help.Visible and help.Selectable and help
 			or (stage.Visible and close.Visible and close.Selectable and close or nil)
-		if target and keyboardEntry then keyboardEntry:transfer(helpPanel, target) end
+		if target and keyboardEntry then keyboardEntry:transfer(panelSelection, target) end
 		GuiService.SelectedObject = target
 	end
 	helpPanel.Visible = false
@@ -769,7 +811,7 @@ showHelp = function()
 		.. (customerStory and ("손님 이야기\n" .. customerStory.text .. "\n\n") or "")
 		.. "F6: 선택 시작/해제. 물건 선택 후 Enter: 돌리기. I 위, K 아래, J 왼쪽, L 오른쪽. Esc 또는 Enter: 끝내기."
 	helpPanelText.Text = helpText
-	helpPanel.CanvasPosition = Vector2.zero
+	if not (figma and figma.mode) then helpPanel.CanvasPosition = Vector2.zero end
 	helpPanel.Visible = true
 	if figma and figma.storyButton and GuiService.SelectedObject == figma.storyButton then
 		if keyboardEntry then keyboardEntry:transfer(figma.storyButton, helpPanel) end
@@ -1070,11 +1112,13 @@ rotationMode = RotationMode.new({
 preview.SelectionGained:Connect(function(direction)
     keyboardEntry:selectionGained(preview, direction ~= nil and direction ~= Enum.GuiNavigationDirection.None)
     rotationMode:focus()
-    local top = preview.AbsolutePosition.Y - stage.AbsolutePosition.Y + stage.CanvasPosition.Y
-    local bottom = top + preview.AbsoluteSize.Y
-    local offset = stage.CanvasPosition.Y
-    if top < offset then offset = top elseif bottom > offset + stage.AbsoluteSize.Y then offset = bottom - stage.AbsoluteSize.Y end
-    stage.CanvasPosition = Vector2.new(0, math.clamp(offset, 0, math.max(0, stage.CanvasSize.Y.Offset - stage.AbsoluteSize.Y)))
+    if preview.Parent ~= gui then
+        local top = preview.AbsolutePosition.Y - stage.AbsolutePosition.Y + stage.CanvasPosition.Y
+        local bottom = top + preview.AbsoluteSize.Y
+        local offset = stage.CanvasPosition.Y
+        if top < offset then offset = top elseif bottom > offset + stage.AbsoluteSize.Y then offset = bottom - stage.AbsoluteSize.Y end
+        stage.CanvasPosition = Vector2.new(0, math.clamp(offset, 0, math.max(0, stage.CanvasSize.Y.Offset - stage.AbsoluteSize.Y)))
+    end
     if recordSelectionScroll then recordSelectionScroll(preview) end
     if updateHeaderNotice then updateHeaderNotice() end
 end)
@@ -1189,11 +1233,14 @@ local function setOpen(open)
 	deferredResize = nil
 	stage.Visible = open
 	if syncFeedbackVisibility then syncFeedbackVisibility() end
-	if not open and GuiService.SelectedObject and (GuiService.SelectedObject == close or GuiService.SelectedObject == help or (figma and GuiService.SelectedObject == figma.storyButton) or GuiService.SelectedObject == recoveryNotice or GuiService.SelectedObject:IsDescendantOf(stage)) then
+	if not open and GuiService.SelectedObject and (GuiService.SelectedObject == close or GuiService.SelectedObject == help or (figma and GuiService.SelectedObject == figma.storyButton) or GuiService.SelectedObject == recoveryNotice or GuiService.SelectedObject == preview or GuiService.SelectedObject == helpPanel or GuiService.SelectedObject:IsDescendantOf(helpPanel) or GuiService.SelectedObject:IsDescendantOf(stage)) then
 		GuiService.SelectedObject = nil
 	end
 	updateCounter(isWatch(state), open and state and state.phase == "inspect", state and state.phase == "closed")
-	if open then stage.CanvasPosition = Vector2.zero end
+	if open then
+		stage.CanvasPosition = Vector2.zero
+		if helpPanel then helpPanel.CanvasPosition = Vector2.zero end
+	end
 	if open then
 		task.defer(function()
 			if stage.Visible and viewEpoch == thisView and stage.CanvasPosition.Y == 0 and focusInitial then
@@ -1335,6 +1382,7 @@ found.BackgroundTransparency = 0
 found.BackgroundColor3 = palette.cream
 found.Visible = false
 rounded(found)
+figma.detailsNodes = {purse, speech, decline, found, tip}
 resizeFeedback = function()
 	local height, contentHeight = 42, 42
 	local keyboardHeight = 0
@@ -1489,27 +1537,25 @@ figma.reflow = function(width, height, purseHeight, speechWidth, speechHeight)
 	local panelTop = plan.answerPanel.y - originY
 	figma.answerPanel.Position = UDim2.fromOffset(plan.answerPanel.x, panelTop)
 	figma.answerPanel.Size = UDim2.fromOffset(plan.answerPanel.width, math.max(plan.answerPanel.height, plan.answerContentHeight))
+	-- The world and item remain visible while the independent information pane scrolls.
+	preview.Parent = gui
+	preview.ZIndex = 2
 	preview.AnchorPoint = Vector2.new(0.5, 0)
-	preview.Position = UDim2.fromOffset(width / 2, plan.itemReference.y - originY)
+	preview.Position = UDim2.fromOffset(width / 2, plan.itemReference.y)
 	preview.Size = UDim2.fromOffset(plan.itemReference.width, plan.itemReference.height)
 	local previewTop = plan.itemReference.y - originY
 	local previewBottom = previewTop + plan.itemReference.height
 	local answerTop = panelTop + plan.answers[1].y
 	local last = plan.answers[3]
 	local answerBottom = panelTop + last.y + last.height
-	local detailsTop = math.max(height + 12, answerBottom + 12, previewBottom + 12)
-	figma.detailsTop = detailsTop
-	purse.Position = UDim2.new(1, -14, 0, detailsTop)
-	speech.Position = UDim2.new(0.5, 0, 0, detailsTop + purseHeight + 8)
-	speech.Size = UDim2.fromOffset(speechWidth, speechHeight)
-	local controlsTop = detailsTop + purseHeight + 8 + speechHeight + 8
-	decline.Position = UDim2.fromOffset(14, controlsTop)
-	decline.Size = UDim2.fromOffset(88, 44)
-	found.Position = UDim2.new(1, -14, 0, controlsTop)
-	found.Size = UDim2.fromOffset(150, 50)
-	local detailsTipTop = controlsTop + ((decline.Visible or found.Visible) and 54 or 0) + 8
+	figma.detailsTop = math.huge
+	if figma.detailsNodes then
+		for _, node in figma.detailsNodes do node.Parent = helpPanel end
+	end
+	local controlsTop, detailsTipTop = 0, 0
 	local tipHeight
 	if selectedClue then
+		tip.Parent = stage
 		tip.Text = question
 		tip.TextSize = 14
 		tip.TextColor3 = palette.ink
@@ -1523,14 +1569,12 @@ figma.reflow = function(width, height, purseHeight, speechWidth, speechHeight)
 		tip.TextColor3 = palette.ink
 		tip.BackgroundColor3 = palette.cream
 		tip.BackgroundTransparency = 0
-		tip.AnchorPoint = Vector2.new(0.5, 0)
-		tip.Position = UDim2.new(0.5, 0, 0, detailsTipTop)
-		tipHeight = math.max(40, math.ceil(TextService:GetTextSize(tip.Text, tip.TextSize, tip.Font, Vector2.new(math.max(1, width * 0.9 - 12), 10000)).Y) + 8)
-		tip.Size = UDim2.new(0.9, 0, 0, tipHeight)
+		tipHeight = 0
 	end
+	if figma.detailsNodes then resizeHelpPanel() end
 	actions.AnchorPoint = Vector2.zero
 	actions.Position = UDim2.fromOffset(0, 0)
-	local canvasHeight = math.max(height, detailsTipTop + (selectedClue and 0 or tipHeight) + 12, answerBottom + 12, previewBottom + 12)
+	local canvasHeight = math.max(height, answerBottom + 12, previewBottom + 12, stage.CanvasPosition.Y + height)
 	actions.Size = UDim2.new(1, 0, 0, canvasHeight)
 	for _, node in actions:GetChildren() do
 		if node:IsA("TextButton") then
@@ -1571,7 +1615,7 @@ figma.reflow = function(width, height, purseHeight, speechWidth, speechHeight)
 	positions = {previewFirst = not selectedClue, landscapeAnswers = selectedClue ~= nil,
 		previewTop = previewTop, previewBottom = previewBottom, tipTop = selectedClue and panelTop + plan.question.y or detailsTipTop,
 		actionsTop = selectedClue and answerTop or plan.tools[1].y - originY,
-		actionsHeight = selectedClue and answerBottom - answerTop or 146, speechTop = detailsTop + purseHeight + 8,
+		actionsHeight = selectedClue and answerBottom - answerTop or 146, speechTop = 0,
 		controlsTop = controlsTop, canvasHeight = canvasHeight}
 	stage.CanvasSize = UDim2.fromOffset(0, canvasHeight)
 	updateHeaderNotice()
@@ -1590,6 +1634,13 @@ reflow = function()
 	if figma and figma.reflow and figma.reflow(width, height, purseHeight, speechWidth, speechHeight) then return end
 	if figma and figma.mode then
 		figma.mode = false
+		preview.Parent, preview.ZIndex = stage, 1
+		if figma.detailsNodes then
+			for _, node in figma.detailsNodes do node.Parent, node.ZIndex = stage, 1 end
+			purse.AnchorPoint, speech.AnchorPoint, found.AnchorPoint = Vector2.new(1, 0), Vector2.new(0.5, 0), Vector2.new(1, 0)
+			tip.ZIndex = 3
+			resizeHelpPanel()
+		end
 		if GuiService.SelectedObject == figma.inspectTool then
 			if keyboardEntry then keyboardEntry:transfer(figma.inspectTool, preview) end
 			GuiService.SelectedObject = preview.Visible and preview.Selectable and preview or close
@@ -1749,6 +1800,7 @@ focusContent = function()
 end
 focusPreview = function()
 	if not positions then return end
+	if figma and figma.mode and preview.Parent == gui then return end
 	local offset = Layout.ensurePreviewVisible(positions, stage.AbsoluteSize.Y, stage.CanvasPosition.Y)
 	stage.CanvasPosition = Vector2.new(0, offset)
 	viewScrollRevision = scrollRevision
@@ -1773,7 +1825,7 @@ stage:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
 		if not deferredResize and Layout.shouldRefocusOnResize(rowWasVisible, selectedClue ~= nil, userScrolled) then
 			deferredResize = {revision = scrollRevision, view = viewEpoch}
 		end
-	elseif stage.Visible and positions and selected and selected == preview and not userScrolled then
+	elseif stage.Visible and positions and selected and selected == preview and preview.Parent ~= gui and not userScrolled then
 		local offset = Layout.ensurePreviewVisible(positions, stage.AbsoluteSize.Y, stage.CanvasPosition.Y)
 		stage.CanvasPosition = Vector2.new(0, offset)
 		viewScrollRevision = scrollRevision
