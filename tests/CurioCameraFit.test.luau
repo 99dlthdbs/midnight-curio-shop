@@ -27,7 +27,7 @@ end
 -- Allow an additional 0.2 studs for a model pivot that is not exactly at the origin.
 assert(maxRadius[music] + 0.2 <= 2.95, tostring(maxRadius[music]))
 assert(maxRadius[watch] + 0.2 <= 2.5, tostring(maxRadius[watch]))
-local direction = roblox.Vector3.new(6, 4.5, 7).Unit
+local direction = roblox.Vector3.new(0, 4.5, 7).Unit
 local axes = roblox.CFrame.lookAt(direction, roblox.Vector3.zero)
 for _, item in {music, watch} do
     for _, yaw in {0, 45, 90, 180, 270} do for _, pitch in {0, 45, 90, 180} do
@@ -51,6 +51,21 @@ for _, item in {music, watch} do
             if yaw == 0 and pitch == 0 and aspect == 2 then
                 assert(distance < fit.distance(400, 200, 50, 3.2, 0), "initial orientation should use the available preview area")
             end
+        end
+        if yaw == 0 and pitch == 0 then
+            local function projectedWidth(candidate)
+                local view = roblox.CFrame.lookAt(candidate, roblox.Vector3.zero)
+                local d = fit.pointsDistance(298, 167, 50, corners, candidate, view.RightVector, view.UpVector, 0)
+                local left, right = math.huge, -math.huge
+                for _, p in corners do
+                    local x = p:Dot(view.RightVector) / (d - p:Dot(candidate))
+                    left, right = math.min(left, x), math.max(right, x)
+                end
+                return right - left
+            end
+            local previous = projectedWidth(roblox.Vector3.new(6, 4.5, 7).Unit)
+            local revised = projectedWidth(direction)
+            assert(revised > previous * (item == music and 1.2 or 1), "the front view must improve projected width")
         end
     end end
 end

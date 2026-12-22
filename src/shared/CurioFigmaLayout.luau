@@ -54,7 +54,7 @@ function Layout.plan(width, height, measurements)
 		answerMaxScroll = math.max(0, contentHeight - panel.height),
 		-- Reference regions only: actual 3D projection must be checked in Studio.
 		customerReference = rect(width / 2 - 45, 20 * sceneScale, 90, 105 * sceneScale),
-		itemReference = rect(width / 2 - 149, 136 * sceneScale, 298, 202 * sceneScale),
+		itemReference = rect(width / 2 - 149, 132 * sceneScale, 298, 206 * sceneScale),
 	}
 end
 

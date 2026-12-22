@@ -885,10 +885,10 @@ end)
 local previewCamera = Instance.new("Camera")
 previewCamera.Name = "AppraisalCamera"
 previewCamera.FieldOfView = 50
-previewCamera.CFrame = CFrame.lookAt(Vector3.new(6, 4.5, 7), Vector3.zero)
+previewCamera.CFrame = CFrame.lookAt(Vector3.new(0, 4.5, 7), Vector3.zero)
 previewCamera.Parent = preview
 preview.CurrentCamera = previewCamera
-local previewDirection = Vector3.new(6, 4.5, 7).Unit
+local previewDirection = Vector3.new(0, 4.5, 7).Unit
 local previewMinimumDistance = 0
 local function fitPreviewCamera()
 	local size = preview.AbsoluteSize

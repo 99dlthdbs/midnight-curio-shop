@@ -147,6 +147,24 @@ local ok,err=pcall(function()
   assert(hairTop>=2, item..' hair clips top: '..tostring(hairTop))
   assert(torsoBottom<=preview.AbsolutePosition.Y+inset.Y, item..' upper torso overlaps preview: '..tostring(torsoBottom))
   print('CURIO_SCENE_BOUNDS',item,hairTop,torsoBottom,preview.AbsolutePosition,preview.AbsoluteSize,inset)
+  local model=preview:FindFirstChildWhichIsA('Model')
+  local itemCamera=preview.CurrentCamera
+  local size=preview.AbsoluteSize
+  local tangent=math.tan(math.rad(itemCamera.FieldOfView/2))
+  local left,right,top,bottom=math.huge,-math.huge,math.huge,-math.huge
+  for _,part in model:GetDescendants() do if part:IsA('BasePart') then
+   for _,x in {-1,1} do for _,y in {-1,1} do for _,z in {-1,1} do
+    local world=part.CFrame:PointToWorldSpace(Vector3.new(x*part.Size.X/2,y*part.Size.Y/2,z*part.Size.Z/2))
+    local localPoint=itemCamera.CFrame:PointToObjectSpace(world)
+    local depth=-localPoint.Z
+    assert(depth>0, item..' part behind preview camera')
+    local px=size.X/2+localPoint.X/depth/tangent*size.Y/2
+    local py=size.Y/2-localPoint.Y/depth/tangent*size.Y/2
+    left=math.min(left,px) right=math.max(right,px) top=math.min(top,py) bottom=math.max(bottom,py)
+   end end end
+  end end
+  assert(left>=-1 and top>=-1 and right<=size.X+1 and bottom<=size.Y+1,item..' clips preview bounds')
+  print('CURIO_ITEM_BOUNDS',item,left,top,right,bottom,size)
  end
  checkSceneBounds('music')
  if figmaExpected then

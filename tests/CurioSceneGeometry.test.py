@@ -115,7 +115,7 @@ class SceneGeometryTest(unittest.TestCase):
                 relative = subtract(corner, self.eye)
                 y = 169 - 169 * dot(relative, up) / (dot(relative, forward) * tangent)
                 self.assertGreaterEqual(y, 12, (name, y))
-                self.assertLess(y, 58 + 136 * 280 / 338, (name, y))
+                self.assertLess(y, 58 + 132 * 280 / 338, (name, y))
 
 
 if __name__ == "__main__":
