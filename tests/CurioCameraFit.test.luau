@@ -7,14 +7,36 @@ local first = assert(source:find("local model = Instance.new(\"Model\")", 1, tru
 local last = assert(source:find("\nlocal function isWatch", first, true))
 local parts = {}
 local env = {preview = {}, Vector3 = roblox.Vector3,
-    Color3 = {fromRGB = function() return 0 end},
-    Enum = {Material = {Wood = 1, Metal = 2, Neon = 3}, PartType = {Ball = 1, Cylinder = 2}},
+    Color3 = {fromRGB = function(r,g,b) return {r = r, g = g, b = b} end},
+    Enum = {Material = {Wood = 1, Metal = 2, Neon = 3, SmoothPlastic = 4}, PartType = {Ball = 1, Cylinder = 2}},
     Instance = {new = function(class)
         local node = {}
         if class == "Part" then table.insert(parts, node) end
         return node
     end}}
 local music, watch = luau.load(source:sub(first, last - 1) .. "\nreturn musicModel, watchModel", {environment = env})()
+do
+    local named = {}
+    for _, node in parts do if node.Parent == music then named[node.Name] = node end end
+    local function luminance(color)
+        local function linear(c) c /= 255 return c <= 0.04045 and c / 12.92 or ((c + 0.055) / 1.055) ^ 2.4 end
+        return 0.2126 * linear(color.r) + 0.7152 * linear(color.g) + 0.0722 * linear(color.b)
+    end
+    local bed, cylinder = assert(named.MusicBed), assert(named.MusicCylinder)
+    local before
+    for index = 1, 3 do
+        local mark = assert(named["Mark" .. index])
+        assert(mark.Transparency == 1 and mark.Size.X >= 0.36 and mark.Size.Z >= 0.36)
+        assert(mark.Material == env.Enum.Material.SmoothPlastic and (luminance(bed.Color) + 0.05) / (luminance(mark.Color) + 0.05) >= 4.5,
+            "clue shapes must contrast with the bed in source colors")
+        assert(mark.Position.Y - mark.Size.Y / 2 > bed.Position.Y + bed.Size.Y / 2, "mark must sit above the bed")
+        assert(mark.Position.Z - mark.Size.Z / 2 > cylinder.Position.Z + cylinder.Size.Z / 2, "mechanism must not cover marks")
+        if before then assert(mark.Position.X - before.Position.X >= 0.65 - 0.0001, "marks must have space between them") end
+        before = mark
+    end
+    assert(named.Mark1.Shape == env.Enum.PartType.Ball and named.Mark3.Shape == env.Enum.PartType.Ball)
+    assert(named.Mark2.Shape ~= env.Enum.PartType.Ball and named.Mark2.Orientation.Y == 45, "center mark must be a diamond")
+end
 local maxRadius = {[music] = 0, [watch] = 0}
 for _, part in parts do
     local orientation = part.Orientation or roblox.Vector3.zero
@@ -29,6 +51,35 @@ assert(maxRadius[music] + 0.2 <= 3.3, tostring(maxRadius[music]))
 assert(maxRadius[watch] + 0.2 <= 2.5, tostring(maxRadius[watch]))
 local direction = roblox.Vector3.new(0, 4.5, 7).Unit
 local axes = roblox.CFrame.lookAt(direction, roblox.Vector3.zero)
+for _, width in {565, 677} do
+    -- Geometry doubles at a 280px safe height; actual rendered glyphs need Studio QA.
+    local viewportWidth, viewportHeight = 298, 206 * 280 / 338
+    local corners, marks = {}, {}
+    for _, part in parts do if part.Parent == music then
+        if part.Name:match("^Mark%d$") then marks[part.Name] = part end
+        local o = part.Orientation or roblox.Vector3.zero
+        local frame = roblox.CFrame.new(part.Position) * roblox.CFrame.Angles(math.rad(o.X), math.rad(o.Y), math.rad(o.Z))
+        for _, x in {-1, 1} do for _, y in {-1, 1} do for _, z in {-1, 1} do
+            table.insert(corners, frame:PointToWorldSpace(roblox.Vector3.new(x * part.Size.X / 2, y * part.Size.Y / 2, z * part.Size.Z / 2)))
+        end end end
+    end end
+    local distance = fit.pointsDistance(viewportWidth, viewportHeight, 50, corners, direction, axes.RightVector, axes.UpVector, 0)
+    local previousLeft
+    for index = 1, 3 do
+        local mark = assert(marks["Mark" .. index])
+        local o = mark.Orientation or roblox.Vector3.zero
+        local frame = roblox.CFrame.new(mark.Position) * roblox.CFrame.Angles(math.rad(o.X), math.rad(o.Y), math.rad(o.Z))
+        local left, right = math.huge, -math.huge
+        for _, x in {-1, 1} do for _, y in {-1, 1} do for _, z in {-1, 1} do
+            local p = frame:PointToWorldSpace(roblox.Vector3.new(x * mark.Size.X / 2, y * mark.Size.Y / 2, z * mark.Size.Z / 2))
+            local pixel = viewportWidth / 2 + p:Dot(axes.RightVector) / (distance - p:Dot(direction)) * viewportHeight / (2 * math.tan(math.rad(25)))
+            left, right = math.min(left, pixel), math.max(right, pixel)
+        end end end
+        assert(right - left >= 7, "mark projected width too small at viewport " .. width)
+        if previousLeft then assert(previousLeft - right >= 3, "marks overlap at viewport " .. width) end
+        previousLeft = left
+    end
+end
 for _, item in {music, watch} do
     for _, yaw in {0, 45, 90, 180, 270} do for _, pitch in {0, 45, 90, 180} do
         local transform = roblox.CFrame.Angles(math.rad(pitch), math.rad(yaw), 0)

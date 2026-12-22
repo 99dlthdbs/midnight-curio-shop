@@ -886,8 +886,10 @@ ornament("LidEnamel", Vector3.new(3.55, 0.68, 0.035), Vector3.new(0, 1.26, -1.00
 ornament("MusicBed", Vector3.new(3.6, 0.06, 2.2), Vector3.new(0, 0.79, 0), brass)
 ornament("MusicCylinder", Vector3.new(1.65, 0.25, 0.25), Vector3.new(-0.55, 0.95, -0.45), Color3.fromRGB(216, 180, 105))
 for index = 1, 3 do
-	local mark = part("Mark" .. index, Vector3.new(0.22, 0.08, 0.22), Vector3.new((index - 2) * 0.48, 1.08, 0), Color3.fromRGB(230, 190, 110))
-	mark.Material = Enum.Material.Metal
+	-- Dark, separated shapes rest above the light mechanism and remain visible
+	-- when viewed from the appraisal camera or while the item is rotated.
+	local mark = part("Mark" .. index, Vector3.new(0.36, 0.1, 0.36), Vector3.new((index - 2) * 0.65, 0.9, 0.42), Color3.fromRGB(45, 35, 25))
+	mark.Material = Enum.Material.SmoothPlastic
 	if index ~= 2 then mark.Shape = Enum.PartType.Ball else mark.Orientation = Vector3.new(0, 45, 0) end
 	mark.Transparency = 1
 	table.insert(visualMarks.music, mark)

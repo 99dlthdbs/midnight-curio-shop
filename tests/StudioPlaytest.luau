@@ -182,6 +182,24 @@ local ok,err=pcall(function()
   end
   if item=='music' then
    assert(model.Lid.Size.Y>model.Lid.Size.Z and model:FindFirstChild('MusicBed') and model:FindFirstChild('MusicCylinder'),'open music box is missing its lid or mechanism')
+   local bounds={}
+   local camera=preview.CurrentCamera
+   local tangent=math.tan(math.rad(camera.FieldOfView/2))
+   for index=1,3 do
+    local mark=model:FindFirstChild('Mark'..index)
+    local left,right=math.huge,-math.huge
+    for _,x in {-1,1} do for _,y in {-1,1} do for _,z in {-1,1} do
+     local world=mark.CFrame:PointToWorldSpace(Vector3.new(x*mark.Size.X/2,y*mark.Size.Y/2,z*mark.Size.Z/2))
+     local point=camera.CFrame:PointToObjectSpace(world)
+     local px=preview.AbsoluteSize.X/2+point.X/(-point.Z)/tangent*preview.AbsoluteSize.Y/2
+     left=math.min(left,px) right=math.max(right,px)
+    end end end
+    assert(right-left>=7,'mark projected width is too small')
+    table.insert(bounds,{left=left,right=right})
+   end
+   table.sort(bounds,function(a,b) return a.left<b.left end)
+   assert(bounds[2].left-bounds[1].right>=3 and bounds[3].left-bounds[2].right>=3,'marks overlap')
+   print('CURIO_MARK_GEOMETRY',preview.AbsoluteSize,bounds[1].left,bounds[1].right,bounds[2].left,bounds[2].right,bounds[3].left,bounds[3].right)
   end
   for _,name in {'LeftEar','RightEar','Collar'} do
    local detail=workspace.Customer:FindFirstChild(name)
