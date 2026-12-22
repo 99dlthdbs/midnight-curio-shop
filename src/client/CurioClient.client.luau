@@ -842,6 +842,8 @@ preview.Active = true
 preview.Parent = stage
 local model = Instance.new("Model")
 model.Parent = preview
+local musicModel, musicRepairMarks, watchModel, watchRepairMarks
+do
 local function part(name, size, pos, color)
 	local node = Instance.new("Part")
 	node.Name = name
@@ -883,8 +885,8 @@ for index = 1, 3 do
 	mark.Transparency = 1
 	table.insert(repairMarks, mark)
 end
-local musicModel, musicRepairMarks = model, repairMarks
-local watchModel = Instance.new("Model")
+musicModel, musicRepairMarks = model, repairMarks
+watchModel = Instance.new("Model")
 watchModel.Name = "PocketWatchPreview"
 model = watchModel
 local watchBody = part("RoundWatch", Vector3.new(0.5, 3.2, 3.2), Vector3.zero, Color3.fromRGB(175, 132, 67))
@@ -917,13 +919,14 @@ for index = 1, 5 do
 end
 local crown = part("Crown", Vector3.new(0.5, 0.35, 0.4), Vector3.new(0, 1.7, 0), Color3.fromRGB(175, 132, 67))
 crown.Material = Enum.Material.Metal
-local watchRepairMarks = {}
+watchRepairMarks = {}
 for index = 1, 3 do
 	local mark = part("RepairMark" .. index, Vector3.new(0.08, 0.45, 0.06), Vector3.new(0.45 + index * 0.17, -0.5, 0.38), Color3.fromRGB(70, 70, 70))
 	mark.Transparency = 1
 	table.insert(watchRepairMarks, mark)
 end
 model = musicModel
+end
 local function isWatch(s)
 	return s and s.itemId == "pocketWatch"
 end
