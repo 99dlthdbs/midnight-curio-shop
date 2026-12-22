@@ -356,6 +356,62 @@ helpPanel:GetPropertyChangedSignal("AbsoluteSize"):Connect(reflowHelpPanel)
 helpPanel:GetPropertyChangedSignal("AbsolutePosition"):Connect(reflowHelpPanel)
 helpPanelText:GetPropertyChangedSignal("Text"):Connect(resizeHelpPanel)
 -- Native controls for the approved composition; the shop and item remain 3D.
+-- This is a native approximation, not the Figma artwork or an image asset.
+do
+	local function piece(parent, name, position, size, color, z)
+		local node = Instance.new("Frame")
+		node.Name, node.Position, node.Size = name, position, size
+		node.BackgroundColor3, node.BorderSizePixel, node.ZIndex = color, 0, z
+		node.Active, node.Selectable, node.Parent = false, false, parent
+		return node
+	end
+	figma.decor = {}
+	figma.decor.screen = Instance.new("ScreenGui")
+	figma.decor.screen.Name, figma.decor.screen.DisplayOrder = "NativeShopDecorLayer", -1
+	figma.decor.screen.ResetOnSpawn, figma.decor.screen.Parent = false, gui.Parent
+	gui.Destroying:Connect(function() figma.decor.screen:Destroy() end)
+	figma.decor.root = Instance.new("Frame")
+	figma.decor.root.Name, figma.decor.root.Size = "NativeShopDecor", UDim2.fromScale(1, 1)
+	figma.decor.root.BackgroundTransparency, figma.decor.root.BorderSizePixel = 1, 0
+	figma.decor.root.Active, figma.decor.root.Selectable, figma.decor.root.Visible = false, false, false
+	figma.decor.root.ClipsDescendants, figma.decor.root.ZIndex, figma.decor.root.Parent = true, 1, figma.decor.screen
+	figma.decor.window = piece(figma.decor.root, "DecorWindow", UDim2.fromOffset(6, 48), UDim2.fromOffset(120, 150), Color3.fromRGB(109, 70, 47), 1)
+	rounded(figma.decor.window, 8)
+	do
+		local pane = piece(figma.decor.window, "NightPane", UDim2.fromOffset(7, 7), UDim2.new(1, -14, 1, -14), Color3.fromRGB(24, 52, 59), 2)
+		rounded(pane, 4)
+		piece(pane, "WindowCrossbar", UDim2.new(0, 0, 0.58, 0), UDim2.new(1, 0, 0, 5), Color3.fromRGB(117, 77, 50), 3)
+		for index, point in {{19, 18}, {68, 25}, {84, 54}, {30, 76}} do
+			local star = piece(pane, "NightLight" .. index, UDim2.fromOffset(point[1], point[2]), UDim2.fromOffset(3, 3), Color3.fromRGB(242, 211, 146), 3)
+			rounded(star, 2)
+		end
+	end
+	figma.decor.shelf = piece(figma.decor.root, "DecorShelf", UDim2.new(1, -126, 0, 48), UDim2.fromOffset(118, 150), Color3.fromRGB(86, 55, 41), 1)
+	do
+		local shelf = figma.decor.shelf
+		piece(shelf, "ShelfBack", UDim2.fromOffset(6, 6), UDim2.new(1, -12, 1, -12), Color3.fromRGB(57, 44, 38), 2)
+		for index, y in {45, 90, 135} do
+			piece(shelf, "ShelfRail" .. index, UDim2.fromOffset(0, y), UDim2.new(1, 0, 0, 5), Color3.fromRGB(156, 104, 63), 3)
+		end
+		for index, spec in {{15, 21, 13, 24}, {39, 27, 18, 18}, {73, 17, 12, 28}, {20, 68, 18, 22}, {53, 62, 13, 28}, {82, 70, 15, 20}} do
+			local curio = piece(shelf, "ShelfCurio" .. index, UDim2.fromOffset(spec[1], spec[2]), UDim2.fromOffset(spec[3], spec[4]), index % 2 == 0 and Color3.fromRGB(174, 123, 75) or Color3.fromRGB(95, 135, 123), 3)
+			rounded(curio, 3)
+		end
+	end
+	figma.decor.lamp = piece(figma.decor.root, "DecorLamp", UDim2.new(1, -76, 1, -62), UDim2.fromOffset(50, 52), Color3.fromRGB(213, 165, 91), 1)
+	figma.decor.lamp.BackgroundTransparency = 1
+	do
+		local lamp = figma.decor.lamp
+		local glow = piece(lamp, "LampGlow", UDim2.fromOffset(0, 0), UDim2.fromOffset(50, 38), Color3.fromRGB(238, 194, 115), 1)
+		glow.BackgroundTransparency = 0.7
+		rounded(glow, 19)
+		local shade = piece(lamp, "LampShade", UDim2.fromOffset(7, 2), UDim2.fromOffset(36, 21), Color3.fromRGB(239, 198, 121), 2)
+		rounded(shade, 6)
+		piece(lamp, "LampStem", UDim2.fromOffset(23, 23), UDim2.fromOffset(4, 21), Color3.fromRGB(163, 111, 64), 2)
+		local base = piece(lamp, "LampBase", UDim2.fromOffset(12, 43), UDim2.fromOffset(26, 6), Color3.fromRGB(108, 72, 48), 2)
+		rounded(base, 4)
+	end
+end
 figma.board = Instance.new("Frame")
 figma.board.Name = "ClueBoard"
 figma.board.Position = UDim2.fromOffset(14, 70)
@@ -576,6 +632,7 @@ updateHeaderNotice = function()
 	if figma and figma.board then
 		local detailsTop = figma.detailsTop and stage.AbsolutePosition.Y + figma.detailsTop - stage.CanvasPosition.Y or math.huge
 		local boardVisible = showFigma and not helpReading and detailsTop >= 192
+		if figma.decor then figma.decor.root.Visible = boardVisible end
 		figma.board.Visible = boardVisible
 		figma.title.Visible = boardVisible
 		figma.storyButton.Visible = boardVisible
@@ -1413,6 +1470,12 @@ figma.reflow = function(width, height, purseHeight, speechWidth, speechHeight)
 	plan.itemReference.y = math.max(plan.itemReference.y, originY)
 	figma.mode = true
 	figma.layoutPending = false
+	if figma.decor then
+		for key, bounds in {window = plan.decorWindow, shelf = plan.decorShelf, lamp = plan.decorLamp} do
+			figma.decor[key].Position = UDim2.fromOffset(bounds.x, bounds.y)
+			figma.decor[key].Size = UDim2.fromOffset(bounds.width, bounds.height)
+		end
+	end
 	if layout.Parent then layout.Parent = nil end
 	actions.ZIndex = 2
 	figma.inspectTool.Visible = selectedClue == nil

@@ -24,7 +24,8 @@ for _, dimensions in {{565, 338, 60}, {677, 338, 60}, {565, 280, 60}, {677, 280,
 			local children = {inspect, mark, repair, price}
 			local actions = {GetChildren = function() return children end}
 			local stage = {Visible = true, AbsoluteSize = {X = width, Y = safeHeight - stageTop}, AbsolutePosition = {X = 0, Y = stageTop}, CanvasPosition = {Y = 37}}
-			local figma = {layout = FigmaLayout, inspectTool = inspect, answerPanel = {}, price = button("FigmaPrice")}
+			local figma = {layout = FigmaLayout, inspectTool = inspect, answerPanel = {}, price = button("FigmaPrice"),
+				decor = {root = {}, window = {}, shelf = {}, lamp = {}}}
 			local e = {stage = stage, viewportMeasure = {AbsoluteSize = {X = width, Y = safeHeight}, AbsolutePosition = {Y = 0}},
 				Layout = Layout, figma = figma, selectedClue = nil, helpReading = false,
 				state = {phase = "inspect", itemId = item, discovered = {mark = false, repair = false}},
@@ -43,6 +44,8 @@ for _, dimensions in {{565, 338, 60}, {677, 338, 60}, {565, 280, 60}, {677, 280,
 			assert(e.tip.TextColor3 == "ink" and e.tip.BackgroundColor3 == "cream" and e.tip.BackgroundTransparency == 0, "details remain legible over the 3D scene")
 			assert(stage.CanvasPosition.Y == 37, "reflow keeps a manually chosen scroll")
 			local plan = assert(FigmaLayout.plan(width, safeHeight, {questionHeight = 14, answerHeights = {44, 44, 44}}))
+			assert(figma.decor.window.Position.X.Offset == plan.decorWindow.x and figma.decor.shelf.Position.X.Offset == plan.decorShelf.x)
+			assert(figma.decor.lamp.Position.Y.Offset == plan.decorLamp.y, "decor uses the safe area without changing user scroll")
 			assert(e.preview.Position.X.Offset == width / 2 and math.abs(e.preview.Position.Y.Offset - (math.max(plan.itemReference.y, stageTop) - stageTop)) < 0.001)
 			assert(e.preview.Size.X.Offset == plan.itemReference.width and math.abs(e.preview.Size.Y.Offset - plan.itemReference.height) < 0.001)
 			assert(inspect.Position.X.Offset == width - 58 and inspect.Size.Y.Offset == 44)
@@ -92,7 +95,7 @@ do
 	local b = assert(source:find("\nlocal purse =", a, true))
 	local stage = {Visible = true, CanvasSize = dim(0, 0, 0, 700), AbsoluteSize = {Y = 278}, AbsolutePosition = {Y = 60}, CanvasPosition = {Y = 0}}
 	local node = function() return {Size = dim(1, -178, 0, 42), Position = dim(0.5, 21, 0, 12)} end
-	local figma = {mode = true, detailsTop = 232, board = {}, title = {}, storyButton = {}, scrollCue = {}, mark = {}, repair = {},
+	local figma = {mode = true, detailsTop = 232, board = {}, title = {}, storyButton = {}, scrollCue = {}, mark = {}, repair = {}, decor = {root = {}},
 		balance = {TextSize = 12, Font = "font"}}
 	local e = {stage = stage, viewportMeasure = {AbsoluteSize = {Y = 338}}, figma = figma, state = {phase = "inspect", money = 617, discovered = {mark = false, repair = false}},
 		pending = false, recovering = false, helpReading = false, statusMessage = "", recoveryNotice = {}, help = {},
@@ -106,7 +109,7 @@ do
 	local update, setBusy, setHelp = luau.load(source:sub(a, b - 1)
 		.. "\nreturn updateHeaderNotice, function(p,r) pending,recovering=p,r end, function(h) helpReading=h end", {environment = e})()
 	update()
-	assert(figma.board.Visible and figma.storyButton.Visible and figma.balance.Visible and figma.balance.Text == "617코인")
+	assert(figma.board.Visible and figma.storyButton.Visible and figma.balance.Visible and figma.balance.Text == "617코인" and figma.decor.root.Visible)
 	assert(figma.mark.Text:find("아직", 1, true) and figma.repair.Text:find("아직", 1, true))
 	assert(e.customerBubble.Visible and figma.scrollCue.Visible and not e.help.Visible)
 	e.state.discovered.mark = true
@@ -114,11 +117,11 @@ do
 	assert(figma.mark.Text:find("찾았어요", 1, true) and e.customerBubble.Text:find("가격·사연", 1, true))
 	stage.CanvasPosition.Y = 150
 	update()
-	assert(not figma.board.Visible and not figma.storyButton.Visible and e.help.Visible and not figma.balance.Visible,
+	assert(not figma.board.Visible and not figma.storyButton.Visible and not figma.decor.root.Visible and e.help.Visible and not figma.balance.Visible,
 		"the board leaves the reading area while help remains accessible")
 	stage.CanvasPosition.Y = 0
 	setHelp(true) update()
-	assert(not figma.board.Visible and not figma.storyButton.Visible and e.help.Visible and not figma.balance.Visible)
+	assert(not figma.board.Visible and not figma.storyButton.Visible and not figma.decor.root.Visible and e.help.Visible and not figma.balance.Visible)
 	setHelp(false) setBusy(true, false) update()
 	assert(not figma.board.Visible and not figma.storyButton.Visible and not figma.balance.Visible)
 	setBusy(false, true) update()

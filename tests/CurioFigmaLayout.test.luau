@@ -26,6 +26,10 @@ for _, dimensions in {{565, 338}, {677, 338}, {565, 280}, {677, 280}, {565, 260}
 				assert(not overlap(plan.clueBoard, plan.itemReference) and not overlap(plan.answerPanel, plan.itemReference))
 				assert(inside(plan.itemReference, width, height) and not overlap(plan.customerReference, plan.itemReference))
 				assert(plan.itemReference.width > plan.customerReference.width, "item has the larger foreground region")
+				for _, decoration in {plan.decorWindow, plan.decorShelf, plan.decorLamp} do
+					assert(inside(decoration, width, height), "decoration stays inside the GUI safe area")
+					assert(not overlap(decoration, plan.itemReference), "decoration cannot cover the item")
+				end
 				assert(not overlap(plan.bubble, plan.customerReference) and not overlap(plan.balance, plan.bubble))
 				for index, button in plan.tools do
 					assert(inside(button, width, height) and button.width >= 44 and button.height >= 44)

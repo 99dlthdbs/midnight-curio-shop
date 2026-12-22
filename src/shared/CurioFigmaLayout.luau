@@ -52,6 +52,10 @@ function Layout.plan(width, height, measurements)
 		answerPanel = panel, question = question, answers = answers,
 		answerContentHeight = contentHeight,
 		answerMaxScroll = math.max(0, contentHeight - panel.height),
+		-- Native approximations remain outside the interactive item region.
+		decorWindow = rect(6, 48, 120, 150),
+		decorShelf = rect(width - 126, 48, 118, 150),
+		decorLamp = rect(width - 76, height - 62, 50, 52),
 		-- Reference regions only: actual 3D projection must be checked in Studio.
 		customerReference = rect(width / 2 - 45, 20 * sceneScale, 90, 105 * sceneScale),
 		itemReference = rect(width / 2 - 149, 132 * sceneScale, 298, 206 * sceneScale),

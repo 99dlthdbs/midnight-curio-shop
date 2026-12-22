@@ -102,6 +102,19 @@ class ShopLayoutTest(unittest.TestCase):
         self.assertLess(customer['LeftEye']['$properties']['CFrame'][0], 0)
         self.assertGreater(customer['RightEye']['$properties']['CFrame'][0], 0)
 
+    def test_counter_decoration_does_not_interfere_with_play(self):
+        counter = self.world['Counter']['$properties']
+        self.assertEqual(counter['Material'], 'Wood')
+        self.assertEqual(counter['TopSurface'], 'Smooth')
+        trim = self.world['CounterTrim']
+        for name in ('FrontEdge', 'BackEdge', 'LeftEdge', 'RightEdge'):
+            part = trim[name]['$properties']
+            self.assertTrue(part['Anchored'])
+            self.assertFalse(part['CanCollide'] or part['CanTouch'] or part['CanQuery'])
+            self.assertGreaterEqual(part['CFrame'][1] - part['Size'][1] / 2, 3)
+            self.assertLessEqual(abs(part['CFrame'][0]) + part['Size'][0] / 2, 6)
+            self.assertLessEqual(abs(part['CFrame'][2] + 9) + part['Size'][2] / 2, 2.5)
+
 
 if __name__ == '__main__':
     unittest.main()
