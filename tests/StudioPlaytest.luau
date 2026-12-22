@@ -182,6 +182,11 @@ local ok,err=pcall(function()
   end
   if item=='music' then
    assert(model.Lid.Size.Y>model.Lid.Size.Z and model:FindFirstChild('MusicBed') and model:FindFirstChild('MusicCylinder'),'open music box is missing its lid or mechanism')
+   assert(model.MusicCylinder.Shape==Enum.PartType.Cylinder and model:FindFirstChild('MusicComb'),'music mechanism details missing')
+   for index=1,8 do
+    local tooth=model:FindFirstChild('MusicTooth'..index)
+    assert(tooth and not tooth.CanCollide and not tooth.CanTouch and not tooth.CanQuery,'mechanism must not block input')
+   end
    local bounds={}
    local camera=preview.CurrentCamera
    local tangent=math.tan(math.rad(camera.FieldOfView/2))
@@ -201,7 +206,7 @@ local ok,err=pcall(function()
    assert(bounds[2].left-bounds[1].right>=3 and bounds[3].left-bounds[2].right>=3,'marks overlap')
    print('CURIO_MARK_GEOMETRY',preview.AbsoluteSize,bounds[1].left,bounds[1].right,bounds[2].left,bounds[2].right,bounds[3].left,bounds[3].right)
   end
-  for _,name in {'LeftEar','RightEar','Collar'} do
+  for _,name in {'LeftEar','RightEar','Collar','MouthCornerLeft','MouthCornerRight'} do
    local detail=workspace.Customer:FindFirstChild(name)
    assert(detail and not detail.CanCollide and not detail.CanTouch and not detail.CanQuery,'customer detail must not block interaction')
   end

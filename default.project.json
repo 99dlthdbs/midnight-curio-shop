@@ -111,6 +111,14 @@
             "Color": [0.58, 0.39, 0.23], "Material": "Wood", "TopSurface": "Smooth", "BottomSurface": "Smooth"
           }
         },
+        "FrontInlay": {
+          "$className": "Part",
+          "$properties": {
+            "Anchored": true, "CanCollide": false, "CanTouch": false, "CanQuery": false,
+            "Size": [11.1, 0.04, 0.04], "CFrame": [0, 2.65, -11.52, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Color": [0.63, 0.43, 0.25], "Material": "Wood", "TopSurface": "Smooth", "BottomSurface": "Smooth"
+          }
+        },
         "LeftEdge": {
           "$className": "Part",
           "$properties": {
@@ -532,6 +540,24 @@
             "CFrame": [0, 4.48, -5.82, 1, 0, 0, 0, 1, 0, 0, 0, 1],
             "Color": [0.3, 0.15, 0.11],
             "Material": "SmoothPlastic"
+          }
+        },
+        "MouthCornerLeft": {
+          "$className": "Part",
+          "$properties": {
+            "Anchored": true, "CanCollide": false, "CanTouch": false, "CanQuery": false,
+            "Size": [0.08, 0.11, 0.04],
+            "CFrame": [-0.22, 4.52, -5.82, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Color": [0.3, 0.15, 0.11], "Material": "SmoothPlastic"
+          }
+        },
+        "MouthCornerRight": {
+          "$className": "Part",
+          "$properties": {
+            "Anchored": true, "CanCollide": false, "CanTouch": false, "CanQuery": false,
+            "Size": [0.08, 0.11, 0.04],
+            "CFrame": [0.22, 4.52, -5.82, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Color": [0.3, 0.15, 0.11], "Material": "SmoothPlastic"
           }
         },
         "Hair": {

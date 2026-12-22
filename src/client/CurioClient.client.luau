@@ -428,6 +428,11 @@ do
 		for index, spec in {{15, 21, 13, 24}, {39, 27, 18, 18}, {73, 17, 12, 28}, {20, 68, 18, 22}, {53, 62, 13, 28}, {82, 70, 15, 20}} do
 			local curio = piece(shelf, "ShelfCurio" .. index, UDim2.fromOffset(spec[1], spec[2]), UDim2.fromOffset(spec[3], spec[4]), index % 2 == 0 and Color3.fromRGB(174, 123, 75) or Color3.fromRGB(95, 135, 123), 3)
 			rounded(curio, 3)
+			if index == 1 or index == 3 or index == 5 then
+				piece(curio, "Spine", UDim2.fromOffset(3, 3), UDim2.new(0, 2, 1, -6), Color3.fromRGB(213, 178, 114), 4)
+			else
+				piece(curio, "Label", UDim2.new(0.2, 0, 0.5, -1), UDim2.new(0.6, 0, 0, 3), Color3.fromRGB(225, 194, 140), 4)
+			end
 		end
 	end
 	figma.decor.lamp = piece(figma.decor.root, "DecorLamp", UDim2.new(1, -76, 1, -62), UDim2.fromOffset(50, 52), Color3.fromRGB(213, 165, 91), 1)
@@ -884,7 +889,12 @@ end
 ornament("LidTrim", Vector3.new(3.8, 0.055, 0.035), Vector3.new(0, 1.68, -1.005), brass)
 ornament("LidEnamel", Vector3.new(3.55, 0.68, 0.035), Vector3.new(0, 1.26, -1.005), teal, Enum.Material.SmoothPlastic)
 ornament("MusicBed", Vector3.new(3.6, 0.06, 2.2), Vector3.new(0, 0.79, 0), brass)
-ornament("MusicCylinder", Vector3.new(1.65, 0.25, 0.25), Vector3.new(-0.55, 0.95, -0.45), Color3.fromRGB(216, 180, 105))
+local cylinder = ornament("MusicCylinder", Vector3.new(1.65, 0.25, 0.25), Vector3.new(-0.55, 0.95, -0.45), Color3.fromRGB(216, 180, 105))
+cylinder.Shape = Enum.PartType.Cylinder
+ornament("MusicComb", Vector3.new(1.55, 0.06, 0.17), Vector3.new(-0.55, 0.88, -0.82), Color3.fromRGB(108, 78, 46))
+for index = 1, 8 do
+	ornament("MusicTooth" .. index, Vector3.new(0.035, 0.04, 0.2), Vector3.new(-1.15 + (index - 1) * 0.17, 0.94, -0.68), brass)
+end
 for index = 1, 3 do
 	-- Dark, separated shapes rest above the light mechanism and remain visible
 	-- when viewed from the appraisal camera or while the item is rotated.

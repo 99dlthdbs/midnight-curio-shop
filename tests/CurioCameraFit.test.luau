@@ -36,6 +36,13 @@ do
     end
     assert(named.Mark1.Shape == env.Enum.PartType.Ball and named.Mark3.Shape == env.Enum.PartType.Ball)
     assert(named.Mark2.Shape ~= env.Enum.PartType.Ball and named.Mark2.Orientation.Y == 45, "center mark must be a diamond")
+    assert(cylinder.Shape == env.Enum.PartType.Cylinder and named.MusicComb, "mechanism must retain its cylinder and comb")
+    for index = 1, 8 do
+        local tooth = assert(named["MusicTooth" .. index])
+        assert(not tooth.CanCollide and not tooth.CanTouch and not tooth.CanQuery, "mechanism must not block input or physics")
+        assert(tooth.Position.Z + tooth.Size.Z / 2 < named.Mark1.Position.Z - named.Mark1.Size.Z / 2,
+            "mechanism must not overlap the clue marks")
+    end
 end
 local maxRadius = {[music] = 0, [watch] = 0}
 for _, part in parts do

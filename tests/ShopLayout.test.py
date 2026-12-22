@@ -107,6 +107,10 @@ class ShopLayoutTest(unittest.TestCase):
         self.assertEqual(counter['Material'], 'Wood')
         self.assertEqual(counter['TopSurface'], 'Smooth')
         trim = self.world['CounterTrim']
+        inlay = trim['FrontInlay']['$properties']
+        self.assertTrue(inlay['Anchored'])
+        self.assertFalse(inlay['CanCollide'] or inlay['CanTouch'] or inlay['CanQuery'])
+        self.assertLessEqual(abs(inlay['CFrame'][0]) + inlay['Size'][0] / 2, counter['Size'][0] / 2)
         for name in ('FrontEdge', 'BackEdge', 'LeftEdge', 'RightEdge'):
             part = trim[name]['$properties']
             self.assertTrue(part['Anchored'])
