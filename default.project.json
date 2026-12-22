@@ -450,6 +450,33 @@
             "Material": "SmoothPlastic"
           }
         },
+        "LeftEar": {
+          "$className": "Part",
+          "$properties": {
+            "Anchored": true, "CanCollide": false, "CanTouch": false, "CanQuery": false,
+            "Shape": "Ball", "Size": [0.34, 0.42, 0.32],
+            "CFrame": [-0.83, 4.68, -5.25, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Color": [0.91, 0.69, 0.52], "Material": "SmoothPlastic"
+          }
+        },
+        "RightEar": {
+          "$className": "Part",
+          "$properties": {
+            "Anchored": true, "CanCollide": false, "CanTouch": false, "CanQuery": false,
+            "Shape": "Ball", "Size": [0.34, 0.42, 0.32],
+            "CFrame": [0.83, 4.68, -5.25, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Color": [0.91, 0.69, 0.52], "Material": "SmoothPlastic"
+          }
+        },
+        "Collar": {
+          "$className": "Part",
+          "$properties": {
+            "Anchored": true, "CanCollide": false, "CanTouch": false, "CanQuery": false,
+            "Size": [0.82, 0.13, 0.04],
+            "CFrame": [0, 3.79, -5.62, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Color": [0.82, 0.72, 0.55], "Material": "Fabric"
+          }
+        },
         "LeftEye": {
           "$className": "Part",
           "$properties": {

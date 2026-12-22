@@ -401,7 +401,12 @@ do
 	do
 		local pane = piece(figma.decor.window, "NightPane", UDim2.fromOffset(7, 7), UDim2.new(1, -14, 1, -14), Color3.fromRGB(24, 52, 59), 2)
 		rounded(pane, 4)
+		local moon = piece(pane, "Moon", UDim2.fromOffset(29, 17), UDim2.fromOffset(22, 22), Color3.fromRGB(244, 221, 160), 3)
+		rounded(moon, 11)
+		local shadow = piece(pane, "MoonShadow", UDim2.fromOffset(36, 13), UDim2.fromOffset(20, 20), Color3.fromRGB(24, 52, 59), 4)
+		rounded(shadow, 10)
 		piece(pane, "WindowCrossbar", UDim2.new(0, 0, 0.58, 0), UDim2.new(1, 0, 0, 5), Color3.fromRGB(117, 77, 50), 3)
+		piece(pane, "WindowMullion", UDim2.new(0.52, -2, 0, 0), UDim2.new(0, 4, 1, 0), Color3.fromRGB(117, 77, 50), 4)
 		for index, point in {{19, 18}, {68, 25}, {84, 54}, {30, 76}} do
 			local star = piece(pane, "NightLight" .. index, UDim2.fromOffset(point[1], point[2]), UDim2.fromOffset(3, 3), Color3.fromRGB(242, 211, 146), 3)
 			rounded(star, 2)
@@ -850,7 +855,22 @@ local function part(name, size, pos, color)
 end
 part("MusicBox", Vector3.new(4, 1.5, 2.6), Vector3.zero, Color3.fromRGB(103, 61, 37))
 part("Lid", Vector3.new(4.2, 0.3, 2.8), Vector3.new(0, 0.9, 0), Color3.fromRGB(130, 80, 47))
-part("Latch", Vector3.new(0.5, 0.55, 0.15), Vector3.new(0, 0.45, 1.34), Color3.fromRGB(210, 165, 87))
+local function ornament(name, size, pos, color, material)
+	local node = part(name, size, pos, color)
+	node.CanCollide, node.CanTouch, node.CanQuery = false, false, false
+	node.Material = material or Enum.Material.Metal
+	return node
+end
+-- Native details sit inside the existing silhouette and leave clue marks clear.
+local teal, brass = Color3.fromRGB(35, 83, 77), Color3.fromRGB(207, 164, 88)
+local latch = part("Latch", Vector3.new(0.5, 0.55, 0.15), Vector3.new(0, 0.45, 1.34), brass)
+latch.Material = Enum.Material.Metal
+for _, side in {-1, 1} do
+	ornament("EnamelPanel" .. side, Vector3.new(1.5, 0.82, 0.025), Vector3.new(side * 1.02, -0.03, 1.305), teal, Enum.Material.SmoothPlastic)
+	ornament("PanelTop" .. side, Vector3.new(1.45, 0.045, 0.025), Vector3.new(side * 1.02, 0.36, 1.325), brass)
+	ornament("PanelBottom" .. side, Vector3.new(1.45, 0.045, 0.025), Vector3.new(side * 1.02, -0.42, 1.325), brass)
+end
+ornament("LidTrim", Vector3.new(3.8, 0.055, 0.035), Vector3.new(0, 0.91, 1.39), brass)
 for index = 1, 3 do
 	local mark = part("Mark" .. index, Vector3.new(0.22, 0.08, 0.22), Vector3.new((index - 2) * 0.48, 1.08, 0), Color3.fromRGB(230, 190, 110))
 	mark.Material = Enum.Material.Metal
@@ -874,6 +894,18 @@ watchBody.Material = Enum.Material.Metal
 local face = part("WatchFace", Vector3.new(0.08, 2.8, 2.8), Vector3.new(0, 0, 0.3), Color3.fromRGB(250, 235, 202))
 face.Shape = Enum.PartType.Cylinder
 face.Orientation = Vector3.new(0, 90, 0)
+face.Material = Enum.Material.SmoothPlastic
+-- Small hour indices and hands stay away from the star and repair lines.
+for index = 0, 11 do
+	local angle = index * math.pi / 6
+	local x, y = 1.13 * math.sin(angle), 1.13 * math.cos(angle)
+	if not (x > 0.4 and y < 0 and y > -0.9) then
+		local tick = ornament("HourIndex" .. index, Vector3.new(0.075, 0.14, 0.035), Vector3.new(x, y, 0.35), Color3.fromRGB(131, 94, 50))
+		tick.Orientation = Vector3.new(0, 0, -math.deg(angle))
+	end
+end
+ornament("WatchHandShort", Vector3.new(0.36, 0.045, 0.035), Vector3.new(-0.18, -0.55, 0.35), Color3.fromRGB(96, 65, 38))
+ornament("WatchHandLong", Vector3.new(0.045, 0.52, 0.035), Vector3.new(0, -0.8, 0.35), Color3.fromRGB(96, 65, 38))
 for index = 1, 5 do
 	local a = math.pi / 2 + (index - 1) * 2 * math.pi / 5
 	local b = math.pi / 2 + ((index + 1) % 5) * 2 * math.pi / 5

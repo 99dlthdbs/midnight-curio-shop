@@ -170,6 +170,16 @@ local ok,err=pcall(function()
  local function rotatePreview(item)
   local preview=gui:FindFirstChild('ItemPreview',true)
   local model=preview:FindFirstChildWhichIsA('Model')
+  local detail=model:FindFirstChild(item=='music' and 'LidTrim' or 'HourIndex0')
+  assert(detail and not detail.CanCollide and not detail.CanTouch and not detail.CanQuery, item..' native detail must not interfere with input or physics')
+  for index=1,3 do
+   local mark=model:FindFirstChild('RepairMark'..index)
+   assert(mark and mark.Transparency==1,item..' must not reveal repair clues before discovery')
+  end
+  for _,name in {'LeftEar','RightEar','Collar'} do
+   local detail=workspace.Customer:FindFirstChild(name)
+   assert(detail and not detail.CanCollide and not detail.CanTouch and not detail.CanQuery,'customer detail must not block interaction')
+  end
   local before=model:GetPivot()
   local inset=game:GetService('GuiService'):GetGuiInset()
   local start=preview.AbsolutePosition+preview.AbsoluteSize/2+inset+virtualOffset
