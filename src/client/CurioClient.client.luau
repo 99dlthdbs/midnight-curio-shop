@@ -203,7 +203,13 @@ local function makeButton(parent, name, text, callback)
 	node.AutoButtonColor = true
 	node.Parent = parent
 	rounded(node)
-	node.Activated:Connect(function()
+	node.Activated:Connect(function(input)
+		if helpReading and node:GetAttribute("AnswerClue") then
+			-- Explicit pointer activation remains available; a keyboard selection
+			-- displaced by device resizing must not submit behind the information pane.
+			local kind = input and input.UserInputType
+			if kind ~= Enum.UserInputType.Touch and kind ~= Enum.UserInputType.MouseButton1 then return end
+		end
 		if node.Active and not pending and not recovering then callback() end
 	end)
 	node.SelectionGained:Connect(function(direction)
@@ -795,6 +801,7 @@ dismissHelp = function(refocusSelection)
 		GuiService.SelectedObject = target
 	end
 	helpPanel.Visible = false
+	if figma and figma.setAnswerNavigation then figma.setAnswerNavigation() end
 	help.Text = "가격과 손님 이야기"
 	local face = help:FindFirstChild("CompactFace")
 	if face then face.Text = "가격\n사연" end
@@ -818,6 +825,7 @@ showHelp = function()
 	helpPanelText.Text = helpText
 	if not (figma and figma.mode) then helpPanel.CanvasPosition = Vector2.zero end
 	helpPanel.Visible = true
+	if figma and figma.setAnswerNavigation then figma.setAnswerNavigation() end
 	if figma and figma.storyButton and GuiService.SelectedObject == figma.storyButton then
 		if keyboardEntry then keyboardEntry:transfer(figma.storyButton, helpPanel) end
 		GuiService.SelectedObject = helpPanel
@@ -843,6 +851,7 @@ preview.Parent = stage
 local model = Instance.new("Model")
 model.Parent = preview
 local musicModel, musicRepairMarks, watchModel, watchRepairMarks
+local visualMarks = {music = {}, watch = {}}
 do
 local function part(name, size, pos, color)
 	local node = Instance.new("Part")
@@ -856,7 +865,7 @@ local function part(name, size, pos, color)
 	return node
 end
 part("MusicBox", Vector3.new(4, 1.5, 2.6), Vector3.zero, Color3.fromRGB(103, 61, 37))
-part("Lid", Vector3.new(4.2, 0.3, 2.8), Vector3.new(0, 0.9, 0), Color3.fromRGB(130, 80, 47))
+part("Lid", Vector3.new(4.2, 1.0, 0.25), Vector3.new(0, 1.26, -1.15), Color3.fromRGB(130, 80, 47))
 local function ornament(name, size, pos, color, material)
 	local node = part(name, size, pos, color)
 	node.CanCollide, node.CanTouch, node.CanQuery = false, false, false
@@ -872,11 +881,16 @@ for _, side in {-1, 1} do
 	ornament("PanelTop" .. side, Vector3.new(1.45, 0.045, 0.025), Vector3.new(side * 1.02, 0.36, 1.325), brass)
 	ornament("PanelBottom" .. side, Vector3.new(1.45, 0.045, 0.025), Vector3.new(side * 1.02, -0.42, 1.325), brass)
 end
-ornament("LidTrim", Vector3.new(3.8, 0.055, 0.035), Vector3.new(0, 0.91, 1.39), brass)
+ornament("LidTrim", Vector3.new(3.8, 0.055, 0.035), Vector3.new(0, 1.68, -1.005), brass)
+ornament("LidEnamel", Vector3.new(3.55, 0.68, 0.035), Vector3.new(0, 1.26, -1.005), teal, Enum.Material.SmoothPlastic)
+ornament("MusicBed", Vector3.new(3.6, 0.06, 2.2), Vector3.new(0, 0.79, 0), brass)
+ornament("MusicCylinder", Vector3.new(1.65, 0.25, 0.25), Vector3.new(-0.55, 0.95, -0.45), Color3.fromRGB(216, 180, 105))
 for index = 1, 3 do
 	local mark = part("Mark" .. index, Vector3.new(0.22, 0.08, 0.22), Vector3.new((index - 2) * 0.48, 1.08, 0), Color3.fromRGB(230, 190, 110))
 	mark.Material = Enum.Material.Metal
 	if index ~= 2 then mark.Shape = Enum.PartType.Ball else mark.Orientation = Vector3.new(0, 45, 0) end
+	mark.Transparency = 1
+	table.insert(visualMarks.music, mark)
 end
 local repairMarks = {}
 for index = 1, 3 do
@@ -916,6 +930,8 @@ for index = 1, 5 do
 	local dx, dy = x2 - x1, y2 - y1
 	local star = part("Star" .. index, Vector3.new(math.sqrt(dx * dx + dy * dy), 0.09, 0.06), Vector3.new((x1 + x2) / 2, (y1 + y2) / 2, 0.38), Color3.fromRGB(80, 48, 28))
 	star.Orientation = Vector3.new(0, 0, math.deg(math.atan2(dy, dx)))
+	star.Transparency = 1
+	table.insert(visualMarks.watch, star)
 end
 local crown = part("Crown", Vector3.new(0.5, 0.35, 0.4), Vector3.new(0, 1.7, 0), Color3.fromRGB(175, 132, 67))
 crown.Material = Enum.Material.Metal
@@ -1027,7 +1043,7 @@ local previewMinimumDistance = 0
 local function fitPreviewCamera()
 	local size = preview.AbsoluteSize
 	-- Bounds include clearance for every rotation of the current model.
-	local radius = state and isWatch(state) and 2.5 or 2.95
+	local radius = state and isWatch(state) and 2.5 or 3.3
 	local distance = CameraFit.distance(size.X, size.Y, previewCamera.FieldOfView, radius, previewMinimumDistance)
 	if model and model.GetDescendants and size.X > 0 and size.Y > 0 then
 		local corners = {}
@@ -1195,6 +1211,18 @@ actions.Size = UDim2.new(0.96, 0, 0, 72)
 actions.BackgroundTransparency = 1
 actions.ZIndex = 1
 actions.Parent = stage
+figma.setAnswerNavigation = function()
+	local selected = GuiService.SelectedObject
+	for _, node in actions:GetChildren() do
+		if node:IsA("TextButton") and node:GetAttribute("AnswerClue") then
+			node.Selectable = not helpReading and node.Active and not node:GetAttribute("Unavailable")
+			if helpReading and selected == node then
+				if keyboardEntry then keyboardEntry:transfer(node, helpPanel) end
+				GuiService.SelectedObject = helpPanel
+			end
+		end
+	end
+end
 local actionLimit = Instance.new("UISizeConstraint")
 actionLimit.MaxSize = Vector2.new(820, 10000)
 actionLimit.Parent = actions
@@ -1969,7 +1997,7 @@ setInteractive = function()
 		if node:IsA("TextButton") then
 			local canUse = (enabled or node == close or (node == recoveryNotice and recovering)) and not node:GetAttribute("Unavailable")
 			node.Active = canUse
-			node.Selectable = canUse
+			node.Selectable = canUse and not (helpReading and node:GetAttribute("AnswerClue"))
 			node.AutoButtonColor = canUse
 			local compact = node:GetAttribute("CompactVisual")
 			node.BackgroundTransparency = compact and 1 or (canUse and 0 or 0.5)
@@ -2414,6 +2442,7 @@ render = function()
 	end
 	fitPreviewCamera()
 	for _, mark in watch and watchRepairMarks or musicRepairMarks do mark.Transparency = (state.discovered.repair or selectedClue == "repair") and 0 or 1 end
+	for _, mark in watch and visualMarks.watch or visualMarks.music do mark.Transparency = (state.discovered.mark or selectedClue == "mark") and 0 or 1 end
 	found.Visible = state.discovered.mark or state.discovered.repair
 	found.Text = (state.discovered.mark and "★ 표시  " or "") .. (state.discovered.repair and "★ 자국" or "")
 	updateDisplay()
@@ -2430,6 +2459,7 @@ render = function()
 				local choice = button("Answer" .. index, option[1], function() invoke("answer", { clue = selectedClue, answer = option[2] }) end)
 				choice.LayoutOrder = index
 				choice:SetAttribute("AnswerClue", selectedClue)
+				choice.Selectable = not helpReading and choice.Active
 				if selectedClue == "mark" and not watch then
 					choice:SetAttribute("HasSymbols", true)
 					choice.TextSize = 14

@@ -24,7 +24,7 @@ done.OnServerEvent:Connect(function(player, status)
   finish(status)
  end
 end)
-task.delay(120,function() finish('FAIL timeout') end)
+task.delay(160,function() finish('FAIL timeout') end)
 ]=]
 server.Parent=game:GetService('ServerScriptService')
 local client=Instance.new('LocalScript')
@@ -176,6 +176,13 @@ local ok,err=pcall(function()
    local mark=model:FindFirstChild('RepairMark'..index)
    assert(mark and mark.Transparency==1,item..' must not reveal repair clues before discovery')
   end
+  for index=1,(item=='music' and 3 or 5) do
+   local mark=model:FindFirstChild((item=='music' and 'Mark' or 'Star')..index)
+   assert(mark and mark.Transparency==1,item..' must not reveal marks before selecting the tool')
+  end
+  if item=='music' then
+   assert(model.Lid.Size.Y>model.Lid.Size.Z and model:FindFirstChild('MusicBed') and model:FindFirstChild('MusicCylinder'),'open music box is missing its lid or mechanism')
+  end
   for _,name in {'LeftEar','RightEar','Collar'} do
    local detail=workspace.Customer:FindFirstChild(name)
    assert(detail and not detail.CanCollide and not detail.CanTouch and not detail.CanQuery,'customer detail must not block interaction')
@@ -259,9 +266,35 @@ local ok,err=pcall(function()
   assert(response and response.ok and response.state, 'state unavailable: '..tostring(response and response.message))
   return response.state
  end
+ local function checkHelpAnswerGuard(item)
+  local answer=panel:FindFirstChild('Answer3',true)
+  assert(answer and answer.Selectable,item..' answer should start keyboard-selectable')
+  local opener=gui:WaitForChild('AppraisalHelp')
+  if not opener.Visible then opener=gui:WaitForChild('ClueStory') end
+  assert(opener.Visible,item..' information opener unavailable')
+  click(opener)
+  local info=gui:WaitForChild('PriceHelpPanel')
+  assert(info.Visible and not answer.Selectable,item..' help should remove answers from keyboard navigation')
+  -- Exercise real GUI resizing while an answer cannot take keyboard selection.
+  local guiService=game:GetService('GuiService')
+  guiService.SelectedObject=answer
+  local oldSize=panel.Size
+  panel.Size=UDim2.new(oldSize.X.Scale,oldSize.X.Offset-112,oldSize.Y.Scale,oldSize.Y.Offset)
+  task.wait(.2)
+  assert(info.Visible and not answer.Selectable,item..' resized help must retain the answer navigation guard')
+  panel.Size=oldSize
+  task.wait(.2)
+  assert(info.Visible and not answer.Selectable and not getState().discovered.repair,item..' returning width must retain the guard')
+  guiService.SelectedObject=nil
+  return info
+ end
  local prompt=workspace.Customer.Body.InspectPrompt
  assert(not prompt.Enabled, 'interaction prompt visible during appraisal')
  action('MarkTool')
+ do
+  local model=gui:FindFirstChild('ItemPreview',true):FindFirstChildWhichIsA('Model')
+  for index=1,3 do assert(model['Mark'..index].Transparency==0,'music mark must be observable while choosing') end
+ end
  if figmaExpected then
   assert(panel:WaitForChild('ClueAnswerPanel').Visible,'missing answer panel')
   local answer=panel:FindFirstChild('Answer2',true)
@@ -270,14 +303,21 @@ local ok,err=pcall(function()
  end
  action('Answer2')
  assert(getState().appraisalMistakes==1 and not getState().discovered.mark, 'wrong answer not recorded')
+ assert(gui:FindFirstChild('ItemPreview',true):FindFirstChildWhichIsA('Model').Mark1.Transparency==0,'music mark must remain observable on retry')
  local notice=gui:WaitForChild('DiscoveryFeedback',10)
  assert(notice.Visible and notice.Text.Text=='다시 살펴보고 골라요!', 'retry feedback missing')
  action('Answer1'); assert(getState().discovered.mark, 'mark not found')
+ assert(gui:FindFirstChild('ItemPreview',true):FindFirstChildWhichIsA('Model').Mark1.Transparency==0,'discovered music mark must remain visible')
  assert(notice.Visible and notice.Text.Text=='★ 표시 발견!', 'discovery feedback missing')
  assert(gui:FindFirstChild('FoundClues',true).Visible, 'discovery not shown')
  if figmaExpected then assert(gui.ClueBoard.MarkStatus.Text:find('찾았어요',1,true),'confirmed clue not shown on board') end
  action('MarkTool'); assert(getState().disclosed.mark, 'mark not shared')
- action('RepairTool'); action('Answer3'); assert(getState().discovered.repair, 'repair not found')
+ action('RepairTool')
+ assert(gui:FindFirstChild('ItemPreview',true):FindFirstChildWhichIsA('Model').RepairMark1.Transparency==0,'music repair must be observable while choosing')
+ if figmaExpected then checkHelpAnswerGuard('music') end
+ action('Answer3'); assert(getState().discovered.repair, 'repair not found')
+ if figmaExpected then assert(not gui.PriceHelpPanel.Visible,'explicit pointer answer should dismiss help') end
+ assert(gui:FindFirstChild('ItemPreview',true):FindFirstChildWhichIsA('Model').RepairMark1.Transparency==0,'discovered music repair must remain visible')
  action('RepairTool'); assert(getState().disclosed.repair, 'repair not shared')
  action('Negotiate'); assert(getState().phase=='negotiate', 'negotiation did not open')
  action('Offer'); local offered=getState()
@@ -300,10 +340,18 @@ local ok,err=pcall(function()
  checkSceneBounds('watch')
  rotatePreview('watch')
  if figmaExpected then assert(gui.AppraisalBalance.Text:find('1167',1,true),'next balance not bound to state') end
- action('MarkTool'); action('Answer2'); assert(not getState().discovered.mark, 'wrong watch mark was accepted')
+ action('MarkTool')
+ for index=1,5 do assert(gui:FindFirstChild('ItemPreview',true):FindFirstChildWhichIsA('Model')['Star'..index].Transparency==0,'watch mark must be observable while choosing') end
+ action('Answer2'); assert(not getState().discovered.mark, 'wrong watch mark was accepted')
  action('Answer1'); assert(getState().discovered.mark, 'watch mark not found')
- action('RepairTool'); action('Answer1'); assert(not getState().discovered.repair, 'wrong watch repair was accepted')
+ assert(gui:FindFirstChild('ItemPreview',true):FindFirstChildWhichIsA('Model').Star1.Transparency==0,'discovered watch mark must remain visible')
+ action('RepairTool')
+ assert(gui:FindFirstChild('ItemPreview',true):FindFirstChildWhichIsA('Model').RepairMark1.Transparency==0,'watch repair must be observable while choosing')
+ if figmaExpected then checkHelpAnswerGuard('watch') end
+ action('Answer1'); assert(not getState().discovered.repair, 'wrong watch repair was accepted')
+ if figmaExpected then assert(not gui.PriceHelpPanel.Visible,'explicit pointer answer should dismiss help') end
  action('Answer3'); assert(getState().discovered.repair, 'watch repair not found')
+ assert(gui:FindFirstChild('ItemPreview',true):FindFirstChildWhichIsA('Model').RepairMark1.Transparency==0,'discovered watch repair must remain visible')
  if figmaExpected then
   click(gui:WaitForChild('ClueStory'))
   local info=gui:WaitForChild('PriceHelpPanel')
@@ -322,5 +370,5 @@ print('PLAYTEST_START')
 local ok,result=pcall(function() return game:GetService('StudioTestService'):ExecutePlayModeAsync('curio') end)
 print('PLAYTEST_RESULT',ok,result)
 if ok and result == nil then
- task.wait(125)
+ task.wait(165)
 end

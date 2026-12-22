@@ -25,7 +25,7 @@ for _, part in parts do
     end end end
 end
 -- Allow an additional 0.2 studs for a model pivot that is not exactly at the origin.
-assert(maxRadius[music] + 0.2 <= 2.95, tostring(maxRadius[music]))
+assert(maxRadius[music] + 0.2 <= 3.3, tostring(maxRadius[music]))
 assert(maxRadius[watch] + 0.2 <= 2.5, tostring(maxRadius[watch]))
 local direction = roblox.Vector3.new(0, 4.5, 7).Unit
 local axes = roblox.CFrame.lookAt(direction, roblox.Vector3.zero)
@@ -92,8 +92,8 @@ local env = {preview = viewport, previewCamera = camera, state = {itemId = "musi
 local refit, setItem, setModel = luau.load(source:sub(cameraStart, cameraEnd - 1) .. "\nreturn fitPreviewCamera, function(value) state = {itemId = value} end, function(value) model = value end", {environment = env})()
 local original = camera.CFrame.Position.Magnitude
 local oldMinimum = math.sqrt(6 * 6 + 4.5 * 4.5 + 7 * 7)
-assert(original < oldMinimum * 0.8, "the new framing should enlarge both items")
-assert(original * math.sin(math.rad(25)) >= 2.95 - 0.000001, "rotated music-box corners must stay in frame")
+assert(original < oldMinimum, "the fallback framing should retain a closer view")
+assert(original * math.sin(math.rad(25)) >= 3.3 - 0.000001, "rotated music-box corners must stay in frame")
 setItem("pocketWatch")
 refit()
 assert(camera.CFrame.Position.Magnitude < original, "the smaller watch gets a closer frame")

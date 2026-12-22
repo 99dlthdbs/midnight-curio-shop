@@ -23,15 +23,16 @@ local buttonEnd = assert(source:find("\nlocal start =", buttonStart, true))
 local activationCallback
 local buttonNode = {
 	Active = true,
+	GetAttribute = function(self, key) return key == "AnswerClue" and self.clue or nil end,
 	Activated = {Connect = function(_, fn) activationCallback = fn end},
 	SelectionGained = {Connect = function() end},
 }
 local buttonEnv = {
 	Instance = {new = function(class) assert(class == "TextButton") return buttonNode end},
-	palette = {cream = 1, ink = 2}, Enum = {Font = {GothamBold = 1}}, rounded = function() end,
+	palette = {cream = 1, ink = 2}, Enum = {Font = {GothamBold = 1}, UserInputType = {Touch = "touch", MouseButton1 = "mouse"}}, rounded = function() end,
 }
-local makeButton, setButtonBusy = luau.load(source:sub(buttonStart, buttonEnd - 1)
-	.. "\nreturn makeButton, function(p, r) pending = p recovering = r end", {environment = buttonEnv})()
+local makeButton, setButtonBusy, setButtonHelp = luau.load(source:sub(buttonStart, buttonEnd - 1)
+	.. "\nreturn makeButton, function(p, r) pending = p recovering = r end, function(v) helpReading = v end", {environment = buttonEnv})()
 local activations = 0
 makeButton({}, "RotateUp", "위로 돌리기", function() activations += 1 end)
 activationCallback()
@@ -47,6 +48,47 @@ assert(activations == 1)
 setButtonBusy(false, false)
 activationCallback()
 assert(activations == 2)
+for _, item in {"musicBox", "pocketWatch"} do
+	for _, clue in {"mark", "repair"} do
+		buttonNode.clue = clue
+		setButtonHelp(true)
+		local before = activations
+		activationCallback({UserInputType = "keyboard"})
+		activationCallback({UserInputType = "gamepad"})
+		activationCallback(nil)
+		assert(activations == before, item .. "/" .. clue .. " must ignore confirmation behind help")
+		activationCallback({UserInputType = "touch"})
+		activationCallback({UserInputType = "mouse"})
+		assert(activations == before + 2, "explicit pointer choices remain available")
+		setButtonBusy(false, true)
+		activationCallback({UserInputType = "touch"})
+		assert(activations == before + 2, "recovery must take priority over touch")
+		setButtonBusy(false, false)
+		setButtonHelp(false)
+		activationCallback({UserInputType = "keyboard"})
+		assert(activations == before + 3, "keyboard choice resumes after help closes")
+	end
+end
+do
+	local first = assert(source:find("figma.setAnswerNavigation = function()", 1, true))
+	local last = assert(source:find("\nlocal actionLimit", first, true))
+	local panel, outside = {}, {}
+	local answer = {Active = true, Selectable = true, IsA = function(_, class) return class == "TextButton" end,
+		GetAttribute = function(_, key) return key == "AnswerClue" and "repair" or nil end}
+	local gui, figma = {SelectedObject = answer}, {}
+	local transferCount = 0
+	local env = {figma = figma, actions = {GetChildren = function() return {answer} end}, GuiService = gui,
+		helpPanel = panel, helpReading = true, keyboardEntry = {transfer = function() transferCount += 1 end}}
+	local setHelp = luau.load(source:sub(first, last - 1) .. "\nreturn function(value) helpReading = value end", {environment = env})()
+	figma.setAnswerNavigation()
+	assert(not answer.Selectable and gui.SelectedObject == panel and transferCount == 1)
+	gui.SelectedObject = outside
+	figma.setAnswerNavigation()
+	assert(gui.SelectedObject == outside and transferCount == 1, "external selection must not be stolen")
+	setHelp(false)
+	figma.setAnswerNavigation()
+	assert(answer.Selectable and gui.SelectedObject == outside, "closing help restores navigation without changing external focus")
+end
 local optionsStart = assert(source:find("local options = selectedClue", 1, true))
 local optionsEnd = assert(source:find("\n\t\t\tfor index, option in options do", optionsStart, true))
 local getOptions = luau.load("return function(selectedClue, watch) " .. source:sub(optionsStart, optionsEnd - 1) .. " return options end")()
@@ -304,6 +346,25 @@ for _, item in {"musicBox", "pocketWatch", "musicBox"} do
 	assert(current == (item == "pocketWatch" and watchModel or musicModel))
 	assert(current.Parent == itemViewport)
 	assert((current == watchModel and musicModel or watchModel).Parent == nil)
+end
+
+-- Physical clues are hidden until the corresponding tool is selected, then
+-- remain visible only while selected or after a confirmed discovery.
+local clueFirst = assert(source:find("\tfor _, mark in watch and watchRepairMarks", renderStart, true))
+local clueLast = assert(source:find("\n\tfound.Visible", clueFirst, true))
+for _, item in {"musicBox", "pocketWatch"} do
+	for _, selected in {"none", "mark", "repair"} do
+		for _, discovered in {{mark = false, repair = false}, {mark = true, repair = true}} do
+			local musicMarks, watchMarks = {{}, {}, {}}, {{}, {}, {}, {}, {}}
+			local musicRepairs, watchRepairs = {{}, {}, {}}, {{}, {}, {}}
+			local env = {watch = item == "pocketWatch", state = {discovered = discovered}, selectedClue = selected,
+				visualMarks = {music = musicMarks, watch = watchMarks}, musicRepairMarks = musicRepairs, watchRepairMarks = watchRepairs}
+			luau.load(source:sub(clueFirst, clueLast - 1), {environment = env})()
+			local marks, repairs = env.watch and watchMarks or musicMarks, env.watch and watchRepairs or musicRepairs
+			for _, mark in marks do assert(mark.Transparency == ((discovered.mark or selected == "mark") and 0 or 1)) end
+			for _, mark in repairs do assert(mark.Transparency == ((discovered.repair or selected == "repair") and 0 or 1)) end
+		end
+	end
 end
 
 local drag = Drag.new()
