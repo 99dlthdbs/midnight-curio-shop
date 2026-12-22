@@ -1174,7 +1174,7 @@ local function setOpen(open)
 	if open and camera then
 		cameraState = { cameraType = camera.CameraType, subject = camera.CameraSubject, cframe = camera.CFrame, character = player.Character }
 		camera.CameraType = Enum.CameraType.Scriptable
-		cameraTween = TweenService:Create(camera, TweenInfo.new(0.45), { CFrame = CFrame.lookAt(Vector3.new(0, 6.5, -11.8), Vector3.new(0, 2.5, -5)) })
+		cameraTween = TweenService:Create(camera, TweenInfo.new(0.45), { CFrame = CFrame.lookAt(Vector3.new(0, 6.2, -10.7), Vector3.new(0, 3, -5)) })
 		cameraTween:Play()
 	elseif camera and cameraState then
 		camera.CameraType = cameraState.cameraType

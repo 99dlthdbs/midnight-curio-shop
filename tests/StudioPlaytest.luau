@@ -120,9 +120,11 @@ local ok,err=pcall(function()
  end
  assert(panel.Visible, 'appraisal did not open')
  assert(panel:FindFirstChild('ItemPreview',true), 'missing preview')
+ task.wait(.6) -- Record the settled inspection camera, not the opening tween.
  local measure=gui:WaitForChild('ViewportMeasure',10)
  local safe=measure.AbsoluteSize
  print('CURIO_GUI_METRICS',workspace.CurrentCamera.ViewportSize,safe,panel.AbsoluteSize)
+ print('CURIO_CAMERA_CONDITION',workspace.CurrentCamera.CFrame,workspace.CurrentCamera.FieldOfView,panel.CanvasPosition)
  local figmaExpected=safe.X>=565 and safe.X<=677 and safe.Y>=260 and safe.Y<=338
  if figmaExpected then
   assert(gui:WaitForChild('ClueBoard').Visible,'missing clue board')

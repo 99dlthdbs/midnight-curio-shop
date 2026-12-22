@@ -67,7 +67,12 @@ class ShopLayoutTest(unittest.TestCase):
 
     def test_inspection_targets_customer_and_watch_remains_on_counter(self):
         client = Path('src/client/CurioClient.client.luau').read_text()
-        self.assertIn('CFrame.lookAt(Vector3.new(0, 6.5, -11.8), Vector3.new(0, 2.5, -5))', client)
+        camera = re.search(r'CFrame\.lookAt\(Vector3\.new\(([^)]+)\),\s*Vector3\.new\(([^)]+)\)\)', client)
+        self.assertIsNotNone(camera)
+        eye, target = ([float(value.strip()) for value in group.split(',')] for group in camera.groups())
+        customer_position = self.world['Customer']['Head']['$properties']['CFrame'][:3]
+        self.assertEqual((target[0], target[2]), (customer_position[0], customer_position[2]))
+        self.assertLess(eye[2], customer_position[2])
         match = re.search(r'counterWatch:PivotTo\(CFrame.new\(([^)]+)\)\)', client)
         self.assertIsNotNone(match)
         watch = [float(value.strip()) for value in match.group(1).split(',')]

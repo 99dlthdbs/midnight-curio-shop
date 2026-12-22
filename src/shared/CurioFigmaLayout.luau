@@ -44,7 +44,7 @@ function Layout.plan(width, height, measurements)
 	return {
 		clueBoard = rect(14, 70, 99, 122),
 		clueTitle = rect(27, 58, 72, 27),
-		bubble = rect(width / 2 + 42, 14, 110, 30),
+		bubble = rect(width / 2 + 50, 14, 110, 30),
 		balance = rect(width - 79, 12, 65, 27),
 		priceFace = rect(14, height - 51, 86, 36),
 		priceHit = rect(14, height - 55, 86, 44),
@@ -54,7 +54,7 @@ function Layout.plan(width, height, measurements)
 		answerMaxScroll = math.max(0, contentHeight - panel.height),
 		-- Reference regions only: actual 3D projection must be checked in Studio.
 		customerReference = rect(width / 2 - 50, 75 * sceneScale, 100, 94 * sceneScale),
-		itemReference = rect(width / 2 - 122.5, 169 * sceneScale, 245, 162 * sceneScale),
+		itemReference = rect(width / 2 - 142.5, 145 * sceneScale, 285, 185 * sceneScale),
 	}
 end
 
