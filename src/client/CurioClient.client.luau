@@ -1174,7 +1174,7 @@ local function setOpen(open)
 	if open and camera then
 		cameraState = { camera = camera, cameraType = camera.CameraType, subject = camera.CameraSubject, cframe = camera.CFrame, character = player.Character }
 		camera.CameraType = Enum.CameraType.Scriptable
-		cameraTween = TweenService:Create(camera, TweenInfo.new(0.45), { CFrame = CFrame.lookAt(Vector3.new(0, 5.8, -9.2), Vector3.new(0, 3.4, -5)) })
+		cameraTween = TweenService:Create(camera, TweenInfo.new(0.45), { CFrame = CFrame.lookAt(Vector3.new(0, 7.5, -12), Vector3.new(0, 1.3, -5)) })
 		cameraTween:Play()
 	elseif camera and cameraState and camera == cameraState.camera then
 		camera.CameraType = cameraState.cameraType
@@ -1239,7 +1239,7 @@ viewportMeasure:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
 		if not stage.Visible or viewEpoch ~= epoch or cameraState ~= owner or camera ~= owner.camera
 			or camera.CameraType ~= Enum.CameraType.Scriptable then return end
 		if cameraTween then cameraTween:Cancel() cameraTween = nil end
-		camera.CFrame = CFrame.lookAt(Vector3.new(0, 5.8, -9.2), Vector3.new(0, 3.4, -5))
+		camera.CFrame = CFrame.lookAt(Vector3.new(0, 7.5, -12), Vector3.new(0, 1.3, -5))
 	end)
 end)
 feedback = Instance.new("ScrollingFrame")

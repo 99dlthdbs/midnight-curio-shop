@@ -45,6 +45,8 @@ class SceneGeometryTest(unittest.TestCase):
     def setUpClass(cls):
         world = json.loads(Path("default.project.json").read_text())["tree"]["Workspace"]
         cls.head = world["Customer"]["Head"]["$properties"]
+        cls.hair = world["Customer"]["Hair"]["$properties"]
+        cls.body = world["Customer"]["Body"]["$properties"]
         cls.counter = world["Counter"]["$properties"]
         client = Path("src/client/CurioClient.client.luau").read_text()
         camera = re.search(r"CFrame\.lookAt\(Vector3\.new\(([^)]+)\),\s*Vector3\.new\(([^)]+)\)\)", client)
@@ -77,7 +79,7 @@ class SceneGeometryTest(unittest.TestCase):
                 x = 0.5 + dot(relative, right) / (2 * depth * tangent * width / height)
                 y = 0.5 - dot(relative, up) / (2 * depth * tangent)
                 self.assertTrue(0 <= x <= 1 and 0 <= y <= 1, (width, height, x, y))
-                self.assertTrue(35 <= y * height <= 170, (width, height, y))
+                self.assertTrue(30 <= y * height <= 140, (width, height, y))
 
     def test_head_is_larger_without_entering_the_bubble(self):
         # Calculated at 70°; GUI insets, actual FOV and rendering need Studio QA.
@@ -93,8 +95,27 @@ class SceneGeometryTest(unittest.TestCase):
                 projected.append((width / 2 + 169 * dot(relative, right) / (depth * tangent),
                                   169 - 169 * dot(relative, up) / (depth * tangent)))
             xs = [point[0] for point in projected]
-            self.assertGreater(max(xs) - min(xs), 120)
+            self.assertGreater(max(xs) - min(xs), 60)
             self.assertLess(max(xs), width / 2 + 70)
+
+    def test_hair_and_upper_torso_fit_above_preview(self):
+        # 70° and 58 px top inset are injected Studio dimensions, not a render.
+        forward = unit(subtract(self.target, self.eye))
+        up = unit(cross(unit(cross(forward, (0, 1, 0))), forward))
+        tangent = math.tan(math.radians(35))
+        for name, props, upper_half in (("hair", self.hair, False), ("upper torso", self.body, True)):
+            center = list(props["CFrame"][:3])
+            size = list(props["Size"])
+            if upper_half:
+                center[1] += size[1] / 4
+                size[1] /= 2
+            for signs in itertools.product((-1, 1), repeat=3):
+                corner = tuple(c + sign * span / 2 for c, span, sign in zip(center, size, signs))
+                self.assertFalse(segment_intersects_box(self.eye, corner, self.counter["CFrame"][:3], self.counter["Size"]))
+                relative = subtract(corner, self.eye)
+                y = 169 - 169 * dot(relative, up) / (dot(relative, forward) * tangent)
+                self.assertGreaterEqual(y, 12, (name, y))
+                self.assertLess(y, 58 + 136 * 280 / 338, (name, y))
 
 
 if __name__ == "__main__":

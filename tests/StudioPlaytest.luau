@@ -126,6 +126,29 @@ local ok,err=pcall(function()
  print('CURIO_GUI_METRICS',workspace.CurrentCamera.ViewportSize,safe,panel.AbsoluteSize)
  print('CURIO_CAMERA_CONDITION',workspace.CurrentCamera.CFrame,workspace.CurrentCamera.FieldOfView,panel.CanvasPosition)
  local figmaExpected=safe.X>=565 and safe.X<=677 and safe.Y>=260 and safe.Y<=338
+ local function checkSceneBounds(item)
+  if not figmaExpected then return end
+  local camera=workspace.CurrentCamera
+  local preview=panel:FindFirstChild('ItemPreview',true)
+  local inset=game:GetService('GuiService'):GetGuiInset()
+  local function verticalBounds(part, upperHalf)
+   local low,high=math.huge,-math.huge
+   for _,x in {-1,1} do for _,y in {-1,1} do for _,z in {-1,1} do
+    local py=upperHalf and (y+1)*part.Size.Y/4 or y*part.Size.Y/2
+    local world=part.CFrame:PointToWorldSpace(Vector3.new(x*part.Size.X/2,py,z*part.Size.Z/2))
+    local point=camera:WorldToViewportPoint(world)
+    assert(point.Z>0, item..' customer behind camera')
+    low=math.min(low,point.Y) high=math.max(high,point.Y)
+   end end end
+   return low,high
+  end
+  local hairTop=verticalBounds(workspace.Customer.Hair,false)
+  local _,torsoBottom=verticalBounds(workspace.Customer.Body,true)
+  assert(hairTop>=2, item..' hair clips top: '..tostring(hairTop))
+  assert(torsoBottom<=preview.AbsolutePosition.Y+inset.Y, item..' upper torso overlaps preview: '..tostring(torsoBottom))
+  print('CURIO_SCENE_BOUNDS',item,hairTop,torsoBottom,preview.AbsolutePosition,preview.AbsoluteSize,inset)
+ end
+ checkSceneBounds('music')
  if figmaExpected then
   assert(gui:WaitForChild('ClueBoard').Visible,'missing clue board')
   local balance=gui:WaitForChild('AppraisalBalance')
@@ -185,6 +208,8 @@ local ok,err=pcall(function()
   if open.Active and open.Text=='물건 살펴보기' then click(open) end
  end
  assert(panel.Visible and getState().itemId=='pocketWatch', 'watch appraisal did not open')
+ task.wait(.6)
+ checkSceneBounds('watch')
  if figmaExpected then assert(gui.AppraisalBalance.Text:find('1167',1,true),'next balance not bound to state') end
  action('MarkTool'); action('Answer2'); assert(not getState().discovered.mark, 'wrong watch mark was accepted')
  action('Answer1'); assert(getState().discovered.mark, 'watch mark not found')

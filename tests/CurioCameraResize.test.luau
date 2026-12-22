@@ -25,7 +25,7 @@ local setState = luau.load(source:sub(first, last - 1) .. [[
 return function(epoch, currentOwner) viewEpoch = epoch cameraState = currentOwner end
 ]], {environment = env})()
 callback() assert(queued) queued()
-assert(math.abs(camera.CFrame.Position.Z + 9.2) < 0.0001 and cancelled == 1)
+assert(math.abs(camera.CFrame.Position.Z + 12) < 0.0001 and cancelled == 1)
 assert(stage.CanvasPosition.Y == 54, "resize must not change user scroll")
 for _, change in {"closed", "epoch", "owner", "replacement", "cameraMode"} do
 	env.stage.Visible = true setState(4, owner) env.workspace.CurrentCamera = camera camera.CameraType = "scriptable"

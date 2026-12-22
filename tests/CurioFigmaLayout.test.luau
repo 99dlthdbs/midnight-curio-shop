@@ -24,6 +24,8 @@ for _, dimensions in {{565, 338}, {677, 338}, {565, 280}, {677, 280}, {565, 260}
 				assert(inside(plan.clueBoard, width, height) and inside(plan.answerPanel, width, height))
 				assert(inside(plan.priceHit, width, height) and plan.priceHit.width >= 44 and plan.priceHit.height >= 44)
 				assert(not overlap(plan.clueBoard, plan.itemReference) and not overlap(plan.answerPanel, plan.itemReference))
+				assert(inside(plan.itemReference, width, height) and not overlap(plan.customerReference, plan.itemReference))
+				assert(plan.itemReference.width > plan.customerReference.width, "item has the larger foreground region")
 				assert(not overlap(plan.bubble, plan.customerReference) and not overlap(plan.balance, plan.bubble))
 				for index, button in plan.tools do
 					assert(inside(button, width, height) and button.width >= 44 and button.height >= 44)
