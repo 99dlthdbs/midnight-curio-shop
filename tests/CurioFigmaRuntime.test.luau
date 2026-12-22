@@ -40,6 +40,7 @@ for _, dimensions in {{565, 338, 60}, {677, 338, 60}, {565, 280, 60}, {677, 280,
 				.. "\nreturn reflow, function(value) selectedClue = value end, function() return positions end", {environment = e})()
 			run()
 			assert(figma.mode and inspect.Visible and not figma.answerPanel.Visible and not figma.price.Visible and e.layout.Parent == nil and actions.ZIndex == 2)
+			assert(e.tip.TextColor3 == "ink" and e.tip.BackgroundColor3 == "cream" and e.tip.BackgroundTransparency == 0, "details remain legible over the 3D scene")
 			assert(stage.CanvasPosition.Y == 37, "reflow keeps a manually chosen scroll")
 			local plan = assert(FigmaLayout.plan(width, safeHeight, {questionHeight = 14, answerHeights = {44, 44, 44}}))
 			assert(e.preview.Position.X.Offset == width / 2 and math.abs(e.preview.Position.Y.Offset - (math.max(plan.itemReference.y, stageTop) - stageTop)) < 0.001)
@@ -57,6 +58,7 @@ for _, dimensions in {{565, 338, 60}, {677, 338, 60}, {565, 280, 60}, {677, 280,
 			children = {inspect, a, b, c}
 			run()
 			assert(figma.mode and not figma.layoutPending and not inspect.Visible and figma.answerPanel.Visible and figma.price.Visible and stage.CanvasPosition.Y == 37)
+			assert(e.tip.BackgroundTransparency == 1 and e.tip.TextColor3 == "ink", "question uses its answer-panel background")
 			assert(figma.price.Position.X.Offset == 14 and figma.price.Position.Y.Offset == math.max(safeHeight - 55, stageTop) - stageTop and figma.price.Size.Y.Offset == 44)
 			assert(a.Position.X.Offset == width - 124 and a.Size.X.Offset == 101)
 			assert(a.Position.Y.Offset >= 0, "answer targets start below a tall header")
@@ -67,6 +69,7 @@ for _, dimensions in {{565, 338, 60}, {677, 338, 60}, {565, 280, 60}, {677, 280,
 			e.viewportMeasure.AbsoluteSize.X = 559
 			run()
 			assert(not figma.mode and not figma.answerPanel.Visible and not figma.price.Visible and e.layout.Parent == actions and actions.ZIndex == 1, "unsupported sizes retain the existing layout")
+			assert(e.tip.BackgroundTransparency == 1, "fallback restores the prior tip surface")
 		end
 	end
 end

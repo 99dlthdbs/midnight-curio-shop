@@ -855,7 +855,7 @@ local interactiveEnd = assert(string.find(source, "\nlocal offer = 320", interac
 local unavailable = {IsA = function() return true end, GetAttribute = function(_, name) return name == "Unavailable" end}
 local available = {IsA = function() return true end, GetAttribute = function() return false end}
 local interactiveEnv = {
-    pending = false, recovering = false, intro = {}, preview = {}, stage = {}, start = {}, GuiService = {},
+    pending = false, recovering = false, intro = {}, preview = {}, stage = {}, start = {}, close = {}, GuiService = {},
     arrival = {isActive = function() return false end},
     gui = {GetDescendants = function() return {unavailable, available} end},
     updateHeaderNotice = function() end, updateDisplay = function() end,
@@ -904,7 +904,7 @@ local activeArrival = true
 local startButton = {IsA = function(_, name) return name == "TextButton" end, GetAttribute = function() return false end}
 local arrivalEnv = {
     pending = false, recovering = false, state = {phase = "waiting"}, arrivalMessage = "도착 인사", GuiService = {},
-    recoveryDetail = "연결 복구", intro = {}, preview = {}, stage = {Visible = false}, start = startButton,
+    recoveryDetail = "연결 복구", intro = {}, preview = {}, stage = {Visible = false}, start = startButton, close = {},
     inspectPrompt = {}, gui = {GetDescendants = function() return {startButton} end},
     arrival = {isActive = function() return activeArrival end, finish = function() activeArrival = false end},
     stopDrag = function() end, updateHeaderNotice = function() end, updateDisplay = function() end,

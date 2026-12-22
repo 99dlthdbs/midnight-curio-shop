@@ -1435,13 +1435,16 @@ figma.reflow = function(width, height, purseHeight, speechWidth, speechHeight)
 		tip.Text = question
 		tip.TextSize = 14
 		tip.TextColor3 = palette.ink
+		tip.BackgroundTransparency = 1
 		tip.AnchorPoint = Vector2.zero
 		tip.Position = UDim2.fromOffset(plan.answerPanel.x + plan.question.x, panelTop + plan.question.y)
 		tipHeight = math.max(14, questionHeight)
 		tip.Size = UDim2.fromOffset(plan.question.width, tipHeight)
 	else
 		tip.TextSize = 17
-		tip.TextColor3 = palette.cream
+		tip.TextColor3 = palette.ink
+		tip.BackgroundColor3 = palette.cream
+		tip.BackgroundTransparency = 0
 		tip.AnchorPoint = Vector2.new(0.5, 0)
 		tip.Position = UDim2.new(0.5, 0, 0, detailsTipTop)
 		tipHeight = math.max(40, math.ceil(TextService:GetTextSize(tip.Text, tip.TextSize, tip.Font, Vector2.new(math.max(1, width * 0.9 - 12), 10000)).Y) + 8)
@@ -1547,6 +1550,7 @@ reflow = function()
 		end
 		tip.TextSize = 17
 		tip.TextColor3 = palette.cream
+		tip.BackgroundTransparency = 1
 	end
 	local landscapeAnswers = Layout.useLandscapeAnswers(width, height, preview.Visible, selectedClue ~= nil, helpReading)
 	if selectedClue then tip.Text = clueInstruction(state, selectedClue, height, landscapeAnswers) end
@@ -1809,6 +1813,10 @@ setInteractive = function()
 	end
 	preview.Active = enabled
 	preview.Selectable = enabled and stage.Visible and state ~= nil and state.phase == "inspect"
+	-- F6 enters at close; give keyboard navigation an explicit route to the
+	-- selectable 3D preview without claiming focus from other interfaces.
+	close.NextSelectionDown = preview.Selectable and preview or nil
+	preview.NextSelectionUp = preview.Selectable and close or nil
 	local selected = GuiService.SelectedObject
 	if selected and selected:IsDescendantOf(gui) and not selected.Selectable then
 		if stage.Visible and keyboardEntry then keyboardEntry:transfer(selected, close) end
