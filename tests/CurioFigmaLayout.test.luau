@@ -1,5 +1,5 @@
 -- Geometry and injected text-height checks, not engine font or Studio evidence.
-local Layout = require("../prototypes/CurioFigmaLayout")
+local Layout = require("../src/shared/CurioFigmaLayout")
 
 local function inside(r, width, height)
 	return r.x >= 0 and r.y >= 0 and r.x + r.width <= width and r.y + r.height <= height
@@ -11,7 +11,7 @@ local function onScreen(panel, child)
 	return {x = panel.x + child.x, y = panel.y + child.y, width = child.width, height = child.height}
 end
 
-for _, dimensions in {{565, 338}, {677, 338}} do
+for _, dimensions in {{565, 338}, {677, 338}, {565, 280}, {677, 280}, {565, 260}} do
 	local width, height = dimensions[1], dimensions[2]
 	local expectedRight = width == 565 and 432 or 544
 	for _, item in {"musicBox", "pocketWatch"} do
@@ -59,7 +59,7 @@ for _, answer in long.answers do
 	assert(answer.y + answer.height <= finish + long.answerPanel.height)
 end
 
-for _, size in {{560, 338}, {678, 338}, {640, 339}, {640, 96}, {640, 120}, {320, 568}} do
+for _, size in {{560, 338}, {678, 338}, {640, 339}, {640, 259}, {640, 96}, {640, 120}, {320, 568}} do
 	assert(Layout.plan(size[1], size[2], {questionHeight = 14, answerHeights = {44, 44, 44}}) == nil)
 end
 for _, invalid in {{}, {questionHeight = 0 / 0, answerHeights = {44, 44, 44}}, {questionHeight = 14, answerHeights = {44, -1, 44}}} do

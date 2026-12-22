@@ -24,7 +24,7 @@ done.OnServerEvent:Connect(function(player, status)
   finish(status)
  end
 end)
-task.delay(60,function() finish('FAIL timeout') end)
+task.delay(120,function() finish('FAIL timeout') end)
 ]=]
 server.Parent=game:GetService('ServerScriptService')
 local client=Instance.new('LocalScript')
@@ -39,11 +39,20 @@ local ok,err=pcall(function()
  assert(remote,'no remote')
  local gui=p:WaitForChild('PlayerGui'):WaitForChild('CurioPrototype',15)
  local panel=gui:WaitForChild('AppraisalPanel',10)
- local input=game:GetService('UserInputService'):CreateVirtualInput()
+ local userInput=game:GetService('UserInputService')
+ local input=userInput:CreateVirtualInput()
+ local virtualOffset=Vector2.zero
+ local lastRequest=0
+ local function pace()
+  local waitFor=1.9-(os.clock()-lastRequest)
+  if waitFor>0 then task.wait(waitFor) end
+  lastRequest=os.clock()
+ end
  local function click(node)
   assert(node, 'missing button')
+  pace()
   local inset=game:GetService("GuiService"):GetGuiInset()
-  local position=node.AbsolutePosition+node.AbsoluteSize/2+inset
+  local position=node.AbsolutePosition+node.AbsoluteSize/2+inset+virtualOffset
   input:SendMousePosition(position)
   input:SendMouseButton(position,Enum.UserInputType.MouseButton1,true,1)
   task.wait(.1)
@@ -58,6 +67,17 @@ local ok,err=pcall(function()
    if not node then task.wait(.1) end
   until node or os.clock()>=deadline
   assert(node, 'missing action '..name)
+  local top=node.AbsolutePosition.Y-panel.AbsolutePosition.Y+panel.CanvasPosition.Y
+  local bottom=top+node.AbsoluteSize.Y
+  local scroll=panel.CanvasPosition.Y
+  if top<scroll or node.AbsoluteSize.Y>panel.AbsoluteSize.Y then scroll=top
+  elseif bottom>scroll+panel.AbsoluteSize.Y then scroll=bottom-panel.AbsoluteSize.Y end
+  local maxScroll=math.max(0,panel.CanvasSize.Y.Offset-panel.AbsoluteSize.Y)
+  scroll=math.clamp(scroll,0,maxScroll)
+  if scroll~=panel.CanvasPosition.Y then
+   panel.CanvasPosition=Vector2.new(panel.CanvasPosition.X,scroll)
+   task.wait(.2)
+  end
   click(node)
  end
  local open=gui:WaitForChild('OpenAppraisal',10)
@@ -69,29 +89,107 @@ local ok,err=pcall(function()
  assert(root, 'character not ready')
  root.CFrame=workspace.Customer.Body.CFrame*CFrame.new(0,0,6)
  task.wait(1)
+ -- The Studio device emulator may offset virtual touches from GUI coordinates.
+ -- Calibrate in an empty part of the temporary scene before activating controls.
+ local safe=gui:WaitForChild('ViewportMeasure').AbsoluteSize
+ local intended=Vector2.new(safe.X/2,math.max(130,safe.Y-30))
+ local inset=game:GetService('GuiService'):GetGuiInset()
+ local probe=intended+inset
+ local observed
+ local connection=userInput.InputBegan:Connect(function(event)
+  if event.UserInputType==Enum.UserInputType.Touch or event.UserInputType==Enum.UserInputType.MouseButton1 then
+   observed=Vector2.new(event.Position.X,event.Position.Y)
+  end
+ end)
+ input:SendMousePosition(probe)
+ task.wait(.1)
+ input:SendMouseButton(probe,Enum.UserInputType.MouseButton1,true,1)
+ task.wait(.1)
+ input:SendMouseButton(probe,Enum.UserInputType.MouseButton1,false,1)
+ task.wait(.2)
+ connection:Disconnect()
+ assert(observed,'virtual input calibration did not produce an input event')
+ virtualOffset=intended-observed
+ assert(virtualOffset.Magnitude<=150,'virtual input calibration is outside the expected viewport')
+ print('CURIO_VIRTUAL_OFFSET',virtualOffset)
  click(open)
+ if not panel.Visible then
+  local arrivalDeadline=os.clock()+15
+  repeat task.wait(.1) until (open.Active and open.Text=='물건 살펴보기') or os.clock()>=arrivalDeadline
+  if open.Active and open.Text=='물건 살펴보기' then click(open) end
+ end
  assert(panel.Visible, 'appraisal did not open')
  assert(panel:FindFirstChild('ItemPreview',true), 'missing preview')
- local function getState() return remote:InvokeServer('get').state end
+ local measure=gui:WaitForChild('ViewportMeasure',10)
+ local safe=measure.AbsoluteSize
+ print('CURIO_GUI_METRICS',workspace.CurrentCamera.ViewportSize,safe,panel.AbsoluteSize)
+ local figmaExpected=safe.X>=565 and safe.X<=677 and safe.Y>=260 and safe.Y<=338
+ if figmaExpected then
+  assert(gui:WaitForChild('ClueBoard').Visible,'missing clue board')
+  local balance=gui:WaitForChild('AppraisalBalance')
+  assert(balance.Visible and balance.Text:find('1000',1,true),'balance not bound to state')
+  assert(gui.ClueBoard.MarkStatus.Text:find('아직',1,true),'undiscovered status missing')
+  click(gui:WaitForChild('ClueStory'))
+  local info=gui:WaitForChild('PriceHelpPanel')
+  assert(info.Visible and info.Text.Text:find('표시 공개 +20코인',1,true),'price and story information unavailable')
+  click(gui:WaitForChild('AppraisalHelp'))
+  assert(not info.Visible,'could not close price and story information')
+  action('InspectTool')
+  assert(gui.ScrollHint.Text.Text:find('돌려봐요',1,true),'inspection instruction unavailable')
+  local hintDeadline=os.clock()+8
+  repeat task.wait(.1) until gui.AppraisalBalance.Visible or os.clock()>=hintDeadline
+  assert(gui.AppraisalBalance.Visible and gui.CustomerBubble.Visible,'short hint did not restore the header')
+ end
+ local function getState()
+  pace()
+  local response=remote:InvokeServer('get')
+  assert(response and response.ok and response.state, 'state unavailable: '..tostring(response and response.message))
+  return response.state
+ end
  local prompt=workspace.Customer.Body.InspectPrompt
  assert(not prompt.Enabled, 'interaction prompt visible during appraisal')
- action('MarkTool'); action('Answer2')
+ action('MarkTool')
+ if figmaExpected then
+  assert(panel:WaitForChild('ClueAnswerPanel').Visible,'missing answer panel')
+  local answer=panel:FindFirstChild('Answer2',true)
+  assert(answer and answer.AbsoluteSize.X>=44 and answer.AbsoluteSize.Y>=44,'answer hit area too small')
+  assert(panel:WaitForChild('FigmaPrice').Visible,'price is inaccessible while selecting a clue')
+ end
+ action('Answer2')
  assert(getState().appraisalMistakes==1 and not getState().discovered.mark, 'wrong answer not recorded')
  local notice=gui:WaitForChild('DiscoveryFeedback',10)
  assert(notice.Visible and notice.Text.Text=='다시 살펴보고 골라요!', 'retry feedback missing')
  action('Answer1'); assert(getState().discovered.mark, 'mark not found')
  assert(notice.Visible and notice.Text.Text=='★ 표시 발견!', 'discovery feedback missing')
  assert(panel:FindFirstChild('FoundClues',true).Visible, 'discovery not shown')
+ if figmaExpected then assert(gui.ClueBoard.MarkStatus.Text:find('찾았어요',1,true),'confirmed clue not shown on board') end
  action('MarkTool'); assert(getState().disclosed.mark, 'mark not shared')
  action('RepairTool'); action('Answer3'); assert(getState().discovered.repair, 'repair not found')
  action('RepairTool'); assert(getState().disclosed.repair, 'repair not shared')
  action('Negotiate'); assert(getState().phase=='negotiate', 'negotiation did not open')
- action('Offer'); assert(getState().phase=='counter' and getState().counter==333, 'counter offer incorrect')
+ action('Offer'); local offered=getState()
+ assert(offered.phase=='counter' and offered.counter==333, 'counter offer incorrect: '..tostring(offered.phase)..' / '..tostring(offered.counter))
  action('CounterAccept'); assert(getState().money==667, 'purchase incorrect')
  action('Observe'); assert(getState().observed, 'observation missing')
  action('Store'); assert(getState().phase=='sell', 'storage missing')
  action('SellCollector'); assert(getState().money==1167 and getState().result=='collector', 'sale incorrect')
- action('Done'); assert(not panel.Visible and prompt.Enabled, 'could not return to shop or restore prompt')
+ action('Next')
+ local nextState=getState()
+ assert(nextState.phase=='waiting' and nextState.itemId=='pocketWatch', 'next customer did not retain the next item')
+ click(open)
+ if not panel.Visible then
+  local arrivalDeadline=os.clock()+15
+  repeat task.wait(.1) until (open.Active and open.Text=='물건 살펴보기') or os.clock()>=arrivalDeadline
+  if open.Active and open.Text=='물건 살펴보기' then click(open) end
+ end
+ assert(panel.Visible and getState().itemId=='pocketWatch', 'watch appraisal did not open')
+ if figmaExpected then assert(gui.AppraisalBalance.Text:find('1167',1,true),'next balance not bound to state') end
+ action('MarkTool'); action('Answer2'); assert(not getState().discovered.mark, 'wrong watch mark was accepted')
+ action('Answer1'); assert(getState().discovered.mark, 'watch mark not found')
+ action('RepairTool'); action('Answer1'); assert(not getState().discovered.repair, 'wrong watch repair was accepted')
+ action('Answer3'); assert(getState().discovered.repair, 'watch repair not found')
+ click(gui:WaitForChild('CloseAppraisal'))
+ assert(not panel.Visible and prompt.Enabled, 'could not return to shop or restore prompt')
 end)
 done:FireServer(ok and 'PLAYTEST_PASS' or ('FAIL '..tostring(err)))
 ]=]
@@ -100,5 +198,5 @@ print('PLAYTEST_START')
 local ok,result=pcall(function() return game:GetService('StudioTestService'):ExecutePlayModeAsync('curio') end)
 print('PLAYTEST_RESULT',ok,result)
 if ok and result == nil then
- task.wait(65)
+ task.wait(125)
 end

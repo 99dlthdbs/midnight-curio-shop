@@ -12,6 +12,7 @@ local player = Players.LocalPlayer
 local remote = ReplicatedStorage:WaitForChild("CurioAction")
 local Rules = require(ReplicatedStorage:WaitForChild("CurioRules"))
 local Layout = require(ReplicatedStorage:WaitForChild("CurioLayout"))
+local figma = {layout = require(ReplicatedStorage:WaitForChild("CurioFigmaLayout")), mode = false}
 local PreviewDrag = require(ReplicatedStorage:WaitForChild("CurioPreviewDrag"))
 local RotationMode = require(ReplicatedStorage:WaitForChild("CurioRotationMode"))
 local CameraFit = require(ReplicatedStorage:WaitForChild("CurioCameraFit"))
@@ -256,9 +257,11 @@ start.TextTransparency = 0.45
 start.AnchorPoint = Vector2.new(0.5, 0)
 start.Position = UDim2.new(0.5, 0, 0, 14)
 start.Size = UDim2.new(0.65, 0, 0, 48)
-local startLimit = Instance.new("UISizeConstraint")
-startLimit.MaxSize = Vector2.new(300, 48)
-startLimit.Parent = start
+do
+	local startLimit = Instance.new("UISizeConstraint")
+	startLimit.MaxSize = Vector2.new(300, 48)
+	startLimit.Parent = start
+end
 local intro = textLabel(gui, "CustomerLine", "손님: 안녕하세요! 이 물건 좀 봐 주실래요?")
 intro.AnchorPoint = Vector2.new(0.5, 0)
 intro.Position = UDim2.new(0.5, 0, 0, 70)
@@ -266,9 +269,11 @@ intro.Size = UDim2.new(0.7, 0, 0, 42)
 intro.BackgroundTransparency = 0
 intro.BackgroundColor3 = palette.cream
 rounded(intro)
-local introLimit = Instance.new("UISizeConstraint")
-introLimit.MaxSize = Vector2.new(380, 1000)
-introLimit.Parent = intro
+do
+	local introLimit = Instance.new("UISizeConstraint")
+	introLimit.MaxSize = Vector2.new(380, 1000)
+	introLimit.Parent = intro
+end
 local function resizeIntro()
 	local width = intro.AbsoluteSize.X
 	if width < 1 then return end
@@ -320,10 +325,12 @@ helpPanel.Visible = false
 helpPanel.ZIndex = 12
 helpPanel.Parent = gui
 rounded(helpPanel)
-local helpPanelLimit = Instance.new("UISizeConstraint")
-helpPanelLimit.MinSize = Vector2.new(108, 44)
-helpPanelLimit.MaxSize = Vector2.new(160, 220)
-helpPanelLimit.Parent = helpPanel
+do
+	local helpPanelLimit = Instance.new("UISizeConstraint")
+	helpPanelLimit.MinSize = Vector2.new(108, 44)
+	helpPanelLimit.MaxSize = Vector2.new(160, 220)
+	helpPanelLimit.Parent = helpPanel
+end
 local helpPanelText = textLabel(helpPanel, "Text", "")
 helpPanelText.Position = UDim2.fromOffset(6, 6)
 helpPanelText.Size = UDim2.new(1, -12, 0, 0)
@@ -348,10 +355,75 @@ end
 helpPanel:GetPropertyChangedSignal("AbsoluteSize"):Connect(reflowHelpPanel)
 helpPanel:GetPropertyChangedSignal("AbsolutePosition"):Connect(reflowHelpPanel)
 helpPanelText:GetPropertyChangedSignal("Text"):Connect(resizeHelpPanel)
+-- Native controls for the approved composition; the shop and item remain 3D.
+figma.board = Instance.new("Frame")
+figma.board.Name = "ClueBoard"
+figma.board.Position = UDim2.fromOffset(14, 70)
+figma.board.Size = UDim2.fromOffset(99, 122)
+figma.board.BackgroundColor3 = Color3.fromRGB(245, 228, 192)
+figma.board.BorderSizePixel = 0
+figma.board.Visible = false
+figma.board.ZIndex = 8
+figma.board.Parent = gui
+rounded(figma.board, 8)
+figma.title = textLabel(gui, "ClueBoardTitle", "단서")
+figma.title.Position = UDim2.fromOffset(27, 58)
+figma.title.Size = UDim2.fromOffset(72, 27)
+figma.title.TextSize = 12
+figma.title.BackgroundTransparency = 0
+figma.title.BackgroundColor3 = Color3.fromRGB(23, 62, 58)
+figma.title.TextColor3 = palette.cream
+figma.title.Visible = false
+figma.title.ZIndex = 9
+rounded(figma.title, 9)
+figma.mark = textLabel(figma.board, "MarkStatus", "")
+figma.mark.Position = UDim2.fromOffset(8, 14)
+figma.mark.Size = UDim2.fromOffset(83, 27)
+figma.mark.TextSize = 11
+figma.mark.TextXAlignment = Enum.TextXAlignment.Left
+figma.mark.ZIndex = 9
+figma.repair = textLabel(figma.board, "RepairStatus", "")
+figma.repair.Position = UDim2.fromOffset(8, 45)
+figma.repair.Size = UDim2.fromOffset(83, 27)
+figma.repair.TextSize = 11
+figma.repair.TextXAlignment = Enum.TextXAlignment.Left
+figma.repair.ZIndex = 9
+figma.story = textLabel(figma.board, "StoryStatus", "사연·가격\n들어보기")
+figma.story.Position = UDim2.fromOffset(8, 75)
+figma.story.Size = UDim2.fromOffset(83, 30)
+figma.story.TextSize = 11
+figma.story.TextXAlignment = Enum.TextXAlignment.Left
+figma.story.ZIndex = 9
+figma.scrollCue = textLabel(gui, "ClueMore", "아래로 밀면\n더 볼 수 있어요")
+figma.scrollCue.Position = UDim2.fromOffset(14, 200)
+figma.scrollCue.Size = UDim2.fromOffset(99, 44)
+figma.scrollCue.TextSize = 11
+figma.scrollCue.TextColor3 = palette.cream
+figma.scrollCue.Visible = false
+figma.scrollCue.ZIndex = 8
+figma.storyButton = makeButton(gui, "ClueStory", "사연과 가격 보기", function() if showHelp then showHelp() end end)
+figma.storyButton.Position = UDim2.fromOffset(14, 141)
+figma.storyButton.Size = UDim2.fromOffset(99, 44)
+figma.storyButton.BackgroundTransparency = 1
+figma.storyButton.TextTransparency = 1
+figma.storyButton:SetAttribute("CompactVisual", true)
+figma.storyButton.Visible = false
+figma.storyButton.ZIndex = 10
+figma.balance = textLabel(gui, "AppraisalBalance", "")
+figma.balance.AnchorPoint = Vector2.new(1, 0)
+figma.balance.Position = UDim2.new(1, -14, 0, 12)
+figma.balance.Size = UDim2.fromOffset(65, 27)
+figma.balance.TextSize = 12
+figma.balance.BackgroundTransparency = 0
+figma.balance.BackgroundColor3 = Color3.fromRGB(60, 45, 39)
+figma.balance.TextColor3 = palette.cream
+figma.balance.Visible = false
+figma.balance.ZIndex = 10
+rounded(figma.balance, 14)
 keyboardEntry = KeyboardEntry.new({
 	getSelected = function() return GuiService.SelectedObject end,
 	setSelected = function(node) GuiService.SelectedObject = node end,
-	isOwn = function(node) return node == close or node == help or node == helpPanel or node == recoveryNotice or node == stage or node:IsDescendantOf(stage) end,
+	isOwn = function(node) return node == close or node == help or (figma and node == figma.storyButton) or node == helpPanel or node == recoveryNotice or node == stage or node:IsDescendantOf(stage) end,
 	canInteract = function()
 		return stage.Visible and state ~= nil
 			and GuiService.GuiNavigationEnabled and not GuiService.MenuIsOpen and UserInputService:GetFocusedTextBox() == nil
@@ -500,8 +572,47 @@ updateHeaderNotice = function()
 	local hintCenter = help.Visible and 21 or 48
 	local compactLeft, compactWidth
 	if compactClueHeader then compactLeft, compactWidth = compactClueHeader() end
+	local showFigma = figma and figma.mode and stage.Visible and state and state.phase == "inspect" and not pending and not recovering and true or false
+	if figma and figma.board then
+		local detailsTop = figma.detailsTop and stage.AbsolutePosition.Y + figma.detailsTop - stage.CanvasPosition.Y or math.huge
+		local boardVisible = showFigma and not helpReading and detailsTop >= 192
+		figma.board.Visible = boardVisible
+		figma.title.Visible = boardVisible
+		figma.storyButton.Visible = boardVisible
+		local cueHeight = showFigma and math.min(44, math.max(0, viewportMeasure.AbsoluteSize.Y - 55 - 201)) or 0
+		figma.scrollCue.Size = UDim2.fromOffset(99, cueHeight)
+		figma.scrollCue.Text = cueHeight < 40 and "아래로 더 보기" or "아래로 밀면\n더 볼 수 있어요"
+		figma.scrollCue.Visible = boardVisible and cueHeight >= 20 and stage.CanvasSize.Y.Offset > stage.AbsoluteSize.Y
+		local discovered = state and state.discovered or {}
+		figma.mark.Text = discovered.mark and "표시\n찾았어요" or "표시\n아직 못 찾음"
+		figma.repair.Text = discovered.repair and "자국\n찾았어요" or "자국\n아직 못 찾음"
+		local money = state and state.money
+		figma.balance.Text = type(money) == "number" and (tostring(money) .. "코인") or "잔액 확인 중"
+		local moneyWidth = TextService:GetTextSize(figma.balance.Text, figma.balance.TextSize, figma.balance.Font, Vector2.new(1000, 1000)).X
+		figma.balance.Size = UDim2.fromOffset(math.clamp(math.ceil(moneyWidth) + 12, 65, 100), 27)
+		local noticeActive = (feedback and feedback.Visible) or statusMessage ~= ""
+		figma.balance.Visible = showFigma and not noticeActive and boardVisible
+		if showFigma then
+			help.Visible = helpReading or not boardVisible
+			help.Position = UDim2.new(1, -14, 0, 12)
+		else
+			help.Position = UDim2.new(1, -14, 0, 12)
+		end
+		if not boardVisible and GuiService.SelectedObject == figma.storyButton and help.Visible and help.Active and help.Selectable then
+			if keyboardEntry then keyboardEntry:transfer(figma.storyButton, help) end
+			GuiService.SelectedObject = help
+		end
+	end
 	if customerBubble then
 		customerBubble.Visible = compactLeft ~= nil and state and state.phase == "inspect" and not pending and not recovering
+			and not (showFigma and ((feedback and feedback.Visible) or statusMessage ~= ""))
+		if showFigma then
+			customerBubble.Position = UDim2.new(0.5, 97, 0, 14)
+			customerBubble.Size = UDim2.fromOffset(110, 30)
+		else
+			customerBubble.Position = UDim2.new(0.3, 0, 0, 0)
+			customerBubble.Size = UDim2.fromOffset(124, 24)
+		end
 		local discovered = state and state.discovered
 		customerBubble.Text = discovered and (discovered.mark or discovered.repair) and "공개 가격은\n가격·사연에서" or "이거 봐 주실래요?"
 	end
@@ -526,7 +637,7 @@ updateHeaderNotice = function()
 			and (compactLeft and "화면 옆을 밀어 더 봐요" or "이거 봐 주실래요?") or "옆 여백을 밀어 더 봐요"))
 	local gamepad = isGamepadInput(UserInputService:GetLastInputType())
 	local selected = GuiService.SelectedObject
-	local ownSelection = selected and (selected == close or selected == help or selected == helpPanel or selected == recoveryNotice
+	local ownSelection = selected and (selected == close or selected == help or (figma and selected == figma.storyButton) or selected == helpPanel or selected == recoveryNotice
 		or selected == stage or selected == preview or selected:IsDescendantOf(stage))
 	keyboardGuide.Visible = stage.Visible and state ~= nil and (pending or recovering or ownSelection) and true or false
 	keyboardGuide.Text = rotationMode and rotationMode:isActive() and (gamepad and "A/B: 끝내기" or "I 위, K 아래, J 왼쪽, L 오른쪽\nEsc/Enter: 끝내기")
@@ -538,7 +649,7 @@ updateHeaderNotice = function()
 		scrollHint.CanvasPosition = Vector2.zero
 	end
 	scrollHint.Visible = stage.Visible and not recovering and not (feedback and feedback.Visible)
-		and (pending or statusMessage ~= "" or (state and state.phase == "inspect" and not compactLeft) or stage.CanvasSize.Y.Offset > stage.AbsoluteSize.Y)
+		and (pending or statusMessage ~= "" or (state and state.phase == "inspect" and not compactLeft) or (not showFigma and stage.CanvasSize.Y.Offset > stage.AbsoluteSize.Y))
 	if resizeFeedback then resizeFeedback() end
 end
 local purse = textLabel(stage, "Money", "")
@@ -574,7 +685,7 @@ dismissHelp = function(refocusSelection)
 	helpReading = false
 	local panelOwnedSelection = GuiService.SelectedObject == helpPanel
 	if panelOwnedSelection then
-		local target = stage.Visible and help.Visible and help.Selectable and help
+		local target = stage.Visible and not (figma and figma.mode) and help.Visible and help.Selectable and help
 			or (stage.Visible and close.Visible and close.Selectable and close or nil)
 		if target and keyboardEntry then keyboardEntry:transfer(helpPanel, target) end
 		GuiService.SelectedObject = target
@@ -603,6 +714,10 @@ showHelp = function()
 	helpPanelText.Text = helpText
 	helpPanel.CanvasPosition = Vector2.zero
 	helpPanel.Visible = true
+	if figma and figma.storyButton and GuiService.SelectedObject == figma.storyButton then
+		if keyboardEntry then keyboardEntry:transfer(figma.storyButton, helpPanel) end
+		GuiService.SelectedObject = helpPanel
+	end
 	help.Text = "도움말 닫기"
 	local face = help:FindFirstChild("CompactFace")
 	if face then face.Text = "닫기" end
@@ -923,12 +1038,26 @@ tip.AnchorPoint = Vector2.new(0.5, 1)
 tip.Position = UDim2.new(0.5, 0, 0.76, 0)
 tip.Size = UDim2.new(0.55, 0, 0, 26)
 tip.TextColor3 = palette.cream
+tip.ZIndex = 3
+figma.answerPanel = Instance.new("Frame")
+figma.answerPanel.Name = "ClueAnswerPanel"
+figma.answerPanel.BackgroundColor3 = Color3.fromRGB(247, 233, 206)
+figma.answerPanel.BorderSizePixel = 0
+figma.answerPanel.Visible = false
+figma.answerPanel.ZIndex = 1
+figma.answerPanel.Parent = stage
+rounded(figma.answerPanel, 10)
+figma.price = makeButton(stage, "FigmaPrice", "가격 정하기", function() invoke("negotiate") end)
+figma.price.Visible = false
+figma.price.ZIndex = 4
+compactVisual(figma.price, "가격", true)
 local actions = Instance.new("Frame")
 actions.Name = "Actions"
 actions.AnchorPoint = Vector2.new(0.5, 1)
 actions.Position = UDim2.new(0.5, 0, 1, -12)
 actions.Size = UDim2.new(0.96, 0, 0, 72)
 actions.BackgroundTransparency = 1
+actions.ZIndex = 1
 actions.Parent = stage
 local actionLimit = Instance.new("UISizeConstraint")
 actionLimit.MaxSize = Vector2.new(820, 10000)
@@ -940,6 +1069,21 @@ layout.VerticalAlignment = Enum.VerticalAlignment.Center
 layout.Padding = UDim.new(0, 8)
 layout.SortOrder = Enum.SortOrder.LayoutOrder
 layout.Parent = actions
+figma.inspectTool = makeButton(actions, "InspectTool", "물건 살펴보기", function()
+	local hint = "물건을 밀어 돌려봐요."
+	figma.hintNumber = (figma.hintNumber or 0) + 1
+	local ticket, view = figma.hintNumber, viewEpoch
+	statusMessage = hint
+	if updateHeaderNotice then updateHeaderNotice() end
+	task.delay(5, function()
+		if figma.hintNumber == ticket and viewEpoch == view and statusMessage == hint and not pending and not recovering then
+			statusMessage = ""
+			if updateHeaderNotice then updateHeaderNotice() end
+		end
+	end)
+end)
+figma.inspectTool.Visible = false
+compactVisual(figma.inspectTool, "물건\n보기", false)
 
 local controls, cameraState, cameraTween, inspectPrompt
 local avatarTransparency = {}
@@ -988,7 +1132,7 @@ local function setOpen(open)
 	deferredResize = nil
 	stage.Visible = open
 	if syncFeedbackVisibility then syncFeedbackVisibility() end
-	if not open and GuiService.SelectedObject and (GuiService.SelectedObject == close or GuiService.SelectedObject == help or GuiService.SelectedObject == recoveryNotice or GuiService.SelectedObject:IsDescendantOf(stage)) then
+	if not open and GuiService.SelectedObject and (GuiService.SelectedObject == close or GuiService.SelectedObject == help or (figma and GuiService.SelectedObject == figma.storyButton) or GuiService.SelectedObject == recoveryNotice or GuiService.SelectedObject:IsDescendantOf(stage)) then
 		GuiService.SelectedObject = nil
 	end
 	updateCounter(isWatch(state), open and state and state.phase == "inspect", state and state.phase == "closed")
@@ -1199,7 +1343,7 @@ end
 local function actionsFitWidth(width, composition)
 	local buttonWidth = composition and 96 or math.max(1, math.min(820, width * 0.44) * 0.31 - 14)
 	for _, node in actions:GetChildren() do
-		if node:IsA("TextButton") and node.Text ~= "" then
+		if node:IsA("TextButton") and node.Visible ~= false and node.Text ~= "" then
 			local measured = TextService:GetTextSize(node.Text, node.TextSize, node.Font, Vector2.new(buttonWidth, 10000))
 			if composition then
 				if measured.Y + (node:GetAttribute("HasSymbols") and 12 or 0) > 44 then return false end
@@ -1212,13 +1356,147 @@ local function measuredAnswerHeight(available, minimum, inset)
 	available = math.max(1, available)
 	local rowHeight = minimum
 	for _, node in actions:GetChildren() do
-		if node:IsA("TextButton") and node.Text ~= "" then
+		if node:IsA("TextButton") and node.Visible ~= false and node.Text ~= "" then
 			local measured = TextService:GetTextSize(node.Text, node.TextSize, node.Font, Vector2.new(available, 10000))
 			local reserved = node:GetAttribute("HasSymbols") and 28 or 12
 			rowHeight = math.max(rowHeight, math.ceil(measured.Y) + reserved + 2 * inset)
 		end
 	end
 	return rowHeight
+end
+if figma then
+figma.reflow = function(width, height, purseHeight, speechWidth, speechHeight)
+	if not figma or not figma.layout or not viewportMeasure or not stage.Visible or not state or state.phase ~= "inspect" then return false end
+	local safe = viewportMeasure.AbsoluteSize
+	local originY = stage.AbsolutePosition.Y - viewportMeasure.AbsolutePosition.Y
+	local question = selectedClue == "mark" and "어떤 표시일까요?" or "자국은 몇 줄일까요?"
+	local questionHeight = math.ceil(TextService:GetTextSize(question, 14, tip.Font, Vector2.new(99, 10000)).Y)
+	local measured = {}
+	for _, node in actions:GetChildren() do
+		if node:IsA("TextButton") and node:GetAttribute("AnswerClue") then
+			local textHeight = TextService:GetTextSize(node.Text, node.TextSize, node.Font, Vector2.new(89, 10000)).Y
+			table.insert(measured, {order = node.LayoutOrder, height = math.ceil(textHeight) + (node:GetAttribute("HasSymbols") and 28 or 12)})
+		end
+	end
+	table.sort(measured, function(a, b) return a.order < b.order end)
+	local answerHeights = {44, 44, 44}
+	if selectedClue then
+		if #measured ~= 3 then
+			if figma.mode then figma.layoutPending = true return true end
+			return false
+		end
+		for index, entry in measured do answerHeights[index] = entry.height end
+	end
+	local plan = figma.layout.plan(safe.X, safe.Y, {questionHeight = questionHeight, answerHeights = answerHeights})
+	if not plan then return false end
+	-- Header notices and keyboard guidance may make the stage start lower than
+	-- the reference screen; never place an input above the stage's clip edge.
+	local toolShift = math.max(0, originY - plan.tools[1].y)
+	for _, tool in plan.tools do tool.y += toolShift end
+	plan.answerPanel.y += math.max(0, originY - plan.answerPanel.y)
+	plan.priceHit.y = math.max(plan.priceHit.y, originY)
+	plan.itemReference.y = math.max(plan.itemReference.y, originY)
+	figma.mode = true
+	figma.layoutPending = false
+	if layout.Parent then layout.Parent = nil end
+	actions.ZIndex = 2
+	figma.inspectTool.Visible = selectedClue == nil
+	figma.answerPanel.Visible = selectedClue ~= nil
+	figma.price.Visible = selectedClue ~= nil
+	figma.price.AnchorPoint = Vector2.zero
+	figma.price.Position = UDim2.fromOffset(plan.priceHit.x, plan.priceHit.y - originY)
+	figma.price.Size = UDim2.fromOffset(plan.priceHit.width, plan.priceHit.height)
+	local priceFace = figma.price:FindFirstChild("CompactFace")
+	if priceFace then priceFace.Size = UDim2.fromOffset(plan.priceFace.width, plan.priceFace.height) end
+	local panelTop = plan.answerPanel.y - originY
+	figma.answerPanel.Position = UDim2.fromOffset(plan.answerPanel.x, panelTop)
+	figma.answerPanel.Size = UDim2.fromOffset(plan.answerPanel.width, math.max(plan.answerPanel.height, plan.answerContentHeight))
+	preview.AnchorPoint = Vector2.new(0.5, 0)
+	preview.Position = UDim2.fromOffset(width / 2, plan.itemReference.y - originY)
+	preview.Size = UDim2.fromOffset(plan.itemReference.width, plan.itemReference.height)
+	local previewTop = plan.itemReference.y - originY
+	local previewBottom = previewTop + plan.itemReference.height
+	local answerTop = panelTop + plan.answers[1].y
+	local last = plan.answers[3]
+	local answerBottom = panelTop + last.y + last.height
+	local detailsTop = math.max(height + 12, answerBottom + 12, previewBottom + 12)
+	figma.detailsTop = detailsTop
+	purse.Position = UDim2.new(1, -14, 0, detailsTop)
+	speech.Position = UDim2.new(0.5, 0, 0, detailsTop + purseHeight + 8)
+	speech.Size = UDim2.fromOffset(speechWidth, speechHeight)
+	local controlsTop = detailsTop + purseHeight + 8 + speechHeight + 8
+	decline.Position = UDim2.fromOffset(14, controlsTop)
+	decline.Size = UDim2.fromOffset(88, 44)
+	found.Position = UDim2.new(1, -14, 0, controlsTop)
+	found.Size = UDim2.fromOffset(150, 50)
+	local detailsTipTop = controlsTop + ((decline.Visible or found.Visible) and 54 or 0) + 8
+	local tipHeight
+	if selectedClue then
+		tip.Text = question
+		tip.TextSize = 14
+		tip.TextColor3 = palette.ink
+		tip.AnchorPoint = Vector2.zero
+		tip.Position = UDim2.fromOffset(plan.answerPanel.x + plan.question.x, panelTop + plan.question.y)
+		tipHeight = math.max(14, questionHeight)
+		tip.Size = UDim2.fromOffset(plan.question.width, tipHeight)
+	else
+		tip.TextSize = 17
+		tip.TextColor3 = palette.cream
+		tip.AnchorPoint = Vector2.new(0.5, 0)
+		tip.Position = UDim2.new(0.5, 0, 0, detailsTipTop)
+		tipHeight = math.max(40, math.ceil(TextService:GetTextSize(tip.Text, tip.TextSize, tip.Font, Vector2.new(math.max(1, width * 0.9 - 12), 10000)).Y) + 8)
+		tip.Size = UDim2.new(0.9, 0, 0, tipHeight)
+	end
+	actions.AnchorPoint = Vector2.zero
+	actions.Position = UDim2.fromOffset(0, 0)
+	local canvasHeight = math.max(height, detailsTipTop + (selectedClue and 0 or tipHeight) + 12, answerBottom + 12, previewBottom + 12)
+	actions.Size = UDim2.new(1, 0, 0, canvasHeight)
+	for _, node in actions:GetChildren() do
+		if node:IsA("TextButton") then
+			local target
+			if node.Name == "InspectTool" and not selectedClue then target = plan.tools[1]
+			elseif node.Name == "MarkTool" and not selectedClue then target = plan.tools[2]
+			elseif node.Name == "RepairTool" and not selectedClue then target = plan.tools[3]
+			elseif node.Name == "Negotiate" and not selectedClue then target = plan.priceHit
+			elseif node:GetAttribute("AnswerClue") then
+				local answer = plan.answers[node.LayoutOrder]
+				if answer then target = {x = plan.answerPanel.x + answer.x, y = plan.answerPanel.y + answer.y, width = answer.width, height = answer.height} end
+			end
+			if target then
+				node.ZIndex = 4
+				node.AnchorPoint = Vector2.zero
+				node.Position = UDim2.fromOffset(target.x, target.y - originY)
+				node.Size = UDim2.fromOffset(target.width, target.height)
+				local face = node:FindFirstChild("CompactFace")
+				if face then
+					face.ZIndex = node.ZIndex + 1
+					if node:GetAttribute("AnswerClue") then
+						face.AnchorPoint = Vector2.zero face.Position = UDim2.fromOffset(0, 0)
+						face.Size = UDim2.new(1, 0, 1, 0)
+					else
+						face.AnchorPoint = Vector2.new(0.5, 0.5) face.Position = UDim2.fromScale(0.5, 0.5)
+						face.Size = UDim2.fromOffset(node.Name == "Negotiate" and 86 or 40, node.Name == "Negotiate" and 36 or 40)
+					end
+				end
+				if node:GetAttribute("HasSymbols") then
+					for index = 1, 3 do
+						local shape = node:FindFirstChild("Symbol" .. index)
+						if shape then shape.Position = UDim2.new(0.5, (index - 2) * 25, 0, 15) shape.Size = UDim2.fromOffset(14, 14) shape.ZIndex = node.ZIndex + 2 end
+					end
+				end
+			end
+		end
+	end
+	positions = {previewFirst = not selectedClue, landscapeAnswers = selectedClue ~= nil,
+		previewTop = previewTop, previewBottom = previewBottom, tipTop = selectedClue and panelTop + plan.question.y or detailsTipTop,
+		actionsTop = selectedClue and answerTop or plan.tools[1].y - originY,
+		actionsHeight = selectedClue and answerBottom - answerTop or 146, speechTop = detailsTop + purseHeight + 8,
+		controlsTop = controlsTop, canvasHeight = canvasHeight}
+	stage.CanvasSize = UDim2.fromOffset(0, canvasHeight)
+	updateHeaderNotice()
+	lastViewportHeight = height
+	return true
+end
 end
 reflow = function()
 	local width, height = stage.AbsoluteSize.X, stage.AbsoluteSize.Y
@@ -1228,6 +1506,48 @@ reflow = function()
 	purse.Size = UDim2.fromOffset(purseWidth, purseHeight)
 	local speechWidth = math.max(1, math.min(500, width - 28))
 	local speechHeight = math.max(46, TextService:GetTextSize(speech.Text, speech.TextSize, speech.Font, Vector2.new(speechWidth - 12, 10000)).Y + 16)
+	if figma and figma.reflow and figma.reflow(width, height, purseHeight, speechWidth, speechHeight) then return end
+	if figma and figma.mode then
+		figma.mode = false
+		if GuiService.SelectedObject == figma.inspectTool then
+			if keyboardEntry then keyboardEntry:transfer(figma.inspectTool, preview) end
+			GuiService.SelectedObject = preview.Visible and preview.Selectable and preview or close
+		end
+		if GuiService.SelectedObject == figma.storyButton then
+			if keyboardEntry then keyboardEntry:transfer(figma.storyButton, close) end
+			GuiService.SelectedObject = close
+		end
+		if GuiService.SelectedObject == figma.price then
+			if keyboardEntry then keyboardEntry:transfer(figma.price, close) end
+			GuiService.SelectedObject = close
+		end
+		figma.inspectTool.Visible = false
+		figma.answerPanel.Visible = false
+		figma.price.Visible = false
+		layout.Parent = actions
+		actions.ZIndex = 1
+		for _, node in actions:GetChildren() do
+			if node:IsA("TextButton") then
+				node.ZIndex = 1
+				node.AnchorPoint = Vector2.zero
+				local face = node:FindFirstChild("CompactFace")
+				if face then face.ZIndex = node.ZIndex + 1 end
+				if node:GetAttribute("HasSymbols") then
+					for index = 1, 3 do
+						local shape = node:FindFirstChild("Symbol" .. index)
+						if shape then shape.ZIndex = node.ZIndex + 2 end
+					end
+				end
+				if face and not node:GetAttribute("AnswerClue") then
+					face.AnchorPoint = Vector2.new(0.5, 0.5)
+					face.Position = UDim2.fromScale(0.5, 0.5)
+					face.Size = UDim2.fromOffset(32, 32)
+				end
+			end
+		end
+		tip.TextSize = 17
+		tip.TextColor3 = palette.cream
+	end
 	local landscapeAnswers = Layout.useLandscapeAnswers(width, height, preview.Visible, selectedClue ~= nil, helpReading)
 	if selectedClue then tip.Text = clueInstruction(state, selectedClue, height, landscapeAnswers) end
 	local landscapeRow = landscapeAnswers and actionsFitWidth(width, true)
@@ -1260,7 +1580,7 @@ reflow = function()
 		positions = Layout.vertical(height, purseHeight, speechHeight, preview.Visible, decline.Visible or found.Visible, selectedClue ~= nil, tipHeight, sideBySide, width, needsPriceGuidance, helpReading, landscapeAnswers, landscapeRow, landscapeHeight)
 		local count, hasSymbols = 0, false
 		for _, node in actions:GetChildren() do
-			if node:IsA("TextButton") then count += 1 hasSymbols = hasSymbols or node:GetAttribute("HasSymbols") == true end
+			if node:IsA("TextButton") and node.Visible ~= false then count += 1 hasSymbols = hasSymbols or node:GetAttribute("HasSymbols") == true end
 		end
 		local neededHeight
 		helpVertical, neededHeight, helpRowHeight = Layout.helpActionStack(width, actionsWidth, positions.sideTools, count, hasSymbols)
@@ -1366,6 +1686,7 @@ stage:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
 	local rowWasVisible = positions and lastViewportHeight
 		and Layout.actionsIntersectViewport(positions, lastViewportHeight, oldScroll)
 	reflow()
+	if figma and figma.mode and figma.layoutPending then return end
 	if stage.Visible and positions and (pending or recovering) then
 		if not deferredResize and Layout.shouldRefocusOnResize(rowWasVisible, selectedClue ~= nil, userScrolled) then
 			deferredResize = {revision = scrollRevision, view = viewEpoch}
@@ -1392,6 +1713,7 @@ stage:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
 end)
 stage:GetPropertyChangedSignal("CanvasPosition"):Connect(function()
 	scrollRevision += 1
+	if figma and figma.mode and updateHeaderNotice then updateHeaderNotice() end
 end)
 speech:GetPropertyChangedSignal("Text"):Connect(reflow)
 purse:GetPropertyChangedSignal("Text"):Connect(reflow)
@@ -1521,6 +1843,10 @@ local function clearFeedback()
 	feedbackRemaining, feedbackStarted, feedbackIsReaction = nil, nil, false
 	feedbackPersistent = false
 	feedback.Visible = false
+	if figma and figma.answerStatus then
+		if figma.mode and statusMessage == figma.answerStatus then statusMessage = "" end
+		figma.answerStatus = nil
+	end
 	updateHeaderNotice()
 end
 syncFeedbackVisibility = function()
@@ -1591,6 +1917,7 @@ local function startRecovery(requestScrollRevision, requestView)
 end
 invoke = function(action, value)
 	if waitingExpired or pending or (recovering and action ~= "get") then return end
+	if figma then figma.hintNumber = (figma.hintNumber or 0) + 1 end
 	if dismissHelp then dismissHelp() end
 	if action == "get" or action == "decline" or action == "negotiate" or action == "next" then customerStory = nil end
 	if storySuffix then
@@ -1735,6 +2062,7 @@ invoke = function(action, value)
 	if samePhase then
 		if action == "get" and retainedSpeech then speech.Text = retainedSpeech end
 		statusMessage = action == "get" and "진행을 확인했어요." or (result.message or "")
+		if figma and figma.mode and action == "answer" and result.ok and statusMessage ~= "" then figma.answerStatus = statusMessage end
 	else
 		statusMessage = ""
 		speech.Text = result.message or ""
@@ -1896,7 +2224,7 @@ render = function()
 		if keyboardEntry then keyboardToken = keyboardEntry:suspend(selected) end
 		GuiService.SelectedObject = nil
 	end
-	for _, node in actions:GetChildren() do if node:IsA("GuiObject") then node:Destroy() end end
+	for _, node in actions:GetChildren() do if node:IsA("GuiObject") and node ~= figma.inspectTool then node:Destroy() end end
 		decline.Visible = state.phase == "inspect" or state.phase == "negotiate" or state.phase == "counter"
 	decline.Text = selectedClue and "← 도구" or "안 살래요"
 	local watch = isWatch(state)

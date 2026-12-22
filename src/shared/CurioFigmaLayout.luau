@@ -1,5 +1,5 @@
--- Offline layout preparation for Figma nodes 1:126, 1:276, 1:428 and 1:583.
--- Not connected to the game: coordinates are not proof of a rendered screen.
+-- Layout for Figma nodes 1:126, 1:276, 1:428 and 1:583.
+-- Coordinates do not prove that the 3D scene or static assets match the design.
 local Layout = {}
 
 local function rect(x, y, width, height)
@@ -17,7 +17,7 @@ end
 -- must keep the existing game layout as its fallback.
 function Layout.plan(width, height, measurements)
 	if type(width) ~= "number" or type(height) ~= "number" or width ~= width or height ~= height
-		or width == math.huge or height == math.huge or width < 565 or width > 677 or height ~= 338 then
+		or width == math.huge or height == math.huge or width < 565 or width > 677 or height < 260 or height > 338 then
 		return nil, "unsupported safe area"
 	end
 	if type(measurements) ~= "table" or not validHeight(measurements.questionHeight)
@@ -40,6 +40,7 @@ function Layout.plan(width, height, measurements)
 	end
 	local contentHeight = nextY - 2 + 9
 	local toolX = width - 58
+	local sceneScale = height / 338
 	return {
 		clueBoard = rect(14, 70, 99, 122),
 		clueTitle = rect(27, 58, 72, 27),
@@ -52,8 +53,8 @@ function Layout.plan(width, height, measurements)
 		answerContentHeight = contentHeight,
 		answerMaxScroll = math.max(0, contentHeight - panel.height),
 		-- Reference regions only: actual 3D projection must be checked in Studio.
-		customerReference = rect(width / 2 - 50, 75, 100, 94),
-		itemReference = rect(width / 2 - 122.5, 169, 245, 162),
+		customerReference = rect(width / 2 - 50, 75 * sceneScale, 100, 94 * sceneScale),
+		itemReference = rect(width / 2 - 122.5, 169 * sceneScale, 245, 162 * sceneScale),
 	}
 end
 

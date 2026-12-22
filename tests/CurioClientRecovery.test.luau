@@ -1609,6 +1609,23 @@ end, [[
 ]])
 -- Both items and clues keep the answer choices after repeated misses and show
 -- a distinct discovery only after the server confirms the correct retry.
+for _, newer in {false, true} do
+    scenario(function(action, count)
+        local discovered = {mark = count > 1, repair = false}
+        return {ok = true, state = {phase = "inspect", itemId = "musicBox", discovered = discovered},
+            message = count > 1 and "표시를 찾았어요." or "살펴보세요."}
+    end, [[
+        figma = {mode = true}
+        invoke("get")
+        stage.Visible = true
+        selectedClue = "mark"
+        invoke("answer", {clue = "mark"})
+        assert(feedback.Visible and statusMessage == "표시를 찾았어요.")
+    ]] .. (newer and 'statusMessage = "새 오류 안내"\n' or '') .. [[
+        advance(5)
+        assert(not feedback.Visible and statusMessage == ]] .. (newer and '"새 오류 안내"' or '""') .. [[)
+    ]])
+end
 for _, item in {"musicBox", "pocketWatch"} do
     for _, clue in {"mark", "repair"} do
         local before = {phase = "inspect", itemId = item, discovered = {mark = false, repair = false}}
