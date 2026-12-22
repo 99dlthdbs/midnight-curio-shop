@@ -70,6 +70,43 @@ panel.AbsoluteSize.X = 154
 resize()
 assert(measuredWidth == 142 and panel.CanvasPosition.Y == 37)
 do
+    -- Model the engine clamping the real layout's canvas after text reflows.
+    -- A later resize must keep the current valid position, including any
+    -- deliberate user movement after the clamp, rather than restore a stale one.
+    for _, item in {"musicBox", "pocketWatch"} do
+        for _, clue in {"mark", "repair"} do
+            for _, userOffset in {false, 170} do
+                local values = {AbsoluteSize = {X = 113, Y = 220}, CanvasPosition = {X = 0, Y = 394}}
+                local info = setmetatable({}, {__index = values, __newindex = function(_, key, value)
+                    values[key] = value
+                    if key == "CanvasSize" then
+                        values.CanvasPosition = {X = 0, Y = math.min(values.CanvasPosition.Y, math.max(0, value.Y.Offset - values.AbsoluteSize.Y))}
+                    end
+                end})
+                local label = {Text = "사연", TextSize = 14, Font = "font"}
+                local stage, selection = {CanvasPosition = {Y = 12}}, {}
+                local e = {helpPanel = info, helpPanelText = label, stage = stage,
+                    state = {itemId = item}, selectedClue = clue, GuiService = {SelectedObject = selection},
+                    Vector2 = {new = function(x,y) return {X=x,Y=y} end},
+                    UDim2 = {new = function(_,x,_,y) return {X={Offset=x},Y={Offset=y}} end,
+                        fromOffset = function(x,y) return {X={Offset=x},Y={Offset=y}} end},
+                    TextService = {GetTextSize = function(_,_,_,_,bounds) return {Y = bounds.X < 120 and 602 or 554} end}}
+                local resize = luau.load(source:sub(resizeFirst, resizeLast - 1) .. "\nreturn resizeHelpPanel", {environment=e})()
+                resize()
+                assert(info.CanvasSize.Y.Offset - 220 == 394 and info.CanvasPosition.Y == 394)
+                values.AbsoluteSize = {X = 135, Y = 220}
+                resize()
+                assert(info.CanvasSize.Y.Offset - 220 == 346 and info.CanvasPosition.Y == 346, "out of range position must clamp")
+                if userOffset then info.CanvasPosition = {X = 0, Y = userOffset} end
+                values.AbsoluteSize = {X = 113, Y = 220}
+                resize()
+                assert(info.CanvasPosition.Y == (userOffset or 346), "valid reading position must not jump on return")
+                assert(stage.CanvasPosition.Y == 12 and e.GuiService.SelectedObject == selection, "resize must preserve stage and focus")
+            end
+        end
+    end
+end
+do
     -- The compact inspect view appends its real information nodes inside the
     -- pane without changing either the user's reading or outer scene scroll.
     local info = {AbsoluteSize = {X = 113}, CanvasPosition = {Y = 80}}
