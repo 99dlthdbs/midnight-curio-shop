@@ -253,11 +253,14 @@ figma.drawIcon = function(parent, kind)
 		piece("WrenchInset", 5, 1, 4, 5, palette.cream, 0, 2)
 		piece("WrenchHandle", 8, 9, 8, 3, palette.wood, 45, 1)
 	elseif kind == "price" then
-		piece("BackCoin", 7, 1, 9, 9, palette.wood, 0, 5)
-		piece("BackCoinFace", 9, 3, 5, 5, palette.gold, 0, 3)
-		piece("FrontCoin", 2, 7, 11, 9, palette.wood, 0, 5)
-		piece("FrontCoinFace", 4, 9, 7, 5, palette.gold, 0, 3)
-		piece("CoinLine", 5, 11, 5, 1, palette.wood, 0, 1)
+		holder.Size = UDim2.fromOffset(22, 22)
+		piece("CoinRim", 1, 1, 20, 20, palette.wood, 0, 10)
+		piece("CoinFace", 3, 3, 16, 16, palette.gold, 0, 8)
+		piece("WonLeft", 5, 6, 2, 8, palette.wood, -15, 1)
+		piece("WonInnerLeft", 8, 9, 2, 6, palette.wood, 20, 1)
+		piece("WonInnerRight", 11, 9, 2, 6, palette.wood, -20, 1)
+		piece("WonRight", 14, 6, 2, 8, palette.wood, 15, 1)
+		piece("WonBar", 5, 9, 11, 1, palette.wood, 0, 1)
 	elseif kind == "story" then
 		piece("BookCover", 1, 3, 16, 12, palette.wood, 0, 2)
 		piece("BookLeft", 3, 5, 5, 8, palette.cream, 0, 1)
@@ -296,7 +299,7 @@ local function compactVisual(node, label, accent)
 				closeIcon.Name, closeIcon.Visible = "CloseIcon", false
 				closeIcon.Position = UDim2.new(0.5, -9, 0, 2)
 			end
-			icon.Position = UDim2.new(0.5, -9, 0.5, -9)
+			icon.Position = UDim2.new(0.5, kind == "price" and -11 or -9, 0.5, kind == "price" and -11 or -9)
 			face.Text = ""
 			if label:find("공개", 1, true) then face.Text = "공개" icon.Position = UDim2.new(0.5, -9, 0, 2) end
 			if label:find("취소", 1, true) then face.Text = "취소" icon.Position = UDim2.new(0.5, -9, 0, 2) end
@@ -478,6 +481,18 @@ do
 	figma.decor.root.BackgroundTransparency, figma.decor.root.BorderSizePixel = 1, 0
 	figma.decor.root.Active, figma.decor.root.Selectable, figma.decor.root.Visible = false, false, false
 	figma.decor.root.ClipsDescendants, figma.decor.root.ZIndex, figma.decor.root.Parent = true, 1, figma.decor.screen
+	figma.decor.side = piece(figma.decor.root, "DecorSideWindow", UDim2.fromOffset(116, 80), UDim2.fromOffset(14, 68), Color3.fromRGB(109, 70, 47), 1)
+	figma.decor.side.ClipsDescendants = true
+	do
+		local pane = piece(figma.decor.side, "SideNightPane", UDim2.fromOffset(2, 2), UDim2.new(1, -4, 1, -4), Color3.fromRGB(24, 52, 59), 2)
+		local moon = piece(pane, "SideMoon", UDim2.new(0.5, -2, 0, 9), UDim2.fromOffset(4, 4), Color3.fromRGB(244, 221, 160), 3)
+		rounded(moon, 2)
+		for index, y in {23, 41, 53} do
+			local star = piece(pane, "SideStar" .. index, UDim2.new(index % 2 == 0 and 0.7 or 0.3, -1, 0, y), UDim2.fromOffset(2, 2), Color3.fromRGB(242, 211, 146), 3)
+			rounded(star, 1)
+		end
+		piece(figma.decor.side, "SideSill", UDim2.new(0, 0, 1, -4), UDim2.new(1, 0, 0, 4), Color3.fromRGB(156, 104, 63), 3)
+	end
 	figma.decor.window = piece(figma.decor.root, "DecorWindow", UDim2.fromOffset(6, 48), UDim2.fromOffset(120, 150), Color3.fromRGB(109, 70, 47), 1)
 	rounded(figma.decor.window, 8)
 	do
@@ -1716,11 +1731,13 @@ figma.reflow = function(width, height, purseHeight, speechWidth, speechHeight)
 	plan.answerPanel.y += math.max(0, originY - plan.answerPanel.y)
 	plan.priceHit.y = math.max(plan.priceHit.y, originY)
 	plan.itemReference.y = math.max(plan.itemReference.y, originY)
+	plan.decorSide.y = math.max(plan.decorSide.y, originY)
 	figma.mode = true
 	figma.layoutPending = false
 	if figma.decor then
 		local visible = figma.layout.decorations(plan, selectedClue ~= nil)
-		for key, bounds in {window = plan.decorWindow, shelf = plan.decorShelf, lamp = plan.decorLamp} do
+		visible.side = visible.side and plan.decorSide.y + plan.decorSide.height <= safe.Y
+		for key, bounds in {window = plan.decorWindow, shelf = plan.decorShelf, lamp = plan.decorLamp, side = plan.decorSide} do
 			figma.decor[key].Position = UDim2.fromOffset(bounds.x, bounds.y)
 			figma.decor[key].Size = UDim2.fromOffset(bounds.width, bounds.height)
 			figma.decor[key].Visible = visible[key]

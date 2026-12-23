@@ -18,7 +18,7 @@ end
 -- Decorations are optional and must never sit behind active controls or text.
 -- Pass the adjusted plan after accounting for the stage's actual clip edge.
 function Layout.decorations(plan, choosing)
-	local occupied = {plan.clueBoard, plan.clueTitle, plan.bubble, plan.balance, plan.itemReference, plan.priceHit, plan.scrollCue}
+	local occupied = {plan.clueBoard, plan.clueTitle, plan.bubble, plan.balance, plan.itemReference, plan.customerReference, plan.priceHit, plan.scrollCue}
 	if choosing then
 		table.insert(occupied, plan.priceHit)
 		table.insert(occupied, rect(plan.answerPanel.x, plan.answerPanel.y, plan.answerPanel.width,
@@ -27,7 +27,7 @@ function Layout.decorations(plan, choosing)
 		for _, tool in plan.tools do table.insert(occupied, tool) end
 	end
 	local visible = {}
-	for key, decoration in {window = plan.decorWindow, shelf = plan.decorShelf, lamp = plan.decorLamp} do
+	for key, decoration in {window = plan.decorWindow, shelf = plan.decorShelf, lamp = plan.decorLamp, side = plan.decorSide} do
 		visible[key] = true
 		for _, area in occupied do
 			if overlaps(decoration, area) then visible[key] = false break end
@@ -86,6 +86,8 @@ function Layout.plan(width, height, measurements)
 		decorWindow = rect(14, height - 88, 90, 24),
 		decorShelf = rect(width - 126, height - 32, 118, 24),
 		decorLamp = rect(width - 76, height - 62, 50, 52),
+		-- The narrow strip lies between the clue board and the item viewport.
+		decorSide = rect(116, 80, math.max(0, math.min(52, math.floor(width / 2 - 149 - 119))), 68),
 		-- Reference regions only: actual 3D projection must be checked in Studio.
 		customerReference = rect(width / 2 - 45, 20 * sceneScale, 90, 105 * sceneScale),
 		itemReference = rect(width / 2 - 149, 130 * sceneScale, 298, 208 * sceneScale),

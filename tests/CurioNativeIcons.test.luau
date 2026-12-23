@@ -19,13 +19,14 @@ for _, kind in {'inspect','mark','repair','price','story','back','missing','foun
  for _, node in created do
   assert(not node.Active and not node.Selectable,kind..' must not intercept input')
   if node ~= holder then
-   assert(node.Position.x>=0 and node.Position.y>=0 and node.Position.x+node.Size.x<=18 and node.Position.y+node.Size.y<=18,kind..' must stay inside its icon slot')
+   local bound = kind == 'price' and 22 or 18
+   assert(node.Position.x>=0 and node.Position.y>=0 and node.Position.x+node.Size.x<=bound and node.Position.y+node.Size.y<=bound,kind..' must stay inside its icon slot')
    assert(not node.Name:find('Diamond',1,true) and not node.Name:find('Stitch',1,true),'icons must not encode an answer')
   end
  end
  if kind == 'missing' then assert(created[2].Name == 'EmptyRing' and created[3].Name == 'RingCenter') end
  if kind == 'found' then assert(created[2].Name == 'CheckShort' and created[3].Name == 'CheckLong') end
- if kind == 'price' then assert(created[2].Name == 'BackCoin' and created[4].Name == 'FrontCoin', 'price uses a stack rather than a plain circle') end
+ if kind == 'price' then assert(holder.Size.x == 22 and created[2].Name == 'CoinRim' and created[3].Name == 'CoinFace' and created[8].Name == 'WonBar', 'price uses one larger coin with a currency mark') end
  if kind == 'close' then assert(created[2].Name == 'CloseSlash' and created[3].Name == 'CloseBackslash', 'close has a distinct crossed shape') end
 end
 do
