@@ -36,11 +36,11 @@ for _, dimensions in {{565, 338}, {677, 338}, {565, 280}, {677, 280}, {565, 260}
 					local visible = Layout.decorations(plan, choosing)
 					local help = {x = 12, y = 64, width = math.clamp(width * 0.2, 108, 160), height = height - 64}
 					local back = {x = 14, y = 12, width = 88, height = 44}
-					assert(visible.window and plan.decorWindow.width >= 100 and not overlap(plan.decorWindow, help), "a readable night window stays outside the information pane")
+					assert(visible.window and plan.decorWindow.width >= 84 and plan.decorWindow.height >= 40 and not overlap(plan.decorWindow, help), "a framed night window stays outside the information pane")
 					assert(not overlap(plan.decorWindow, back), "the night window stays outside the back control")
 					if height == 338 and heights[2] == 44 then assert(visible.window and visible.shelf, "compact decor fits at normal height") end
 					if height == 280 and heights[2] == 44 then assert(visible.shelf, "the shelf has a separate corner in the measured safe area") end
-					assert(visible.side and plan.decorSide.width >= 14, "a narrow night window fits beside the board")
+					assert(visible.side == (plan.decorSide.width >= 28), "an unrecognizably narrow side strip stays hidden")
 					assert(not (visible.shelf and visible.lamp and overlap(plan.decorShelf, plan.decorLamp)), "decorations do not overlap")
 					local occupied = {plan.clueBoard, plan.clueTitle, plan.bubble, plan.balance, plan.itemReference, plan.customerReference, plan.priceHit, plan.scrollCue}
 					if choosing then

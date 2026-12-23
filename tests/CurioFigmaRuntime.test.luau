@@ -48,7 +48,7 @@ for _, dimensions in {{565, 338, 60}, {677, 338, 60}, {565, 280, 60}, {677, 280,
 			local plan = assert(FigmaLayout.plan(width, safeHeight, {questionHeight = 14, answerHeights = {44, 44, 44}}))
 			assert(figma.decor.window.Position.X.Offset == plan.decorWindow.x and figma.decor.shelf.Position.X.Offset == plan.decorShelf.x)
 			assert(figma.decor.lamp.Position.Y.Offset == plan.decorLamp.y, "decor uses the safe area without changing user scroll")
-			assert(figma.decor.side.Visible and figma.decor.side.Position.Y.Offset == math.max(plan.decorSide.y, stageTop), "side window avoids the header and item")
+			assert(figma.decor.side.Visible == (plan.decorSide.width >= 28) and figma.decor.side.Position.Y.Offset == math.max(plan.decorSide.y, stageTop), "side window avoids the header and item")
 			if safeHeight == 338 then assert(figma.decor.window.Visible and figma.decor.shelf.Visible, "small decor appears outside controls") end
 			assert(e.preview.Parent == e.gui and e.preview.Position.X.Offset == width / 2 and math.abs(e.preview.Position.Y.Offset - math.max(plan.itemReference.y, stageTop)) < 0.001)
 			for _, node in figma.detailsNodes do assert(node.Parent == e.helpPanel, "details use the independent pane") end

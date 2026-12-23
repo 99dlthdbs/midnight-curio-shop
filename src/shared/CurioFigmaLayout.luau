@@ -36,6 +36,7 @@ function Layout.decorations(plan, choosing)
 	-- Keep the small shelf in preference to the lamp if the two share the only
 	-- available corner; they must not visually overlap each other either.
 	if visible.shelf and visible.lamp and overlaps(plan.decorShelf, plan.decorLamp) then visible.lamp = false end
+	if plan.decorSide.width < 28 then visible.side = false end
 	return visible
 end
 
@@ -85,7 +86,7 @@ function Layout.plan(width, height, measurements)
 		-- Native approximations remain outside the interactive item region.
 		-- Header gap between the back control and the customer is also clear
 		-- when the information pane opens below the header.
-		decorWindow = rect(116, 14, 100, 36),
+		decorWindow = rect(120, 10, 84, 42),
 		decorShelf = rect(width - 126, height - 32, 118, 24),
 		decorLamp = rect(width - 76, height - 62, 50, 52),
 		-- The narrow strip lies between the clue board and the item viewport.

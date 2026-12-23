@@ -254,11 +254,13 @@ figma.drawIcon = function(parent, kind)
 		piece("WrenchHandle", 8, 9, 8, 3, palette.wood, 45, 1)
 	elseif kind == "price" then
 		holder.Size = UDim2.fromOffset(22, 22)
-		piece("CoinRim", 1, 1, 20, 20, palette.wood, 0, 10)
-		piece("CoinFace", 3, 3, 16, 16, palette.gold, 0, 8)
-		piece("CoinMoon", 6, 5, 10, 10, palette.wood, 0, 5)
-		piece("CoinMoonCut", 9, 3, 9, 9, palette.gold, 0, 5)
-		piece("CoinGlint", 15, 14, 2, 2, palette.cream, 0, 1)
+		piece("CoinDepth", 1, 4, 20, 17, palette.ink, 0, 8)
+		piece("CoinRim", 1, 1, 20, 17, palette.wood, 0, 8)
+		piece("CoinFace", 3, 3, 16, 13, palette.gold, 0, 6)
+		piece("CoinChest", 6, 8, 10, 6, palette.wood, 0, 2)
+		piece("CoinLid", 7, 6, 8, 3, palette.wood, 0, 1)
+		piece("CoinClasp", 10, 9, 2, 3, palette.cream, 0, 1)
+		piece("CoinEdgeGlint", 5, 18, 8, 1, palette.gold, 0, 1)
 	elseif kind == "story" then
 		piece("BookCover", 1, 3, 16, 12, palette.wood, 0, 2)
 		piece("BookLeft", 3, 5, 5, 8, palette.cream, 0, 1)
@@ -500,10 +502,13 @@ do
 		rounded(moon, 7)
 		local shadow = piece(pane, "MoonCutout", UDim2.fromOffset(18, 3), UDim2.fromOffset(12, 12), Color3.fromRGB(24, 52, 59), 4)
 		rounded(shadow, 6)
-		for index, x in {43, 60, 78} do
+		for index, x in {32, 52, 68} do
 			local star = piece(pane, "NightLight" .. index, UDim2.fromOffset(x, index == 2 and 16 or 7), UDim2.fromOffset(4, 4), Color3.fromRGB(242, 211, 146), 3)
 			rounded(star, 2)
 		end
+		piece(pane, "WindowMullion", UDim2.new(0.5, -1, 0, 0), UDim2.new(0, 2, 1, 0), Color3.fromRGB(156, 104, 63), 5)
+		piece(pane, "WindowCrossbar", UDim2.fromOffset(0, 22), UDim2.new(1, 0, 0, 2), Color3.fromRGB(156, 104, 63), 5)
+		piece(figma.decor.window, "WindowSill", UDim2.new(0, 0, 1, -3), UDim2.new(1, 0, 0, 3), Color3.fromRGB(156, 104, 63), 5)
 	end
 	figma.decor.shelf = piece(figma.decor.root, "DecorShelf", UDim2.new(1, -126, 1, -88), UDim2.fromOffset(118, 24), Color3.fromRGB(86, 55, 41), 1)
 	do

@@ -6,7 +6,7 @@ local first = assert(source:find('figma.drawIcon = function', 1, true))
 local last = assert(source:find('\nlocal function compactVisual(', first, true))
 local created = {}
 local env = {
- figma = {}, palette = {wood = 'wood', teal = 'teal', cream = 'cream', gold = 'gold'},
+ figma = {}, palette = {ink = 'ink', wood = 'wood', teal = 'teal', cream = 'cream', gold = 'gold'},
  UDim2 = {fromOffset = function(x,y) return {x=x,y=y} end, new = function(xs,x,ys,y) return {xs=xs,x=x,ys=ys,y=y} end},
  Instance = {new = function(class) assert(class == 'Frame') local node = {} table.insert(created,node) return node end},
  rounded = function() end,
@@ -26,7 +26,7 @@ for _, kind in {'inspect','mark','repair','price','story','back','missing','foun
  end
  if kind == 'missing' then assert(created[2].Name == 'EmptyRing' and created[3].Name == 'RingCenter') end
  if kind == 'found' then assert(created[2].Name == 'CheckShort' and created[3].Name == 'CheckLong') end
- if kind == 'price' then assert(holder.Size.x == 22 and created[2].Name == 'CoinRim' and created[3].Name == 'CoinFace' and created[4].Name == 'CoinMoon' and created[5].Name == 'CoinMoonCut', 'price uses the game moon emblem rather than a real currency symbol') end
+ if kind == 'price' then assert(holder.Size.x == 22 and created[2].Name == 'CoinDepth' and created[3].Name == 'CoinRim' and created[5].Name == 'CoinChest', 'one coin has a thick edge and a game-specific emblem') end
  if kind == 'close' then assert(created[2].Name == 'CloseSlash' and created[3].Name == 'CloseBackslash', 'close has a distinct crossed shape') end
 end
 do

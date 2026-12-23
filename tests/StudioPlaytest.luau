@@ -272,9 +272,9 @@ local ok,err=pcall(function()
   local decorScreen=gui.Parent:WaitForChild('NativeShopDecorLayer',10)
   local decor=decorScreen:WaitForChild('NativeShopDecor',10)
   assert(decor.Visible and decorScreen.DisplayOrder<gui.DisplayOrder,'native decor must stay behind controls')
-	  assert(decor.DecorWindow.Visible and decor.DecorWindow.AbsoluteSize.X>=100 and decor.DecorWindow.NightPane:FindFirstChild('Moon') and decor.DecorWindow.NightPane:FindFirstChild('NightLight1'),'recognizable night window missing')
+	  assert(decor.DecorWindow.Visible and decor.DecorWindow.AbsoluteSize.X>=84 and decor.DecorWindow.AbsoluteSize.Y>=40 and decor.DecorWindow.NightPane:FindFirstChild('Moon') and decor.DecorWindow.NightPane:FindFirstChild('WindowMullion') and decor.DecorWindow:FindFirstChild('WindowSill'),'framed night window missing')
   for _,name in {'DecorWindow','DecorShelf','DecorLamp','DecorSideWindow'} do assert(decor:FindFirstChild(name),'missing native decor '..name) end
-  assert(decor.DecorSideWindow.Visible and not overlaps(decor.DecorSideWindow,gui.ClueBoard) and not overlaps(decor.DecorSideWindow,gui:FindFirstChild('ItemPreview',true)),'side window must stay outside board and item')
+  assert((safe.X>=592 and decor.DecorSideWindow.Visible or safe.X<592 and not decor.DecorSideWindow.Visible) and (not decor.DecorSideWindow.Visible or not overlaps(decor.DecorSideWindow,gui.ClueBoard) and not overlaps(decor.DecorSideWindow,gui:FindFirstChild('ItemPreview',true))),'side window must be wide enough and stay outside board and item')
   assert(decor.DecorShelf.Visible and (not decor.DecorWindow.Visible or not overlaps(decor.DecorWindow,gui.ClueBoard)),'small decor should fit outside board and tools')
   for _,node in decor:GetDescendants() do
    if node:IsA('GuiObject') then assert(not node.Active and not node.Selectable,'decor must not intercept input') end
@@ -372,7 +372,7 @@ local ok,err=pcall(function()
   assert(answer and answer.AbsoluteSize.X>=44 and answer.AbsoluteSize.Y>=44,'answer hit area too small')
   assert(panel:WaitForChild('FigmaPrice').Visible,'price is inaccessible while selecting a clue')
   assert(panel.FigmaPrice.CompactFace:FindFirstChild('NativeIcon'),'price icon missing')
-  assert(panel.FigmaPrice.CompactFace.NativeIcon:FindFirstChild('CoinRim') and panel.FigmaPrice.CompactFace.NativeIcon:FindFirstChild('CoinMoon'),'price coin or game emblem missing')
+  assert(panel.FigmaPrice.CompactFace.NativeIcon:FindFirstChild('CoinDepth') and panel.FigmaPrice.CompactFace.NativeIcon:FindFirstChild('CoinChest'),'price coin edge or game emblem missing')
  end
  action('Answer2')
  assert(getState().appraisalMistakes==1 and not getState().discovered.mark, 'wrong answer not recorded')
