@@ -1322,7 +1322,8 @@ end, [[
 ]], source:sub(helpStart, helpEnd - 1))
 local helpFocus = 0
 local helpIcon = {}
-local helpFace = {FindFirstChild = function(_, name) if name == "NativeIcon" then return helpIcon end end}
+local helpCloseIcon = {}
+local helpFace = {FindFirstChild = function(_, name) if name == "NativeIcon" then return helpIcon elseif name == "CloseIcon" then return helpCloseIcon end end}
 local signal = function() return {Connect = function() return {Disconnect = function() end} end} end
 local helpEnv = {stage = {Visible = true, CanvasPosition = {X = 0, Y = 0}, AbsoluteSize = {X = 320, Y = 200}, CanvasSize = {Y = {Offset = 500}}, GetPropertyChangedSignal = signal}, state = {phase = "inspect", disclosed = {mark = false, repair = false}}, speech = {Text = "원래 대사"}, Rules = rules,
     help = {FindFirstChild = function() return helpFace end}, helpPanel = {}, helpPanelText = {},
@@ -1339,10 +1340,11 @@ assert(helpEnv.helpPanelText.Text:find("취소", 1, true) and helpEnv.helpPanelT
 assert(helpEnv.helpPanelText.Text:find("I 위, K 아래, J 왼쪽, L 오른쪽", 1, true))
 assert(helpFocus == 0)
 assert(helpFace.Text == "닫기")
-assert(helpIcon.Position.ys == 0 and helpIcon.Position.yo == 2, "the help icon leaves room for the close label")
+assert(not helpIcon.Visible and helpCloseIcon.Visible, "close uses a distinct icon")
 showHelp()
 assert(helpEnv.speech.Text == "원래 대사" and helpFace.Text == "" and helpEnv.help.Text == "가격과 손님 이야기")
 assert(helpIcon.Position.ys == 0.5 and helpIcon.Position.yo == -9, "the help icon is centered when closed")
+assert(helpIcon.Visible and not helpCloseIcon.Visible, "book icon returns after closing")
 showHelp()
 helpEnv.speech.Text = "새 오류 안내"
 dismissHelp()

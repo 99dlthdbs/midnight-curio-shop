@@ -150,7 +150,7 @@ do
 		.. "\nreturn updateHeaderNotice, function(p,r) pending,recovering=p,r end, function(h) helpReading=h end", {environment = e})()
 	update()
 	assert(figma.board.Visible and figma.storyButton.Visible and figma.balance.Visible and figma.balance.Text == "617코인" and figma.decor.root.Visible)
-	assert(figma.mark.Text:find("미발견", 1, true) and figma.repair.Text:find("미발견", 1, true))
+	assert(figma.mark.Text:find("아직 못 찾음", 1, true) and figma.repair.Text:find("아직 못 찾음", 1, true))
 	assert(figma.markMissing.Visible and not figma.markFound.Visible and figma.repairMissing.Visible and not figma.repairFound.Visible)
 	assert(e.customerBubble.Visible and figma.scrollCue.Visible and not e.help.Visible)
 	e.state.discovered.mark = true

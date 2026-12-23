@@ -253,8 +253,11 @@ figma.drawIcon = function(parent, kind)
 		piece("WrenchInset", 5, 1, 4, 5, palette.cream, 0, 2)
 		piece("WrenchHandle", 8, 9, 8, 3, palette.wood, 45, 1)
 	elseif kind == "price" then
-		piece("Coin", 2, 2, 14, 14, palette.wood, 0, 7)
-		piece("CoinCenter", 5, 5, 8, 8, palette.gold, 0, 4)
+		piece("BackCoin", 7, 1, 9, 9, palette.wood, 0, 5)
+		piece("BackCoinFace", 9, 3, 5, 5, palette.gold, 0, 3)
+		piece("FrontCoin", 2, 7, 11, 9, palette.wood, 0, 5)
+		piece("FrontCoinFace", 4, 9, 7, 5, palette.gold, 0, 3)
+		piece("CoinLine", 5, 11, 5, 1, palette.wood, 0, 1)
 	elseif kind == "story" then
 		piece("BookCover", 1, 3, 16, 12, palette.wood, 0, 2)
 		piece("BookLeft", 3, 5, 5, 8, palette.cream, 0, 1)
@@ -265,6 +268,9 @@ figma.drawIcon = function(parent, kind)
 	elseif kind == "found" then
 		piece("CheckShort", 2, 9, 7, 3, palette.wood, 45, 1)
 		piece("CheckLong", 6, 7, 10, 3, palette.wood, -45, 1)
+	elseif kind == "close" then
+		piece("CloseSlash", 3, 8, 12, 3, palette.wood, 45, 1)
+		piece("CloseBackslash", 3, 8, 12, 3, palette.wood, -45, 1)
 	elseif kind == "back" then
 		piece("ArrowStem", 3, 8, 12, 2, palette.wood, 0, 1)
 		piece("ArrowTop", 2, 5, 7, 2, palette.wood, -45, 1)
@@ -285,6 +291,11 @@ local function compactVisual(node, label, accent)
 		local kind = ({InspectTool = "inspect", MarkTool = "mark", RepairTool = "repair", Negotiate = "price", FigmaPrice = "price", AppraisalHelp = "story"})[node.Name]
 		if kind then
 			local icon = figma.drawIcon(face, kind)
+			if node.Name == "AppraisalHelp" then
+				local closeIcon = figma.drawIcon(face, "close")
+				closeIcon.Name, closeIcon.Visible = "CloseIcon", false
+				closeIcon.Position = UDim2.new(0.5, -9, 0, 2)
+			end
 			icon.Position = UDim2.new(0.5, -9, 0.5, -9)
 			face.Text = ""
 			if label:find("공개", 1, true) then face.Text = "공개" icon.Position = UDim2.new(0.5, -9, 0, 2) end
@@ -491,6 +502,8 @@ do
 		end
 		local glow = piece(shelf, "ShelfGlow", UDim2.fromOffset(108, 7), UDim2.fromOffset(3, 3), Color3.fromRGB(244, 214, 150), 4)
 		rounded(glow, 2)
+		local glint = piece(shelf, "ShelfGlint", UDim2.fromOffset(105, 12), UDim2.fromOffset(2, 2), Color3.fromRGB(235, 183, 105), 4)
+		rounded(glint, 1)
 	end
 	figma.decor.lamp = piece(figma.decor.root, "DecorLamp", UDim2.new(1, -76, 1, -62), UDim2.fromOffset(50, 52), Color3.fromRGB(213, 165, 91), 1)
 	figma.decor.lamp.BackgroundTransparency = 1
@@ -763,8 +776,8 @@ updateHeaderNotice = function()
 		figma.scrollCue.Text = cueHeight < 40 and "아래로 더 보기" or "아래로 밀면\n더 볼 수 있어요"
 		figma.scrollCue.Visible = boardVisible and cueHeight >= 20 and stage.CanvasSize.Y.Offset > stage.AbsoluteSize.Y
 		local discovered = state and state.discovered or {}
-		figma.mark.Text = discovered.mark and "표시  찾음" or "표시 미발견"
-		figma.repair.Text = discovered.repair and "자국  찾음" or "자국 미발견"
+		figma.mark.Text = discovered.mark and "표시  찾음" or "표시 아직 못 찾음"
+		figma.repair.Text = discovered.repair and "자국  찾음" or "자국 아직 못 찾음"
 		if figma.markMissing then
 			figma.markMissing.Visible, figma.markFound.Visible = not discovered.mark, discovered.mark == true
 			figma.repairMissing.Visible, figma.repairFound.Visible = not discovered.repair, discovered.repair == true
@@ -901,7 +914,9 @@ dismissHelp = function(refocusSelection)
 	if face then
 		face.Text = ""
 		local icon = face.FindFirstChild and face:FindFirstChild("NativeIcon")
-		if icon then icon.Position = UDim2.new(0.5, -9, 0.5, -9) end
+		local closeIcon = face.FindFirstChild and face:FindFirstChild("CloseIcon")
+		if icon then icon.Visible, icon.Position = true, UDim2.new(0.5, -9, 0.5, -9) end
+		if closeIcon then closeIcon.Visible = false end
 	end
 	if reflow then reflow() end
 	if updateHeaderNotice then updateHeaderNotice() end
@@ -918,9 +933,9 @@ showHelp = function()
 	helpText = "아래로 밀어 더 보기\n손님 희망가\n표시 공개 " .. string.format("%+d", prices.mark) .. "코인\n"
 		.. "자국 공개 " .. string.format("%+d", prices.repair) .. "코인\n"
 		.. "감정 중 다시 눌러 공개를 취소해요. 점수는 가격에 영향이 없어요.\n"
-		.. "도구: 돋보기는 물건, 이름표는 표시, 렌치는 자국, 동전은 가격이에요. 빈 원은 미발견, 체크는 찾음이에요.\n"
-		.. "표시 " .. ((state.discovered and state.discovered.mark) and "찾음" or "미발견")
-		.. ", 자국 " .. ((state.discovered and state.discovered.repair) and "찾음" or "미발견") .. "\n\n"
+		.. "도구: 돋보기는 물건, 이름표는 표시, 렌치는 자국, 동전은 가격이에요. 빈 원은 아직 못 찾음, 체크는 찾음이에요.\n"
+		.. "표시 " .. ((state.discovered and state.discovered.mark) and "찾음" or "아직 못 찾음")
+		.. ", 자국 " .. ((state.discovered and state.discovered.repair) and "찾음" or "아직 못 찾음") .. "\n\n"
 		.. (customerStory and ("손님 이야기\n" .. customerStory.text .. "\n\n") or "")
 		.. "F6: 선택 시작/해제. 물건 선택 후 Enter: 돌리기. I 위, K 아래, J 왼쪽, L 오른쪽. Esc 또는 Enter: 끝내기."
 	helpPanelText.Text = helpText
@@ -936,7 +951,9 @@ showHelp = function()
 	if face then
 		face.Text = "닫기"
 		local icon = face.FindFirstChild and face:FindFirstChild("NativeIcon")
-		if icon then icon.Position = UDim2.new(0.5, -9, 0, 2) end
+		local closeIcon = face.FindFirstChild and face:FindFirstChild("CloseIcon")
+		if icon then icon.Visible = false end
+		if closeIcon then closeIcon.Visible = true end
 	end
 	if reflow then reflow() end
 	if updateHeaderNotice then updateHeaderNotice() end

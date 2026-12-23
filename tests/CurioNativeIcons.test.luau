@@ -12,7 +12,7 @@ local env = {
  rounded = function() end,
 }
 luau.load(source:sub(first,last-1), {environment=env})()
-for _, kind in {'inspect','mark','repair','price','story','back','missing','found'} do
+for _, kind in {'inspect','mark','repair','price','story','back','missing','found','close'} do
  table.clear(created)
  local holder = env.figma.drawIcon({ZIndex=5},kind)
  assert(holder.Name=='NativeIcon' and #created>=3,kind..' must have native parts')
@@ -25,6 +25,8 @@ for _, kind in {'inspect','mark','repair','price','story','back','missing','foun
  end
  if kind == 'missing' then assert(created[2].Name == 'EmptyRing' and created[3].Name == 'RingCenter') end
  if kind == 'found' then assert(created[2].Name == 'CheckShort' and created[3].Name == 'CheckLong') end
+ if kind == 'price' then assert(created[2].Name == 'BackCoin' and created[4].Name == 'FrontCoin', 'price uses a stack rather than a plain circle') end
+ if kind == 'close' then assert(created[2].Name == 'CloseSlash' and created[3].Name == 'CloseBackslash', 'close has a distinct crossed shape') end
 end
 do
  local start = assert(source:find('local function compactVisual(', 1, true))
