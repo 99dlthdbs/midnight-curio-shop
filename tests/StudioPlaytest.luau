@@ -122,6 +122,7 @@ local ok,err=pcall(function()
  assert(gui:FindFirstChild('ItemPreview',true), 'missing preview')
  task.wait(.6) -- Record the settled inspection camera, not the opening tween.
  local measure=gui:WaitForChild('ViewportMeasure',10)
+ local cameraFit=require(rep:WaitForChild('CurioCameraFit'))
  local safe=measure.AbsoluteSize
  print('CURIO_GUI_METRICS',workspace.CurrentCamera.ViewportSize,safe,panel.AbsoluteSize)
  print('CURIO_CAMERA_CONDITION',workspace.CurrentCamera.CFrame,workspace.CurrentCamera.FieldOfView,panel.CanvasPosition)
@@ -133,9 +134,12 @@ local ok,err=pcall(function()
   local inset=game:GetService('GuiService'):GetGuiInset()
   local function verticalBounds(part, upperHalf)
    local low,high=math.huge,-math.huge
+   local mesh=part:FindFirstChildWhichIsA('SpecialMesh')
+   local scale=mesh and mesh.Scale or Vector3.one
+   local size=Vector3.new(part.Size.X*scale.X,part.Size.Y*scale.Y,part.Size.Z*scale.Z)
    for _,x in {-1,1} do for _,y in {-1,1} do for _,z in {-1,1} do
-    local py=upperHalf and (y+1)*part.Size.Y/4 or y*part.Size.Y/2
-    local world=part.CFrame:PointToWorldSpace(Vector3.new(x*part.Size.X/2,py,z*part.Size.Z/2))
+    local py=upperHalf and (y+1)*size.Y/4 or y*size.Y/2
+    local world=part.CFrame:PointToWorldSpace(Vector3.new(x*size.X/2,py,z*size.Z/2))
     local point=camera:WorldToViewportPoint(world)
     assert(point.Z>0, item..' customer behind camera')
     low=math.min(low,point.Y) high=math.max(high,point.Y)
@@ -143,8 +147,10 @@ local ok,err=pcall(function()
    return low,high
   end
   local hairTop=verticalBounds(workspace.Customer.Hair,false)
+  local _,headBottom=verticalBounds(workspace.Customer.Head,false)
   local _,torsoBottom=verticalBounds(workspace.Customer.Body,true)
   assert(hairTop>=2, item..' hair clips top: '..tostring(hairTop))
+  assert(headBottom+8<=preview.AbsolutePosition.Y+inset.Y, item..' face is too close to preview: '..tostring(headBottom))
   assert(torsoBottom<=preview.AbsolutePosition.Y+inset.Y, item..' upper torso overlaps preview: '..tostring(torsoBottom))
   print('CURIO_SCENE_BOUNDS',item,hairTop,torsoBottom,preview.AbsolutePosition,preview.AbsoluteSize,inset)
   local model=preview:FindFirstChildWhichIsA('Model')
@@ -153,15 +159,14 @@ local ok,err=pcall(function()
   local tangent=math.tan(math.rad(itemCamera.FieldOfView/2))
   local left,right,top,bottom=math.huge,-math.huge,math.huge,-math.huge
   for _,part in model:GetDescendants() do if part:IsA('BasePart') then
-   for _,x in {-1,1} do for _,y in {-1,1} do for _,z in {-1,1} do
-    local world=part.CFrame:PointToWorldSpace(Vector3.new(x*part.Size.X/2,y*part.Size.Y/2,z*part.Size.Z/2))
+   for _,world in cameraFit.partPoints(part,Vector3.new,Enum.PartType.Cylinder) do
     local localPoint=itemCamera.CFrame:PointToObjectSpace(world)
     local depth=-localPoint.Z
     assert(depth>0, item..' part behind preview camera')
     local px=size.X/2+localPoint.X/depth/tangent*size.Y/2
     local py=size.Y/2-localPoint.Y/depth/tangent*size.Y/2
     left=math.min(left,px) right=math.max(right,px) top=math.min(top,py) bottom=math.max(bottom,py)
-   end end end
+   end
   end end
   assert(left>=-1 and top>=-1 and right<=size.X+1 and bottom<=size.Y+1,item..' clips preview bounds')
   print('CURIO_ITEM_BOUNDS',item,left,top,right,bottom,size)

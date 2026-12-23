@@ -1071,21 +1071,24 @@ local function fitPreviewCamera()
 	-- Bounds include clearance for every rotation of the current model.
 	local radius = state and isWatch(state) and 2.5 or 3.3
 	local distance = CameraFit.distance(size.X, size.Y, previewCamera.FieldOfView, radius, previewMinimumDistance)
+	local target = Vector3.zero
 	if model and model.GetDescendants and size.X > 0 and size.Y > 0 then
 		local corners = {}
 		for _, part in model:GetDescendants() do
 			if part:IsA("BasePart") then
-				for _, x in {-1, 1} do for _, y in {-1, 1} do for _, z in {-1, 1} do
-					table.insert(corners, part.CFrame:PointToWorldSpace(Vector3.new(x * part.Size.X / 2, y * part.Size.Y / 2, z * part.Size.Z / 2)))
-				end end end
+				for _, point in CameraFit.partPoints(part, Vector3.new, Enum.PartType.Cylinder) do table.insert(corners, point) end
 			end
 		end
 		if #corners > 0 then
+			-- Each item has a taller upper half; center that actual silhouette
+			-- within the fixed preview without moving the customer's screen area.
+			target = Vector3.new(0, state and isWatch(state) and 0.35 or 0.18, 0)
+			for index, point in corners do corners[index] = point - target end
 			local axes = CFrame.lookAt(previewDirection, Vector3.zero)
-			distance = CameraFit.pointsDistance(size.X, size.Y, previewCamera.FieldOfView, corners, previewDirection, axes.RightVector, axes.UpVector, previewMinimumDistance)
+			distance = CameraFit.pointsDistance(size.X, size.Y, previewCamera.FieldOfView, corners, previewDirection, axes.RightVector, axes.UpVector, previewMinimumDistance, state and isWatch(state) and 1.08 or 1.06)
 		end
 	end
-	previewCamera.CFrame = CFrame.lookAt(previewDirection * distance, Vector3.zero)
+	previewCamera.CFrame = CFrame.lookAt(target + previewDirection * distance, target)
 end
 preview:GetPropertyChangedSignal("AbsoluteSize"):Connect(fitPreviewCamera)
 fitPreviewCamera()

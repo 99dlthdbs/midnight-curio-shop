@@ -459,7 +459,7 @@
           },
           "HeadMesh": {
             "$className": "SpecialMesh",
-            "$properties": {"MeshType": "Head", "Scale": [1, 1, 1]}
+            "$properties": {"MeshType": "Head", "Scale": [1.25, 1.2, 1]}
           }
         },
         "LeftEar": {
@@ -467,7 +467,7 @@
           "$properties": {
             "Anchored": true, "CanCollide": false, "CanTouch": false, "CanQuery": false,
             "Shape": "Ball", "Size": [0.34, 0.42, 0.32],
-            "CFrame": [-0.83, 4.68, -5.25, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "CFrame": [-1.03, 4.68, -5.25, 1, 0, 0, 0, 1, 0, 0, 0, 1],
             "Color": [0.91, 0.69, 0.52], "Material": "SmoothPlastic"
           }
         },
@@ -476,7 +476,7 @@
           "$properties": {
             "Anchored": true, "CanCollide": false, "CanTouch": false, "CanQuery": false,
             "Shape": "Ball", "Size": [0.34, 0.42, 0.32],
-            "CFrame": [0.83, 4.68, -5.25, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "CFrame": [1.03, 4.68, -5.25, 1, 0, 0, 0, 1, 0, 0, 0, 1],
             "Color": [0.91, 0.69, 0.52], "Material": "SmoothPlastic"
           }
         },
@@ -494,7 +494,7 @@
           "$properties": {
             "Anchored": true, "CanCollide": false, "CanTouch": false, "CanQuery": false,
             "Size": [0.27, 0.06, 0.04],
-            "CFrame": [-0.32, 5.18, -5.82, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "CFrame": [-0.4, 5.18, -5.82, 1, 0, 0, 0, 1, 0, 0, 0, 1],
             "Color": [0.24, 0.14, 0.09], "Material": "SmoothPlastic"
           }
         },
@@ -503,7 +503,7 @@
           "$properties": {
             "Anchored": true, "CanCollide": false, "CanTouch": false, "CanQuery": false,
             "Size": [0.27, 0.06, 0.04],
-            "CFrame": [0.32, 5.18, -5.82, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "CFrame": [0.4, 5.18, -5.82, 1, 0, 0, 0, 1, 0, 0, 0, 1],
             "Color": [0.24, 0.14, 0.09], "Material": "SmoothPlastic"
           }
         },
@@ -515,7 +515,7 @@
             "CanTouch": false,
             "CanQuery": false,
             "Size": [0.16, 0.2, 0.04],
-            "CFrame": [-0.32, 4.98, -5.82, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "CFrame": [-0.4, 4.98, -5.82, 1, 0, 0, 0, 1, 0, 0, 0, 1],
             "Color": [0.16, 0.1, 0.07],
             "Material": "SmoothPlastic"
           }
@@ -528,7 +528,7 @@
             "CanTouch": false,
             "CanQuery": false,
             "Size": [0.16, 0.2, 0.04],
-            "CFrame": [0.32, 4.98, -5.82, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "CFrame": [0.4, 4.98, -5.82, 1, 0, 0, 0, 1, 0, 0, 0, 1],
             "Color": [0.16, 0.1, 0.07],
             "Material": "SmoothPlastic"
           }
@@ -540,7 +540,7 @@
             "CanCollide": false,
             "CanTouch": false,
             "CanQuery": false,
-            "Size": [0.44, 0.07, 0.04],
+            "Size": [0.52, 0.07, 0.04],
             "CFrame": [0, 4.48, -5.82, 1, 0, 0, 0, 1, 0, 0, 0, 1],
             "Color": [0.3, 0.15, 0.11],
             "Material": "SmoothPlastic"
@@ -551,7 +551,7 @@
           "$properties": {
             "Anchored": true, "CanCollide": false, "CanTouch": false, "CanQuery": false,
             "Size": [0.08, 0.11, 0.04],
-            "CFrame": [-0.22, 4.52, -5.82, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "CFrame": [-0.26, 4.52, -5.82, 1, 0, 0, 0, 1, 0, 0, 0, 1],
             "Color": [0.3, 0.15, 0.11], "Material": "SmoothPlastic"
           }
         },
@@ -560,7 +560,7 @@
           "$properties": {
             "Anchored": true, "CanCollide": false, "CanTouch": false, "CanQuery": false,
             "Size": [0.08, 0.11, 0.04],
-            "CFrame": [0.22, 4.52, -5.82, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "CFrame": [0.26, 4.52, -5.82, 1, 0, 0, 0, 1, 0, 0, 0, 1],
             "Color": [0.3, 0.15, 0.11], "Material": "SmoothPlastic"
           }
         },
@@ -596,7 +596,7 @@
           },
           "HairMesh": {
             "$className": "SpecialMesh",
-            "$properties": {"MeshType": "Head", "Scale": [1, 1, 1]}
+            "$properties": {"MeshType": "Head", "Scale": [1.12, 1, 1]}
           }
         }
       },

@@ -54,7 +54,8 @@ class SceneGeometryTest(unittest.TestCase):
             raise AssertionError("world inspection camera not found")
         cls.eye, cls.target = (tuple(float(n.strip()) for n in group.split(",")) for group in camera.groups())
         cls.head_center = tuple(cls.head["CFrame"][:3])
-        cls.head_size = tuple(cls.head["Size"])
+        mesh_scale = world["Customer"]["Head"]["HeadMesh"]["$properties"]["Scale"]
+        cls.head_size = tuple(size * scale for size, scale in zip(cls.head["Size"], mesh_scale))
 
     def corners(self):
         for signs in itertools.product((-1, 1), repeat=3):

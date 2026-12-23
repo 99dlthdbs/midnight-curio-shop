@@ -68,16 +68,16 @@ for _, width in {565, 677} do
     -- Geometry doubles at a 280px safe height; actual rendered glyphs need Studio QA.
     local viewportWidth, viewportHeight = 298, 208 * 280 / 338
     local corners, marks, figures = {}, {}, {}
+    local target = roblox.Vector3.new(0, 0.18, 0)
     for _, part in parts do if part.Parent == music then
         if part.Name:match("^Mark%d$") then marks[part.Name] = part end
         if part.Name == "MusicFigure" or part.Name == "MusicFigureStand" then table.insert(figures, part) end
         local o = part.Orientation or roblox.Vector3.zero
         local frame = roblox.CFrame.new(part.Position) * roblox.CFrame.Angles(math.rad(o.X), math.rad(o.Y), math.rad(o.Z))
-        for _, x in {-1, 1} do for _, y in {-1, 1} do for _, z in {-1, 1} do
-            table.insert(corners, frame:PointToWorldSpace(roblox.Vector3.new(x * part.Size.X / 2, y * part.Size.Y / 2, z * part.Size.Z / 2)))
-        end end end
+        local proxy = {Size = part.Size, Shape = part.Shape, CFrame = frame, IsA = function(_, name) return name == "Part" end}
+        for _, point in fit.partPoints(proxy, roblox.Vector3.new, env.Enum.PartType.Cylinder) do table.insert(corners, point - target) end
     end end
-    local distance = fit.pointsDistance(viewportWidth, viewportHeight, 50, corners, direction, axes.RightVector, axes.UpVector, 0)
+    local distance = fit.pointsDistance(viewportWidth, viewportHeight, 50, corners, direction, axes.RightVector, axes.UpVector, 0, 1.06)
     local previousLeft, markBounds = nil, {}
     for index = 1, 3 do
         local mark = assert(marks["Mark" .. index])
@@ -85,7 +85,7 @@ for _, width in {565, 677} do
         local frame = roblox.CFrame.new(mark.Position) * roblox.CFrame.Angles(math.rad(o.X), math.rad(o.Y), math.rad(o.Z))
         local left, right, top, bottom = math.huge, -math.huge, math.huge, -math.huge
         for _, x in {-1, 1} do for _, y in {-1, 1} do for _, z in {-1, 1} do
-            local p = frame:PointToWorldSpace(roblox.Vector3.new(x * mark.Size.X / 2, y * mark.Size.Y / 2, z * mark.Size.Z / 2))
+            local p = frame:PointToWorldSpace(roblox.Vector3.new(x * mark.Size.X / 2, y * mark.Size.Y / 2, z * mark.Size.Z / 2)) - target
             local pixel = viewportWidth / 2 + p:Dot(axes.RightVector) / (distance - p:Dot(direction)) * viewportHeight / (2 * math.tan(math.rad(25)))
             local vertical = viewportHeight / 2 - p:Dot(axes.UpVector) / (distance - p:Dot(direction)) * viewportHeight / (2 * math.tan(math.rad(25)))
             left, right = math.min(left, pixel), math.max(right, pixel)
@@ -99,7 +99,7 @@ for _, width in {565, 677} do
     for _, part in figures do
         local left, right, top, bottom = math.huge, -math.huge, math.huge, -math.huge
         for _, x in {-1, 1} do for _, y in {-1, 1} do for _, z in {-1, 1} do
-            local p = part.Position + roblox.Vector3.new(x * part.Size.X / 2, y * part.Size.Y / 2, z * part.Size.Z / 2)
+            local p = part.Position + roblox.Vector3.new(x * part.Size.X / 2, y * part.Size.Y / 2, z * part.Size.Z / 2) - target
             local scale = viewportHeight / (2 * math.tan(math.rad(25)) * (distance - p:Dot(direction)))
             local px, py = viewportWidth / 2 + p:Dot(axes.RightVector) * scale, viewportHeight / 2 - p:Dot(axes.UpVector) * scale
             left, right, top, bottom = math.min(left, px), math.max(right, px), math.min(top, py), math.max(bottom, py)
@@ -158,6 +158,62 @@ for _, aspect in {0.25, 0.5, 1, 2, 4} do
     assert(distance >= minimum and distance * math.sin(halfAngle) >= 3.2 - 0.000001)
 end
 assert(fit.distance(0, 200, 50, 3.2, minimum) == minimum)
+-- Independently sample true cylinder surfaces at 64 angles. The 16-sided
+-- circumscribed hull used by the runtime must enclose them at every rotation.
+for _, item in {music, watch} do
+    for _, yaw in {0, 45, 90, 180, 270} do for _, pitch in {0, 45, 90, 180} do
+        local transform = roblox.CFrame.Angles(math.rad(pitch), math.rad(yaw), 0)
+        local hull, oldBoxes, actual = {}, {}, {}
+        for _, part in parts do if part.Parent == item then
+            local o = part.Orientation or roblox.Vector3.zero
+            local frame = transform * roblox.CFrame.new(part.Position) * roblox.CFrame.Angles(math.rad(o.X), math.rad(o.Y), math.rad(o.Z))
+            local proxy = {Size = part.Size, Shape = part.Shape, CFrame = frame, IsA = function(_, name) return name == "Part" end}
+            for _, p in fit.partPoints(proxy, roblox.Vector3.new, env.Enum.PartType.Cylinder) do table.insert(hull, p) end
+            for _, x in {-1, 1} do for _, y in {-1, 1} do for _, z in {-1, 1} do
+                local point = frame:PointToWorldSpace(roblox.Vector3.new(x * part.Size.X / 2, y * part.Size.Y / 2, z * part.Size.Z / 2))
+                table.insert(oldBoxes, point)
+                if part.Shape ~= env.Enum.PartType.Cylinder then table.insert(actual, point) end
+            end end end
+            if part.Shape == env.Enum.PartType.Cylinder then
+                for _, x in {-1, 1} do for index = 0, 63 do
+                    local angle = index * 2 * math.pi / 64
+                    table.insert(actual, frame:PointToWorldSpace(roblox.Vector3.new(x * part.Size.X / 2,
+                        math.cos(angle) * part.Size.Y / 2, math.sin(angle) * part.Size.Z / 2)))
+                end end
+            end
+        end end
+        for _, viewport in {{565, 298, 172}, {677, 298, 172}} do
+            local width, height = viewport[2], viewport[3]
+            local padding = item == watch and 1.08 or 1.06
+            local target = roblox.Vector3.new(0, item == watch and 0.35 or 0.18, 0)
+            local relativeHull = {}
+            for _, p in hull do table.insert(relativeHull, p - target) end
+            local distance = fit.pointsDistance(width, height, 50, relativeHull, direction, axes.RightVector, axes.UpVector, 0, padding)
+            local tangent = math.tan(math.rad(25))
+            for _, p in actual do
+                local relative = p - target
+                local depth = distance - relative:Dot(direction)
+                assert(depth > 0 and math.abs(relative:Dot(axes.RightVector)) <= depth * tangent * width / height / padding + 0.0001)
+                assert(math.abs(relative:Dot(axes.UpVector)) <= depth * tangent / padding + 0.0001)
+            end
+            if yaw == 0 and pitch == 0 then
+                local old = fit.pointsDistance(width, height, 50, oldBoxes, direction, axes.RightVector, axes.UpVector, 0)
+                local function heightAt(candidate, offset)
+                    local top, bottom = math.huge, -math.huge
+                    for _, p in actual do
+                        local relative = p - offset
+                        local y = height / 2 - relative:Dot(axes.UpVector) / (candidate - relative:Dot(direction)) * height / (2 * tangent)
+                        top, bottom = math.min(top, y), math.max(bottom, y)
+                    end
+                    return bottom - top
+                end
+                local oldHeight, newHeight = heightAt(old, roblox.Vector3.zero), heightAt(distance, target)
+                assert(newHeight > oldHeight * (item == watch and 1.1 or 1.05), "item must use materially more of the fixed preview")
+                if viewport[1] == 677 then print("CurioCameraFit projected heights:", item == watch and "watch" or "music", oldHeight, newHeight) end
+            end
+        end
+    end end
+end
 local cameraStart = assert(source:find("local previewDirection =", 1, true))
 local cameraEnd = assert(source:find("\nlocal drag =", cameraStart, true))
 local resize
@@ -169,7 +225,7 @@ end
 local camera = {FieldOfView = 50}
 local env = {preview = viewport, previewCamera = camera, state = {itemId = "musicBox"},
     isWatch = function(state) return state.itemId == "pocketWatch" end,
-    Vector3 = roblox.Vector3, CFrame = roblox.CFrame, CameraFit = fit}
+    Vector3 = roblox.Vector3, CFrame = roblox.CFrame, CameraFit = fit, Enum = {PartType = {Cylinder = 2}}}
 local refit, setItem, setModel = luau.load(source:sub(cameraStart, cameraEnd - 1) .. "\nreturn fitPreviewCamera, function(value) state = {itemId = value} end, function(value) model = value end", {environment = env})()
 local original = camera.CFrame.Position.Magnitude
 local oldMinimum = math.sqrt(6 * 6 + 4.5 * 4.5 + 7 * 7)
