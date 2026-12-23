@@ -253,14 +253,11 @@ figma.drawIcon = function(parent, kind)
 		piece("WrenchInset", 5, 1, 4, 5, palette.cream, 0, 2)
 		piece("WrenchHandle", 8, 9, 8, 3, palette.wood, 45, 1)
 	elseif kind == "price" then
-		holder.Size = UDim2.fromOffset(22, 22)
-		piece("CoinDepth", 1, 4, 20, 17, palette.ink, 0, 8)
-		piece("CoinRim", 1, 1, 20, 17, palette.wood, 0, 8)
-		piece("CoinFace", 3, 3, 16, 13, palette.gold, 0, 6)
-		piece("CoinChest", 6, 8, 10, 6, palette.wood, 0, 2)
-		piece("CoinLid", 7, 6, 8, 3, palette.wood, 0, 1)
-		piece("CoinClasp", 10, 9, 2, 3, palette.cream, 0, 1)
-		piece("CoinEdgeGlint", 5, 18, 8, 1, palette.gold, 0, 1)
+		holder.Size = UDim2.fromOffset(26, 26)
+		piece("CoinRim", 1, 1, 24, 24, palette.wood, 0, 12)
+		piece("CoinFace", 4, 4, 18, 18, palette.gold, 0, 9)
+		piece("CoinGlint", 7, 7, 5, 2, palette.cream, 0, 1)
+		piece("CoinEdgeGlint", 7, 21, 12, 1, palette.cream, 0, 1)
 	elseif kind == "story" then
 		piece("BookCover", 1, 3, 16, 12, palette.wood, 0, 2)
 		piece("BookLeft", 3, 5, 5, 8, palette.cream, 0, 1)
@@ -299,7 +296,7 @@ local function compactVisual(node, label, accent)
 				closeIcon.Name, closeIcon.Visible = "CloseIcon", false
 				closeIcon.Position = UDim2.new(0.5, -9, 0, 2)
 			end
-			icon.Position = UDim2.new(0.5, kind == "price" and -11 or -9, 0.5, kind == "price" and -11 or -9)
+			icon.Position = UDim2.new(0.5, kind == "price" and -13 or -9, 0.5, kind == "price" and -13 or -9)
 			face.Text = ""
 			if label:find("공개", 1, true) then face.Text = "공개" icon.Position = UDim2.new(0.5, -9, 0, 2) end
 			if label:find("취소", 1, true) then face.Text = "취소" icon.Position = UDim2.new(0.5, -9, 0, 2) end

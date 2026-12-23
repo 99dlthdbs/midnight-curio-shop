@@ -23,6 +23,7 @@ for _, dimensions in {{565, 338}, {677, 338}, {565, 280}, {677, 280}, {565, 260}
 				assert(plan.answerPanel.x == expectedRight and plan.answerPanel.y == 67 and plan.answerPanel.height == 179)
 				assert(inside(plan.clueBoard, width, height) and inside(plan.answerPanel, width, height))
 				assert(inside(plan.priceHit, width, height) and plan.priceHit.width >= 44 and plan.priceHit.height >= 44)
+				assert(plan.priceFace.width >= 26 and plan.priceFace.height >= 26, "the enlarged coin remains inside the price surface")
 				assert(not overlap(plan.clueBoard, plan.itemReference) and not overlap(plan.answerPanel, plan.itemReference))
 				assert(inside(plan.itemReference, width, height) and not overlap(plan.customerReference, plan.itemReference))
 				assert(math.abs(plan.itemReference.y - (plan.customerReference.y + plan.customerReference.height) - 5 * height / 338) < 0.001,

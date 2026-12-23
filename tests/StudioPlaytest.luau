@@ -372,7 +372,11 @@ local ok,err=pcall(function()
   assert(answer and answer.AbsoluteSize.X>=44 and answer.AbsoluteSize.Y>=44,'answer hit area too small')
   assert(panel:WaitForChild('FigmaPrice').Visible,'price is inaccessible while selecting a clue')
   assert(panel.FigmaPrice.CompactFace:FindFirstChild('NativeIcon'),'price icon missing')
-  assert(panel.FigmaPrice.CompactFace.NativeIcon:FindFirstChild('CoinDepth') and panel.FigmaPrice.CompactFace.NativeIcon:FindFirstChild('CoinChest'),'price coin edge or game emblem missing')
+  local price=panel.FigmaPrice
+  local coin=price.CompactFace.NativeIcon
+  assert(price.Text=='가격 정하기' and price.AbsoluteSize.X>=44 and price.AbsoluteSize.Y>=44,'price name or hit target missing')
+  assert(coin:FindFirstChild('CoinRim') and coin:FindFirstChild('CoinFace') and coin.AbsoluteSize.X==26 and coin.AbsoluteSize.Y==26,'large round coin missing')
+  assert(coin.AbsolutePosition.X>=price.AbsolutePosition.X and coin.AbsolutePosition.Y>=price.AbsolutePosition.Y and coin.AbsolutePosition.X+coin.AbsoluteSize.X<=price.AbsolutePosition.X+price.AbsoluteSize.X and coin.AbsolutePosition.Y+coin.AbsoluteSize.Y<=price.AbsolutePosition.Y+price.AbsoluteSize.Y,'coin exceeds its hit target')
  end
  action('Answer2')
  assert(getState().appraisalMistakes==1 and not getState().discovered.mark, 'wrong answer not recorded')
