@@ -58,7 +58,7 @@ function Layout.plan(width, height, measurements)
 		decorLamp = rect(width - 76, height - 62, 50, 52),
 		-- Reference regions only: actual 3D projection must be checked in Studio.
 		customerReference = rect(width / 2 - 45, 20 * sceneScale, 90, 105 * sceneScale),
-		itemReference = rect(width / 2 - 149, 132 * sceneScale, 298, 206 * sceneScale),
+		itemReference = rect(width / 2 - 149, 130 * sceneScale, 298, 208 * sceneScale),
 	}
 end
 

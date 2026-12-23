@@ -25,6 +25,8 @@ for _, dimensions in {{565, 338}, {677, 338}, {565, 280}, {677, 280}, {565, 260}
 				assert(inside(plan.priceHit, width, height) and plan.priceHit.width >= 44 and plan.priceHit.height >= 44)
 				assert(not overlap(plan.clueBoard, plan.itemReference) and not overlap(plan.answerPanel, plan.itemReference))
 				assert(inside(plan.itemReference, width, height) and not overlap(plan.customerReference, plan.itemReference))
+				assert(math.abs(plan.itemReference.y - (plan.customerReference.y + plan.customerReference.height) - 5 * height / 338) < 0.001,
+					"item moves closer while staying below the customer reference")
 				assert(plan.itemReference.width > plan.customerReference.width, "item has the larger foreground region")
 				for _, decoration in {plan.decorWindow, plan.decorShelf, plan.decorLamp} do
 					assert(inside(decoration, width, height), "decoration stays inside the GUI safe area")

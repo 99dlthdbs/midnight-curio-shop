@@ -183,6 +183,10 @@ local ok,err=pcall(function()
   if item=='music' then
    assert(model.Lid.Size.Y>model.Lid.Size.Z and model:FindFirstChild('MusicBed') and model:FindFirstChild('MusicCylinder'),'open music box is missing its lid or mechanism')
    assert(model.MusicCylinder.Shape==Enum.PartType.Cylinder and model:FindFirstChild('MusicComb'),'music mechanism details missing')
+   for _,name in {'MusicTurntable','MusicFigureStand','MusicFigure'} do
+    local detail=model:FindFirstChild(name)
+    assert(detail and not detail.CanCollide and not detail.CanTouch and not detail.CanQuery,'music figure must not block input')
+   end
    for index=1,8 do
     local tooth=model:FindFirstChild('MusicTooth'..index)
     assert(tooth and not tooth.CanCollide and not tooth.CanTouch and not tooth.CanQuery,'mechanism must not block input')
@@ -210,6 +214,7 @@ local ok,err=pcall(function()
    local detail=workspace.Customer:FindFirstChild(name)
    assert(detail and not detail.CanCollide and not detail.CanTouch and not detail.CanQuery,'customer detail must not block interaction')
   end
+  assert(workspace.Customer.Head:FindFirstChild('HeadMesh') and workspace.Customer.Hair:FindFirstChild('HairMesh'),'customer rounded meshes missing')
   local before=model:GetPivot()
   local inset=game:GetService('GuiService'):GetGuiInset()
   local start=preview.AbsolutePosition+preview.AbsoluteSize/2+inset+virtualOffset
@@ -230,6 +235,11 @@ local ok,err=pcall(function()
  rotatePreview('music')
  if figmaExpected then
   assert(gui:WaitForChild('ClueBoard').Visible,'missing clue board')
+  for _,name in {'InspectTool','MarkTool','RepairTool'} do
+   local tool=panel:FindFirstChild(name,true)
+   local face=tool and tool:FindFirstChild('CompactFace')
+   assert(tool and tool.AbsoluteSize.X>=44 and tool.AbsoluteSize.Y>=44 and face and face:FindFirstChild('ToolRim'), 'small tool decoration or hit target missing: '..name)
+  end
   local decorScreen=gui.Parent:WaitForChild('NativeShopDecorLayer',10)
   local decor=decorScreen:WaitForChild('NativeShopDecor',10)
   assert(decor.Visible and decorScreen.DisplayOrder<gui.DisplayOrder,'native decor must stay behind controls')

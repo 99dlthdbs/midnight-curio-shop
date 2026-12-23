@@ -238,6 +238,11 @@ local function compactVisual(node, label, accent)
 	face.BackgroundColor3 = accent and palette.gold or palette.cream
 	face.ZIndex = node.ZIndex + 1
 	rounded(face, 8)
+	if node.Name == "InspectTool" or node.Name == "MarkTool" or node.Name == "RepairTool" then
+		local rim = Instance.new("UIStroke")
+		rim.Name, rim.Color, rim.Thickness, rim.Transparency = "ToolRim", palette.wood, 1, 0.35
+		rim.ApplyStrokeMode, rim.Parent = Enum.ApplyStrokeMode.Border, face
+	end
 end
 local function compactAnswer(node, hasSymbols)
 	node:SetAttribute("CompactVisual", true)
@@ -444,6 +449,10 @@ do
 		rounded(glow, 19)
 		local shade = piece(lamp, "LampShade", UDim2.fromOffset(7, 2), UDim2.fromOffset(36, 21), Color3.fromRGB(239, 198, 121), 2)
 		rounded(shade, 6)
+		piece(shade, "ShadeRim", UDim2.new(0, 4, 1, -4), UDim2.new(1, -8, 0, 2), Color3.fromRGB(186, 132, 69), 3)
+		for index, x in {10, 25} do
+			piece(shade, "ShadeRib" .. index, UDim2.fromOffset(x, 4), UDim2.fromOffset(2, 12), Color3.fromRGB(220, 173, 96), 3)
+		end
 		piece(lamp, "LampStem", UDim2.fromOffset(23, 23), UDim2.fromOffset(4, 21), Color3.fromRGB(163, 111, 64), 2)
 		local base = piece(lamp, "LampBase", UDim2.fromOffset(12, 43), UDim2.fromOffset(26, 6), Color3.fromRGB(108, 72, 48), 2)
 		rounded(base, 4)
@@ -895,6 +904,11 @@ ornament("MusicComb", Vector3.new(1.55, 0.06, 0.17), Vector3.new(-0.55, 0.88, -0
 for index = 1, 8 do
 	ornament("MusicTooth" .. index, Vector3.new(0.035, 0.04, 0.2), Vector3.new(-1.15 + (index - 1) * 0.17, 0.94, -0.68), brass)
 end
+local turntable = ornament("MusicTurntable", Vector3.new(0.06, 0.84, 0.84), Vector3.new(1.1, 0.85, -0.44), Color3.fromRGB(100, 75, 44))
+turntable.Shape, turntable.Orientation = Enum.PartType.Cylinder, Vector3.new(0, 0, 90)
+ornament("MusicFigureStand", Vector3.new(0.1, 0.27, 0.1), Vector3.new(1.1, 1.015, -0.44), brass)
+local figure = ornament("MusicFigure", Vector3.new(0.2, 0.2, 0.2), Vector3.new(1.1, 1.25, -0.44), Color3.fromRGB(243, 215, 157), Enum.Material.SmoothPlastic)
+figure.Shape = Enum.PartType.Ball
 for index = 1, 3 do
 	-- Dark, separated shapes rest above the light mechanism and remain visible
 	-- when viewed from the appraisal camera or while the item is rotated.

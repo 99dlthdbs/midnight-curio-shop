@@ -456,6 +456,10 @@
               0.52
             ],
             "Material": "SmoothPlastic"
+          },
+          "HeadMesh": {
+            "$className": "SpecialMesh",
+            "$properties": {"MeshType": "Head", "Scale": [1, 1, 1]}
           }
         },
         "LeftEar": {
@@ -589,6 +593,10 @@
               0.12
             ],
             "Material": "SmoothPlastic"
+          },
+          "HairMesh": {
+            "$className": "SpecialMesh",
+            "$properties": {"MeshType": "Head", "Scale": [1, 1, 1]}
           }
         }
       },

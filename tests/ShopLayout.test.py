@@ -90,6 +90,9 @@ class ShopLayoutTest(unittest.TestCase):
 
     def test_customer_face_faces_the_inspection_camera(self):
         customer = self.world['Customer']
+        for name, mesh in (('Head', 'HeadMesh'), ('Hair', 'HairMesh')):
+            self.assertEqual(customer[name][mesh]['$className'], 'SpecialMesh')
+            self.assertEqual(customer[name][mesh]['$properties']['MeshType'], 'Head')
         head = customer['Head']['$properties']
         front = head['CFrame'][2] - head['Size'][2] / 2
         for name in ('LeftEye', 'RightEye', 'Mouth'):

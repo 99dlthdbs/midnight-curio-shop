@@ -37,6 +37,12 @@ do
     assert(named.Mark1.Shape == env.Enum.PartType.Ball and named.Mark3.Shape == env.Enum.PartType.Ball)
     assert(named.Mark2.Shape ~= env.Enum.PartType.Ball and named.Mark2.Orientation.Y == 45, "center mark must be a diamond")
     assert(cylinder.Shape == env.Enum.PartType.Cylinder and named.MusicComb, "mechanism must retain its cylinder and comb")
+    for _, name in {"MusicTurntable", "MusicFigureStand", "MusicFigure"} do
+        local decoration = assert(named[name])
+        assert(not decoration.CanCollide and not decoration.CanTouch and not decoration.CanQuery, "figure must not block input")
+        assert(decoration.Position.Z + decoration.Size.Z / 2 < named.Mark1.Position.Z - named.Mark1.Size.Z / 2,
+            "turntable and figure must remain away from clue marks")
+    end
     for index = 1, 8 do
         local tooth = assert(named["MusicTooth" .. index])
         assert(not tooth.CanCollide and not tooth.CanTouch and not tooth.CanQuery, "mechanism must not block input or physics")
@@ -60,10 +66,11 @@ local direction = roblox.Vector3.new(0, 4.5, 7).Unit
 local axes = roblox.CFrame.lookAt(direction, roblox.Vector3.zero)
 for _, width in {565, 677} do
     -- Geometry doubles at a 280px safe height; actual rendered glyphs need Studio QA.
-    local viewportWidth, viewportHeight = 298, 206 * 280 / 338
-    local corners, marks = {}, {}
+    local viewportWidth, viewportHeight = 298, 208 * 280 / 338
+    local corners, marks, figures = {}, {}, {}
     for _, part in parts do if part.Parent == music then
         if part.Name:match("^Mark%d$") then marks[part.Name] = part end
+        if part.Name == "MusicFigure" or part.Name == "MusicFigureStand" then table.insert(figures, part) end
         local o = part.Orientation or roblox.Vector3.zero
         local frame = roblox.CFrame.new(part.Position) * roblox.CFrame.Angles(math.rad(o.X), math.rad(o.Y), math.rad(o.Z))
         for _, x in {-1, 1} do for _, y in {-1, 1} do for _, z in {-1, 1} do
@@ -71,20 +78,36 @@ for _, width in {565, 677} do
         end end end
     end end
     local distance = fit.pointsDistance(viewportWidth, viewportHeight, 50, corners, direction, axes.RightVector, axes.UpVector, 0)
-    local previousLeft
+    local previousLeft, markBounds = nil, {}
     for index = 1, 3 do
         local mark = assert(marks["Mark" .. index])
         local o = mark.Orientation or roblox.Vector3.zero
         local frame = roblox.CFrame.new(mark.Position) * roblox.CFrame.Angles(math.rad(o.X), math.rad(o.Y), math.rad(o.Z))
-        local left, right = math.huge, -math.huge
+        local left, right, top, bottom = math.huge, -math.huge, math.huge, -math.huge
         for _, x in {-1, 1} do for _, y in {-1, 1} do for _, z in {-1, 1} do
             local p = frame:PointToWorldSpace(roblox.Vector3.new(x * mark.Size.X / 2, y * mark.Size.Y / 2, z * mark.Size.Z / 2))
             local pixel = viewportWidth / 2 + p:Dot(axes.RightVector) / (distance - p:Dot(direction)) * viewportHeight / (2 * math.tan(math.rad(25)))
+            local vertical = viewportHeight / 2 - p:Dot(axes.UpVector) / (distance - p:Dot(direction)) * viewportHeight / (2 * math.tan(math.rad(25)))
             left, right = math.min(left, pixel), math.max(right, pixel)
+            top, bottom = math.min(top, vertical), math.max(bottom, vertical)
         end end end
         assert(right - left >= 7, "mark projected width too small at viewport " .. width)
         if previousLeft then assert(previousLeft - right >= 3, "marks overlap at viewport " .. width) end
         previousLeft = left
+        table.insert(markBounds, {left = left, right = right, top = top, bottom = bottom})
+    end
+    for _, part in figures do
+        local left, right, top, bottom = math.huge, -math.huge, math.huge, -math.huge
+        for _, x in {-1, 1} do for _, y in {-1, 1} do for _, z in {-1, 1} do
+            local p = part.Position + roblox.Vector3.new(x * part.Size.X / 2, y * part.Size.Y / 2, z * part.Size.Z / 2)
+            local scale = viewportHeight / (2 * math.tan(math.rad(25)) * (distance - p:Dot(direction)))
+            local px, py = viewportWidth / 2 + p:Dot(axes.RightVector) * scale, viewportHeight / 2 - p:Dot(axes.UpVector) * scale
+            left, right, top, bottom = math.min(left, px), math.max(right, px), math.min(top, py), math.max(bottom, py)
+        end end end
+        for _, mark in markBounds do
+            assert(right <= mark.left or left >= mark.right or bottom <= mark.top or top >= mark.bottom,
+                "music figure must not cover marks in the initial view at viewport " .. width)
+        end
     end
 end
 for _, item in {music, watch} do

@@ -22,7 +22,10 @@ local function scenario()
 	local prompt = {}
 	function prompt:IsA() return false end
 	function prompt:Destroy() self.destroyed = true end
-	local copy = {parts = {clonedPart, prompt}, pivot = 0}
+	local mesh = {}
+	function mesh:IsA(class) return class == "DataModelMesh" end
+	function mesh:Destroy() self.destroyed = true end
+	local copy = {parts = {clonedPart, prompt, mesh}, pivot = 0}
 	function copy:GetDescendants() return self.parts end
 	function copy:PivotTo(value) self.pivot = value end
 	function copy:GetPivot() return self.pivot end
@@ -70,12 +73,12 @@ local function scenario()
 	}
 	local arrival = Arrival.new(env)
 	return {arrival = arrival, original = original, part = originalPart, late = late, clone = copy, copyPart = clonedPart,
-		prompt = prompt, tween = tween, driver = driver, delayed = delayed, deferred = deferred, advance = advance, world = world, env = env, updates = function() return updates end}
+		prompt = prompt, mesh = mesh, tween = tween, driver = driver, delayed = delayed, deferred = deferred, advance = advance, world = world, env = env, updates = function() return updates end}
 end
 local a, b = scenario(), scenario()
 assert(a.arrival:start() and a.arrival:isActive())
 assert(a.clone.pivot == 26 and a.part.LocalTransparencyModifier == 1 and b.part.LocalTransparencyModifier == 0.4)
-assert(a.prompt.destroyed and a.copyPart.Anchored and not a.copyPart.CanCollide and not a.copyPart.CanTouch and not a.copyPart.CanQuery)
+assert(a.prompt.destroyed and not a.mesh.destroyed and a.copyPart.Anchored and not a.copyPart.CanCollide and not a.copyPart.CanTouch and not a.copyPart.CanQuery)
 a.late.owner = a.original
 a.original.DescendantAdded:fire(a.late)
 assert(a.late.LocalTransparencyModifier == 1)

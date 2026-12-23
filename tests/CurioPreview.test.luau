@@ -8,15 +8,20 @@ assert(not source:find('rotationControls = Instance.new', 1, true), "direction b
 local compactStart = assert(source:find("local function compactVisual(", 1, true))
 local compactEnd = assert(source:find("\nlocal start =", compactStart, true))
 local compactNode = {ZIndex = 1, attrs = {}, SetAttribute = function(self, key, value) self.attrs[key] = value end}
-local compactFace
+local compactFace, compactRim
 local compactEnv = {textLabel = function(_, _, label) compactFace = {Text = label} return compactFace end,
 	Vector2 = {new = function(x, y) return {X = x, Y = y} end},
 	UDim2 = {fromScale = function(x, y) return {x, y} end, fromOffset = function(x, y) return {x, y} end},
-	palette = {gold = 1, cream = 2}, rounded = function() end}
+	palette = {gold = 1, cream = 2, wood = 3}, rounded = function() end,
+	Enum = {ApplyStrokeMode = {Border = "border"}}, Instance = {new = function(class) assert(class == "UIStroke") compactRim = {} return compactRim end}}
 local compactVisual = luau.load(source:sub(compactStart, compactEnd - 1) .. "\nreturn compactVisual", {environment = compactEnv})()
 compactVisual(compactNode, "표시", false)
 assert(compactNode.attrs.CompactVisual and compactNode.BackgroundTransparency == 1 and compactNode.TextTransparency == 1)
 assert(compactFace.Text == "표시" and compactFace.Size[1] == 32 and compactFace.Size[2] == 32)
+compactNode.Name = "MarkTool"
+compactVisual(compactNode, "표시", false)
+assert(compactFace.Text == "표시" and compactRim.Parent == compactFace and compactRim.ApplyStrokeMode == "border",
+	"tool rim must not replace its readable label")
 -- Exercise the real button's activation guard with signal doubles, not engine input.
 local buttonStart = assert(source:find("local function makeButton(", 1, true))
 local buttonEnd = assert(source:find("\nlocal start =", buttonStart, true))
