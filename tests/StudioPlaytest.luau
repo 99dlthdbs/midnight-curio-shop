@@ -248,13 +248,13 @@ local ok,err=pcall(function()
    local tool=panel:FindFirstChild(name,true)
    local face=tool and tool:FindFirstChild('CompactFace')
    assert(tool and tool.AbsoluteSize.X>=44 and tool.AbsoluteSize.Y>=44 and face and face:FindFirstChild('ToolRim') and face:FindFirstChild('NativeIcon'), 'native icon or hit target missing: '..name)
-   assert(tool.Text~='' and face.Text~='', 'tool meaning must remain readable: '..name)
+   assert(tool.Text~='' and face.Text=='', 'default tool is an icon with a full button name: '..name)
   end
   assert(gui.CloseAppraisal:FindFirstChild('NativeIcon') and gui.CloseAppraisal.Text=='가게','back icon or label missing')
   assert(gui.AppraisalHelp.CompactFace:FindFirstChild('NativeIcon'),'help icon missing')
   local boardIcons=0
   for _, child in gui.ClueBoard:GetChildren() do if child.Name=='NativeIcon' then boardIcons+=1 end end
-  assert(boardIcons==3,'clue and story icons missing')
+  assert(boardIcons==3 and gui.ClueBoard.MarkMissing.Visible and not gui.ClueBoard.MarkFound.Visible,'clue, story, or missing-state shapes missing')
   local decorScreen=gui.Parent:WaitForChild('NativeShopDecorLayer',10)
   local decor=decorScreen:WaitForChild('NativeShopDecor',10)
   assert(decor.Visible and decorScreen.DisplayOrder<gui.DisplayOrder,'native decor must stay behind controls')
@@ -363,7 +363,7 @@ local ok,err=pcall(function()
  assert(gui:FindFirstChild('ItemPreview',true):FindFirstChildWhichIsA('Model').Mark1.Transparency==0,'discovered music mark must remain visible')
  assert(notice.Visible and notice.Text.Text=='★ 표시 발견!', 'discovery feedback missing')
  assert(gui:FindFirstChild('FoundClues',true).Visible, 'discovery not shown')
- if figmaExpected then assert(gui.ClueBoard.MarkStatus.Text:find('찾음',1,true),'confirmed clue not shown on board') end
+ if figmaExpected then assert(gui.ClueBoard.MarkStatus.Text:find('찾음',1,true) and gui.ClueBoard.MarkFound.Visible and not gui.ClueBoard.MarkMissing.Visible,'confirmed clue not shown on board') end
  action('MarkTool'); assert(getState().disclosed.mark, 'mark not shared')
  action('RepairTool')
  assert(gui:FindFirstChild('ItemPreview',true):FindFirstChildWhichIsA('Model').RepairMark1.Transparency==0,'music repair must be observable while choosing')

@@ -136,7 +136,7 @@ do
 	local stage = {Visible = true, CanvasSize = dim(0, 0, 0, 700), AbsoluteSize = {Y = 278}, AbsolutePosition = {Y = 60}, CanvasPosition = {Y = 0}}
 	local node = function() return {Size = dim(1, -178, 0, 42), Position = dim(0.5, 21, 0, 12)} end
 	local figma = {mode = true, detailsTop = 232, board = {}, title = {}, storyButton = {}, scrollCue = {}, mark = {}, repair = {}, decor = {root = {}},
-		balance = {TextSize = 12, Font = "font"}}
+		markMissing = {}, markFound = {}, repairMissing = {}, repairFound = {}, balance = {TextSize = 12, Font = "font"}}
 	local e = {stage = stage, viewportMeasure = {AbsoluteSize = {Y = 338}}, figma = figma, state = {phase = "inspect", money = 617, discovered = {mark = false, repair = false}},
 		pending = false, recovering = false, helpReading = false, statusMessage = "", recoveryNotice = {}, help = {},
 		scrollHint = node(), scrollHintText = {}, scrollHintLimit = {MaxSize = {X = 360}}, feedback = {Visible = false, Size = dim(1, -178, 0, 42)},
@@ -151,10 +151,15 @@ do
 	update()
 	assert(figma.board.Visible and figma.storyButton.Visible and figma.balance.Visible and figma.balance.Text == "617코인" and figma.decor.root.Visible)
 	assert(figma.mark.Text:find("미발견", 1, true) and figma.repair.Text:find("미발견", 1, true))
+	assert(figma.markMissing.Visible and not figma.markFound.Visible and figma.repairMissing.Visible and not figma.repairFound.Visible)
 	assert(e.customerBubble.Visible and figma.scrollCue.Visible and not e.help.Visible)
 	e.state.discovered.mark = true
 	update()
 	assert(figma.mark.Text:find("찾음", 1, true) and e.customerBubble.Text:find("가격·사연", 1, true))
+	assert(not figma.markMissing.Visible and figma.markFound.Visible and figma.repairMissing.Visible and not figma.repairFound.Visible)
+	e.state.itemId, e.state.discovered.repair = "pocketWatch", true
+	update()
+	assert(figma.markFound.Visible and not figma.repairMissing.Visible and figma.repairFound.Visible, "both found-state shapes apply to the next item")
 	stage.CanvasPosition.Y = 150
 	update()
 	assert(not figma.board.Visible and not figma.storyButton.Visible and not figma.decor.root.Visible and e.help.Visible and not figma.balance.Visible,

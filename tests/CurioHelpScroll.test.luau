@@ -16,7 +16,7 @@ local function run(change)
     local panelChild = {IsDescendantOf = function(_, parent) return parent == info end}
     local updates, transfers = 0, 0
     local env = {stage = stage, helpPanel = info, helpPanelText = {}, GuiService = gui,
-        state = {phase = "inspect", disclosed = {mark = false, repair = false}}, speech = {Text = "기존 대사"}, Rules = rules,
+        state = {phase = "inspect", discovered = {mark = true, repair = false}, disclosed = {mark = false, repair = false}}, speech = {Text = "기존 대사"}, Rules = rules,
         Vector2 = {zero = {X = 0, Y = 0}}, help = {Visible = true, Selectable = true, FindFirstChild = function() return nil end},
         close = {Visible = true, Selectable = true},
         updateHeaderNotice = function() updates += 1 end,
@@ -32,6 +32,8 @@ local function run(change)
     assert(stage.CanvasPosition.Y == 15 and env.speech.Text == "기존 대사" and gui.SelectedObject == initialSelection)
     assert(env.helpPanelText.Text:find("표시 공개 +20코인", 1, true) and env.helpPanelText.Text:find("자국 공개 -20코인", 1, true))
     assert(env.helpPanelText.Text:find("아래로 밀어 더 보기", 1, true), "long information identifies the scroll path")
+    assert(env.helpPanelText.Text:find("이름표는 표시", 1, true) and env.helpPanelText.Text:find("빈 원은 미발견", 1, true), "icon help remains available on request")
+    assert(env.helpPanelText.Text:find("표시 찾음, 자국 미발견", 1, true), "help reports actual state in words")
     if change == "scroll" then stage.CanvasPosition = {X = 0, Y = 100}
     elseif change == "focus" then gui.SelectedObject = {}
     elseif change == "panel-focus" then gui.SelectedObject = info

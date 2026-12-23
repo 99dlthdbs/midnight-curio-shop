@@ -245,8 +245,9 @@ figma.drawIcon = function(parent, kind)
 		piece("LensGlass", 4, 4, 6, 6, palette.cream, 0, 3)
 		piece("Handle", 11, 12, 6, 3, palette.wood, 45, 1)
 	elseif kind == "mark" then
-		piece("StampBase", 3, 10, 12, 5, palette.teal, 0, 1)
-		piece("StampHandle", 7, 3, 4, 7, palette.wood, 0, 2)
+		piece("Tag", 2, 4, 14, 10, palette.teal, 0, 2)
+		piece("TagHole", 4, 7, 3, 3, palette.cream, 0, 2)
+		piece("TagLine", 9, 8, 5, 2, palette.wood, 0, 1)
 	elseif kind == "repair" then
 		piece("WrenchHead", 2, 1, 9, 9, palette.wood, 0, 4)
 		piece("WrenchInset", 5, 1, 4, 5, palette.cream, 0, 2)
@@ -258,6 +259,12 @@ figma.drawIcon = function(parent, kind)
 		piece("BookCover", 1, 3, 16, 12, palette.wood, 0, 2)
 		piece("BookLeft", 3, 5, 5, 8, palette.cream, 0, 1)
 		piece("BookRight", 10, 5, 5, 8, palette.cream, 0, 1)
+	elseif kind == "missing" then
+		piece("EmptyRing", 3, 3, 12, 12, palette.wood, 0, 6)
+		piece("RingCenter", 6, 6, 6, 6, palette.cream, 0, 3)
+	elseif kind == "found" then
+		piece("CheckShort", 2, 9, 7, 3, palette.wood, 45, 1)
+		piece("CheckLong", 6, 7, 10, 3, palette.wood, -45, 1)
 	elseif kind == "back" then
 		piece("ArrowStem", 3, 8, 12, 2, palette.wood, 0, 1)
 		piece("ArrowTop", 2, 5, 7, 2, palette.wood, -45, 1)
@@ -277,8 +284,11 @@ local function compactVisual(node, label, accent)
 	if figma and figma.drawIcon then
 		local kind = ({InspectTool = "inspect", MarkTool = "mark", RepairTool = "repair", Negotiate = "price", FigmaPrice = "price", AppraisalHelp = "story"})[node.Name]
 		if kind then
-			figma.drawIcon(face, kind)
-			face.Text = label:gsub("\n", "")
+			local icon = figma.drawIcon(face, kind)
+			icon.Position = UDim2.new(0.5, -9, 0.5, -9)
+			face.Text = ""
+			if label:find("공개", 1, true) then face.Text = "공개" icon.Position = UDim2.new(0.5, -9, 0, 2) end
+			if label:find("취소", 1, true) then face.Text = "취소" icon.Position = UDim2.new(0.5, -9, 0, 2) end
 			face.TextSize = 9
 			face.TextYAlignment = Enum.TextYAlignment.Bottom
 		end
@@ -479,6 +489,8 @@ do
 			rounded(curio, 3)
 			piece(curio, "Label", UDim2.fromOffset(3, 6), UDim2.fromOffset(6, 2), Color3.fromRGB(225, 194, 140), 4)
 		end
+		local glow = piece(shelf, "ShelfGlow", UDim2.fromOffset(108, 7), UDim2.fromOffset(3, 3), Color3.fromRGB(244, 214, 150), 4)
+		rounded(glow, 2)
 	end
 	figma.decor.lamp = piece(figma.decor.root, "DecorLamp", UDim2.new(1, -76, 1, -62), UDim2.fromOffset(50, 52), Color3.fromRGB(213, 165, 91), 1)
 	figma.decor.lamp.BackgroundTransparency = 1
@@ -529,13 +541,21 @@ figma.mark.Size = UDim2.fromOffset(66, 27)
 figma.mark.TextSize = 11
 figma.mark.TextXAlignment = Enum.TextXAlignment.Left
 figma.mark.ZIndex = 9
+figma.mark.TextTransparency = 1
+figma.markName = textLabel(figma.board, "MarkName", "표시")
+figma.markName.Position, figma.markName.Size = UDim2.fromOffset(25, 14), UDim2.fromOffset(40, 27)
+figma.markName.TextSize, figma.markName.TextXAlignment, figma.markName.ZIndex = 11, Enum.TextXAlignment.Left, 9
 figma.repair = textLabel(figma.board, "RepairStatus", "")
 figma.repair.Position = UDim2.fromOffset(25, 45)
 figma.repair.Size = UDim2.fromOffset(66, 27)
 figma.repair.TextSize = 11
 figma.repair.TextXAlignment = Enum.TextXAlignment.Left
 figma.repair.ZIndex = 9
-figma.story = textLabel(figma.board, "StoryStatus", "사연·가격\n보기")
+figma.repair.TextTransparency = 1
+figma.repairName = textLabel(figma.board, "RepairName", "자국")
+figma.repairName.Position, figma.repairName.Size = UDim2.fromOffset(25, 45), UDim2.fromOffset(40, 27)
+figma.repairName.TextSize, figma.repairName.TextXAlignment, figma.repairName.ZIndex = 11, Enum.TextXAlignment.Left, 9
+figma.story = textLabel(figma.board, "StoryStatus", "사연·가격\n도구 설명")
 figma.story.Position = UDim2.fromOffset(25, 75)
 figma.story.Size = UDim2.fromOffset(66, 30)
 figma.story.TextSize = 11
@@ -544,6 +564,14 @@ figma.story.ZIndex = 9
 figma.drawIcon(figma.board, "mark").Position = UDim2.fromOffset(5, 18)
 figma.drawIcon(figma.board, "repair").Position = UDim2.fromOffset(5, 49)
 figma.drawIcon(figma.board, "story").Position = UDim2.fromOffset(5, 81)
+figma.markMissing = figma.drawIcon(figma.board, "missing")
+figma.markFound = figma.drawIcon(figma.board, "found")
+figma.repairMissing = figma.drawIcon(figma.board, "missing")
+figma.repairFound = figma.drawIcon(figma.board, "found")
+figma.markMissing.Name, figma.markFound.Name = "MarkMissing", "MarkFound"
+figma.repairMissing.Name, figma.repairFound.Name = "RepairMissing", "RepairFound"
+figma.markMissing.Position, figma.markFound.Position = UDim2.fromOffset(72, 18), UDim2.fromOffset(72, 18)
+figma.repairMissing.Position, figma.repairFound.Position = UDim2.fromOffset(72, 49), UDim2.fromOffset(72, 49)
 figma.scrollCue = textLabel(gui, "ClueMore", "아래로 밀면\n더 볼 수 있어요")
 figma.scrollCue.Position = UDim2.fromOffset(14, 200)
 figma.scrollCue.Size = UDim2.fromOffset(99, 44)
@@ -551,7 +579,7 @@ figma.scrollCue.TextSize = 11
 figma.scrollCue.TextColor3 = palette.cream
 figma.scrollCue.Visible = false
 figma.scrollCue.ZIndex = 8
-figma.storyButton = makeButton(gui, "ClueStory", "사연과 가격 보기", function() if showHelp then showHelp() end end)
+figma.storyButton = makeButton(gui, "ClueStory", "사연과 가격, 도구 설명 보기", function() if showHelp then showHelp() end end)
 figma.storyButton.Position = UDim2.fromOffset(14, 141)
 figma.storyButton.Size = UDim2.fromOffset(99, 44)
 figma.storyButton.BackgroundTransparency = 1
@@ -737,6 +765,10 @@ updateHeaderNotice = function()
 		local discovered = state and state.discovered or {}
 		figma.mark.Text = discovered.mark and "표시  찾음" or "표시 미발견"
 		figma.repair.Text = discovered.repair and "자국  찾음" or "자국 미발견"
+		if figma.markMissing then
+			figma.markMissing.Visible, figma.markFound.Visible = not discovered.mark, discovered.mark == true
+			figma.repairMissing.Visible, figma.repairFound.Visible = not discovered.repair, discovered.repair == true
+		end
 		local money = state and state.money
 		figma.balance.Text = type(money) == "number" and (tostring(money) .. "코인") or "잔액 확인 중"
 		local moneyWidth = TextService:GetTextSize(figma.balance.Text, figma.balance.TextSize, figma.balance.Font, Vector2.new(1000, 1000)).X
@@ -866,7 +898,11 @@ dismissHelp = function(refocusSelection)
 	if figma and figma.setAnswerNavigation then figma.setAnswerNavigation() end
 	help.Text = "가격과 손님 이야기"
 	local face = help:FindFirstChild("CompactFace")
-	if face then face.Text = "가격사연" end
+	if face then
+		face.Text = ""
+		local icon = face.FindFirstChild and face:FindFirstChild("NativeIcon")
+		if icon then icon.Position = UDim2.new(0.5, -9, 0.5, -9) end
+	end
 	if reflow then reflow() end
 	if updateHeaderNotice then updateHeaderNotice() end
 	if queueHelpFocus then queueHelpFocus(focusTicket, false) end
@@ -881,7 +917,10 @@ showHelp = function()
 	helpReading = true
 	helpText = "아래로 밀어 더 보기\n손님 희망가\n표시 공개 " .. string.format("%+d", prices.mark) .. "코인\n"
 		.. "자국 공개 " .. string.format("%+d", prices.repair) .. "코인\n"
-		.. "감정 중 다시 눌러 공개를 취소해요. 점수는 가격에 영향이 없어요.\n\n"
+		.. "감정 중 다시 눌러 공개를 취소해요. 점수는 가격에 영향이 없어요.\n"
+		.. "도구: 돋보기는 물건, 이름표는 표시, 렌치는 자국, 동전은 가격이에요. 빈 원은 미발견, 체크는 찾음이에요.\n"
+		.. "표시 " .. ((state.discovered and state.discovered.mark) and "찾음" or "미발견")
+		.. ", 자국 " .. ((state.discovered and state.discovered.repair) and "찾음" or "미발견") .. "\n\n"
 		.. (customerStory and ("손님 이야기\n" .. customerStory.text .. "\n\n") or "")
 		.. "F6: 선택 시작/해제. 물건 선택 후 Enter: 돌리기. I 위, K 아래, J 왼쪽, L 오른쪽. Esc 또는 Enter: 끝내기."
 	helpPanelText.Text = helpText
@@ -894,7 +933,11 @@ showHelp = function()
 	end
 	help.Text = "도움말 닫기"
 	local face = help:FindFirstChild("CompactFace")
-	if face then face.Text = "닫기" end
+	if face then
+		face.Text = "닫기"
+		local icon = face.FindFirstChild and face:FindFirstChild("NativeIcon")
+		if icon then icon.Position = UDim2.new(0.5, -9, 0, 2) end
+	end
 	if reflow then reflow() end
 	if updateHeaderNotice then updateHeaderNotice() end
 	if queueHelpFocus then queueHelpFocus(focusTicket, true) end
