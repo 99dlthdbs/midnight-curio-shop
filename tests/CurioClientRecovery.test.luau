@@ -1087,7 +1087,8 @@ do
         return function() return helpReading end, function(value) helpReading = value end
     ]], {environment = env})()
     handler()
-    assert(pane.Visible and reading() and env.helpPanelText.Text == env.recoveryDetail)
+    assert(pane.Visible and reading() and env.helpPanelText.Text:find(env.recoveryDetail, 1, true)
+        and env.helpPanelText.Text:find("아래로 밀어 더 보기", 1, true))
     assert(stage.CanvasPosition.Y == 250 and selected.SelectedObject == pane and transfers == 1)
     handler()
     assert(not pane.Visible and not reading() and stage.CanvasPosition.Y == 250, "recovery detail toggles without moving the scene")

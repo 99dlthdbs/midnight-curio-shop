@@ -410,34 +410,24 @@ do
 	figma.decor.window = piece(figma.decor.root, "DecorWindow", UDim2.fromOffset(6, 48), UDim2.fromOffset(120, 150), Color3.fromRGB(109, 70, 47), 1)
 	rounded(figma.decor.window, 8)
 	do
-		local pane = piece(figma.decor.window, "NightPane", UDim2.fromOffset(7, 7), UDim2.new(1, -14, 1, -14), Color3.fromRGB(24, 52, 59), 2)
+		local pane = piece(figma.decor.window, "NightPane", UDim2.fromOffset(3, 3), UDim2.new(1, -6, 1, -6), Color3.fromRGB(24, 52, 59), 2)
 		rounded(pane, 4)
-		local moon = piece(pane, "Moon", UDim2.fromOffset(29, 17), UDim2.fromOffset(22, 22), Color3.fromRGB(244, 221, 160), 3)
-		rounded(moon, 11)
-		local shadow = piece(pane, "MoonShadow", UDim2.fromOffset(36, 13), UDim2.fromOffset(20, 20), Color3.fromRGB(24, 52, 59), 4)
-		rounded(shadow, 10)
-		piece(pane, "WindowCrossbar", UDim2.new(0, 0, 0.58, 0), UDim2.new(1, 0, 0, 5), Color3.fromRGB(117, 77, 50), 3)
-		piece(pane, "WindowMullion", UDim2.new(0.52, -2, 0, 0), UDim2.new(0, 4, 1, 0), Color3.fromRGB(117, 77, 50), 4)
-		for index, point in {{19, 18}, {68, 25}, {84, 54}, {30, 76}} do
-			local star = piece(pane, "NightLight" .. index, UDim2.fromOffset(point[1], point[2]), UDim2.fromOffset(3, 3), Color3.fromRGB(242, 211, 146), 3)
+		local moon = piece(pane, "Moon", UDim2.fromOffset(12, 4), UDim2.fromOffset(10, 10), Color3.fromRGB(244, 221, 160), 3)
+		rounded(moon, 5)
+		for index, x in {34, 48, 62} do
+			local star = piece(pane, "NightLight" .. index, UDim2.fromOffset(x, 6), UDim2.fromOffset(3, 3), Color3.fromRGB(242, 211, 146), 3)
 			rounded(star, 2)
 		end
 	end
-	figma.decor.shelf = piece(figma.decor.root, "DecorShelf", UDim2.new(1, -126, 0, 48), UDim2.fromOffset(118, 150), Color3.fromRGB(86, 55, 41), 1)
+	figma.decor.shelf = piece(figma.decor.root, "DecorShelf", UDim2.new(1, -126, 1, -88), UDim2.fromOffset(118, 24), Color3.fromRGB(86, 55, 41), 1)
 	do
 		local shelf = figma.decor.shelf
-		piece(shelf, "ShelfBack", UDim2.fromOffset(6, 6), UDim2.new(1, -12, 1, -12), Color3.fromRGB(57, 44, 38), 2)
-		for index, y in {45, 90, 135} do
-			piece(shelf, "ShelfRail" .. index, UDim2.fromOffset(0, y), UDim2.new(1, 0, 0, 5), Color3.fromRGB(156, 104, 63), 3)
-		end
-		for index, spec in {{15, 21, 13, 24}, {39, 27, 18, 18}, {73, 17, 12, 28}, {20, 68, 18, 22}, {53, 62, 13, 28}, {82, 70, 15, 20}} do
-			local curio = piece(shelf, "ShelfCurio" .. index, UDim2.fromOffset(spec[1], spec[2]), UDim2.fromOffset(spec[3], spec[4]), index % 2 == 0 and Color3.fromRGB(174, 123, 75) or Color3.fromRGB(95, 135, 123), 3)
+		piece(shelf, "ShelfBack", UDim2.fromOffset(3, 3), UDim2.new(1, -6, 1, -6), Color3.fromRGB(57, 44, 38), 2)
+		piece(shelf, "ShelfRail", UDim2.new(0, 0, 1, -4), UDim2.new(1, 0, 0, 4), Color3.fromRGB(156, 104, 63), 3)
+		for index, x in {12, 31, 50, 72, 91} do
+			local curio = piece(shelf, "ShelfCurio" .. index, UDim2.fromOffset(x, 5), UDim2.fromOffset(12, 14), index % 2 == 0 and Color3.fromRGB(174, 123, 75) or Color3.fromRGB(95, 135, 123), 3)
 			rounded(curio, 3)
-			if index == 1 or index == 3 or index == 5 then
-				piece(curio, "Spine", UDim2.fromOffset(3, 3), UDim2.new(0, 2, 1, -6), Color3.fromRGB(213, 178, 114), 4)
-			else
-				piece(curio, "Label", UDim2.new(0.2, 0, 0.5, -1), UDim2.new(0.6, 0, 0, 3), Color3.fromRGB(225, 194, 140), 4)
-			end
+			piece(curio, "Label", UDim2.fromOffset(3, 6), UDim2.fromOffset(6, 2), Color3.fromRGB(225, 194, 140), 4)
 		end
 	end
 	figma.decor.lamp = piece(figma.decor.root, "DecorLamp", UDim2.new(1, -76, 1, -62), UDim2.fromOffset(50, 52), Color3.fromRGB(213, 165, 91), 1)
@@ -692,8 +682,8 @@ updateHeaderNotice = function()
 		figma.scrollCue.Text = cueHeight < 40 and "아래로 더 보기" or "아래로 밀면\n더 볼 수 있어요"
 		figma.scrollCue.Visible = boardVisible and cueHeight >= 20 and stage.CanvasSize.Y.Offset > stage.AbsoluteSize.Y
 		local discovered = state and state.discovered or {}
-		figma.mark.Text = discovered.mark and "표시  찾음" or "표시  아직"
-		figma.repair.Text = discovered.repair and "자국  찾음" or "자국  아직"
+		figma.mark.Text = discovered.mark and "표시  찾음" or "표시 미발견"
+		figma.repair.Text = discovered.repair and "자국  찾음" or "자국 미발견"
 		local money = state and state.money
 		figma.balance.Text = type(money) == "number" and (tostring(money) .. "코인") or "잔액 확인 중"
 		local moneyWidth = TextService:GetTextSize(figma.balance.Text, figma.balance.TextSize, figma.balance.Font, Vector2.new(1000, 1000)).X
@@ -794,7 +784,7 @@ recoveryNotice.Activated:Connect(function()
 		if dismissHelp then dismissHelp() end
 		speech.Text = recoveryDetail
 		if figma and figma.mode then
-			helpPanelText.Text = recoveryDetail
+			helpPanelText.Text = "아래로 밀어 더 보기\n" .. recoveryDetail
 			helpPanel.CanvasPosition = Vector2.zero
 			helpReading, helpPanel.Visible = true, true
 			if GuiService.SelectedObject == recoveryNotice and helpPanel.Selectable then
@@ -836,7 +826,7 @@ showHelp = function()
 	if stopDrag then stopDrag() end
 	local prices = Rules.priceInfo(state)
 	helpReading = true
-	helpText = "손님 희망가\n표시 공개 " .. string.format("%+d", prices.mark) .. "코인\n"
+	helpText = "아래로 밀어 더 보기\n손님 희망가\n표시 공개 " .. string.format("%+d", prices.mark) .. "코인\n"
 		.. "자국 공개 " .. string.format("%+d", prices.repair) .. "코인\n"
 		.. "감정 중 다시 눌러 공개를 취소해요. 점수는 가격에 영향이 없어요.\n\n"
 		.. (customerStory and ("손님 이야기\n" .. customerStory.text .. "\n\n") or "")

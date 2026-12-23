@@ -34,8 +34,10 @@ for _, dimensions in {{565, 338}, {677, 338}, {565, 280}, {677, 280}, {565, 260}
 				end
 				for _, choosing in {false, true} do
 					local visible = Layout.decorations(plan, choosing)
-					assert(not visible.window and not visible.shelf, "decoration must not sit behind the board or right controls")
-					local occupied = {plan.clueBoard, plan.clueTitle, plan.bubble, plan.balance, plan.itemReference}
+					if height == 338 and heights[2] == 44 then assert(visible.window and visible.shelf, "compact decor fits at normal height") end
+					if height == 280 and heights[2] == 44 then assert(visible.shelf, "the shelf has a separate corner in the measured safe area") end
+					assert(not (visible.shelf and visible.lamp and overlap(plan.decorShelf, plan.decorLamp)), "decorations do not overlap")
+					local occupied = {plan.clueBoard, plan.clueTitle, plan.bubble, plan.balance, plan.itemReference, plan.priceHit, plan.scrollCue}
 					if choosing then
 						table.insert(occupied, plan.priceHit)
 						table.insert(occupied, {x = plan.answerPanel.x, y = plan.answerPanel.y, width = plan.answerPanel.width, height = math.max(plan.answerPanel.height, plan.answerContentHeight)})

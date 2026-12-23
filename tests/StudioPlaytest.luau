@@ -43,6 +43,10 @@ local ok,err=pcall(function()
  local input=userInput:CreateVirtualInput()
  local virtualOffset=Vector2.zero
  local lastRequest=0
+ local function overlaps(a,b)
+  return a.AbsolutePosition.X < b.AbsolutePosition.X+b.AbsoluteSize.X and b.AbsolutePosition.X < a.AbsolutePosition.X+a.AbsoluteSize.X
+   and a.AbsolutePosition.Y < b.AbsolutePosition.Y+b.AbsoluteSize.Y and b.AbsolutePosition.Y < a.AbsolutePosition.Y+a.AbsoluteSize.Y
+ end
  local function pace()
   local waitFor=1.9-(os.clock()-lastRequest)
   if waitFor>0 then task.wait(waitFor) end
@@ -249,13 +253,13 @@ local ok,err=pcall(function()
   local decor=decorScreen:WaitForChild('NativeShopDecor',10)
   assert(decor.Visible and decorScreen.DisplayOrder<gui.DisplayOrder,'native decor must stay behind controls')
   for _,name in {'DecorWindow','DecorShelf','DecorLamp'} do assert(decor:FindFirstChild(name),'missing native decor '..name) end
-  assert(not decor.DecorWindow.Visible and not decor.DecorShelf.Visible,'board and tools must not overlap decoration')
+  assert(decor.DecorShelf.Visible and (not decor.DecorWindow.Visible or not overlaps(decor.DecorWindow,gui.ClueBoard)),'small decor should fit outside board and tools')
   for _,node in decor:GetDescendants() do
    if node:IsA('GuiObject') then assert(not node.Active and not node.Selectable,'decor must not intercept input') end
   end
   local balance=gui:WaitForChild('AppraisalBalance')
   assert(balance.Visible and balance.Text:find('1000',1,true),'balance not bound to state')
-  assert(gui.ClueBoard.MarkStatus.Text:find('아직',1,true),'undiscovered status missing')
+  assert(gui.ClueBoard.MarkStatus.Text:find('미발견',1,true),'undiscovered status missing')
   local fixedPreview=gui:FindFirstChild('ItemPreview',true)
   local sceneBefore=fixedPreview.AbsolutePosition
   -- Inject a legacy overflow range and user scroll to exercise preservation.
@@ -337,7 +341,8 @@ local ok,err=pcall(function()
  if figmaExpected then
   assert(panel:WaitForChild('ClueAnswerPanel').Visible,'missing answer panel')
   local decor=gui.Parent.NativeShopDecorLayer.NativeShopDecor
-  assert(not decor.DecorWindow.Visible and not decor.DecorShelf.Visible,'board and answers must not overlap decoration')
+  assert(not decor.DecorWindow.Visible or not overlaps(decor.DecorWindow,gui.ClueBoard),'window must stay outside board')
+  assert(not decor.DecorShelf.Visible or not overlaps(decor.DecorShelf,panel.ClueAnswerPanel),'shelf must stay outside answers')
   local answer=panel:FindFirstChild('Answer2',true)
   assert(answer and answer.AbsoluteSize.X>=44 and answer.AbsoluteSize.Y>=44,'answer hit area too small')
   assert(panel:WaitForChild('FigmaPrice').Visible,'price is inaccessible while selecting a clue')

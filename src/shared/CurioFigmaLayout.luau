@@ -18,7 +18,7 @@ end
 -- Decorations are optional and must never sit behind active controls or text.
 -- Pass the adjusted plan after accounting for the stage's actual clip edge.
 function Layout.decorations(plan, choosing)
-	local occupied = {plan.clueBoard, plan.clueTitle, plan.bubble, plan.balance, plan.itemReference}
+	local occupied = {plan.clueBoard, plan.clueTitle, plan.bubble, plan.balance, plan.itemReference, plan.priceHit, plan.scrollCue}
 	if choosing then
 		table.insert(occupied, plan.priceHit)
 		table.insert(occupied, rect(plan.answerPanel.x, plan.answerPanel.y, plan.answerPanel.width,
@@ -33,6 +33,9 @@ function Layout.decorations(plan, choosing)
 			if overlaps(decoration, area) then visible[key] = false break end
 		end
 	end
+	-- Keep the small shelf in preference to the lamp if the two share the only
+	-- available corner; they must not visually overlap each other either.
+	if visible.shelf and visible.lamp and overlaps(plan.decorShelf, plan.decorLamp) then visible.lamp = false end
 	return visible
 end
 
@@ -70,6 +73,7 @@ function Layout.plan(width, height, measurements)
 	return {
 		clueBoard = rect(14, 70, 99, 122),
 		clueTitle = rect(27, 58, 72, 27),
+		scrollCue = rect(14, 201, 99, math.min(44, math.max(0, height - 55 - 201))),
 		bubble = rect(width / 2 + 70, 14, 110, 30),
 		balance = rect(width - 79, 12, 65, 27),
 		priceFace = rect(14, height - 51, 86, 36),
@@ -79,8 +83,8 @@ function Layout.plan(width, height, measurements)
 		answerContentHeight = contentHeight,
 		answerMaxScroll = math.max(0, contentHeight - panel.height),
 		-- Native approximations remain outside the interactive item region.
-		decorWindow = rect(6, 48, 120, 150),
-		decorShelf = rect(width - 126, 48, 118, 150),
+		decorWindow = rect(14, height - 88, 90, 24),
+		decorShelf = rect(width - 126, height - 32, 118, 24),
 		decorLamp = rect(width - 76, height - 62, 50, 52),
 		-- Reference regions only: actual 3D projection must be checked in Studio.
 		customerReference = rect(width / 2 - 45, 20 * sceneScale, 90, 105 * sceneScale),
