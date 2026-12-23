@@ -313,6 +313,9 @@ local function compactVisual(node, label, accent)
 		rim.Name, rim.Color, rim.Thickness, rim.Transparency = "ToolRim", palette.wood, 1, 0.35
 		rim.ApplyStrokeMode, rim.Parent = Enum.ApplyStrokeMode.Border, face
 	end
+	if figma and figma.installToolHint and (node.Name == "MarkTool" or node.Name == "RepairTool") then
+		figma.installToolHint(node)
+	end
 end
 local function compactAnswer(node, hasSymbols)
 	node:SetAttribute("CompactVisual", true)
@@ -327,6 +330,45 @@ local function compactAnswer(node, hasSymbols)
 	face.BackgroundColor3 = palette.cream
 	face.ZIndex = node.ZIndex + 1
 	rounded(face)
+end
+
+-- The full TextButton.Text remains the action name. This small, noninteractive
+-- hint appears only on selection or hover and never claims focus or scroll.
+if figma then
+figma.refreshToolHint = function()
+	if figma.focusedToolHint and not figma.focusedToolHint.node.Parent then figma.focusedToolHint = nil end
+	if figma.hoveredToolHint and not figma.hoveredToolHint.node.Parent then figma.hoveredToolHint = nil end
+	local candidate = figma.focusedToolHint or figma.hoveredToolHint
+	if figma.activeToolHint then
+		if figma.activeToolHint.Parent then figma.activeToolHint.Visible = false end
+		figma.activeToolHint = nil
+	end
+	if candidate and figma.canShowToolHint and figma.canShowToolHint(candidate.node) then
+		candidate.hint.Visible = true
+		figma.activeToolHint = candidate.hint
+	end
+end
+figma.installToolHint = function(node)
+	local hint = textLabel(node, "ToolHint", node.Text)
+	hint.AnchorPoint = Vector2.new(1, 0.5)
+	hint.Position = UDim2.new(0, -4, 0.5, 0)
+	hint.Size = UDim2.fromOffset(68, 36)
+	hint.TextSize, hint.ZIndex = 11, 12
+	hint.BackgroundTransparency, hint.BackgroundColor3 = 0, palette.cream
+	hint.Active, hint.Selectable, hint.Visible = false, false, false
+	rounded(hint, 6)
+	local candidate = {node = node, hint = hint}
+	node.SelectionGained:Connect(function() figma.focusedToolHint = candidate figma.refreshToolHint() end)
+	node.SelectionLost:Connect(function()
+		if figma.focusedToolHint == candidate then figma.focusedToolHint = nil end
+		figma.refreshToolHint()
+	end)
+	node.MouseEnter:Connect(function() figma.hoveredToolHint = candidate figma.refreshToolHint() end)
+	node.MouseLeave:Connect(function()
+		if figma.hoveredToolHint == candidate then figma.hoveredToolHint = nil end
+		figma.refreshToolHint()
+	end)
+end
 end
 
 local start = makeButton(gui, "OpenAppraisal", "물건 살펴보기", function() end)
@@ -759,6 +801,12 @@ customerBubble.Visible = false
 customerBubble.ZIndex = 10
 rounded(customerBubble)
 local feedback, feedbackText, syncFeedbackVisibility, resizeFeedback
+figma.canShowToolHint = function(node)
+	return figma.mode and stage.Visible and state and state.phase == "inspect" and not selectedClue
+		and not helpReading and not pending and not recovering and statusMessage == ""
+		and not (feedback and feedback.Visible) and node.Parent and node.Visible and node.Active and node.Selectable
+		and node:IsDescendantOf(stage) and true or false
+end
 local function compactClueHeader()
 	if not viewportMeasure or not state or state.phase ~= "inspect" or not stage.Visible or pending or recovering then return nil end
 	local size = viewportMeasure.AbsoluteSize
@@ -858,6 +906,7 @@ updateHeaderNotice = function()
 	scrollHint.Visible = stage.Visible and not recovering and not (feedback and feedback.Visible)
 		and (pending or statusMessage ~= "" or (state and state.phase == "inspect" and not compactLeft) or (not showFigma and stage.CanvasSize.Y.Offset > stage.AbsoluteSize.Y))
 	if resizeFeedback then resizeFeedback() end
+	if figma and figma.refreshToolHint then figma.refreshToolHint() end
 end
 local purse = textLabel(stage, "Money", "")
 purse.AnchorPoint = Vector2.new(1, 0)

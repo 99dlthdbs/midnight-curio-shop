@@ -58,6 +58,14 @@ for _, dimensions in {{565, 338}, {677, 338}, {565, 280}, {677, 280}, {565, 260}
 				for index, button in plan.tools do
 					assert(inside(button, width, height) and button.width >= 44 and button.height >= 44)
 					if index > 1 then assert(not overlap(button, plan.tools[index - 1])) end
+					if index > 1 then
+						local hint = {x = button.x - 72, y = button.y + 4, width = 68, height = 36}
+						assert(inside(hint, width, height) and not overlap(hint, plan.itemReference) and not overlap(hint, plan.customerReference), "tool explanation stays outside the scene")
+						for _, target in plan.tools do assert(not overlap(hint, target), "tool explanation stays outside hit targets") end
+						for key, decoration in {window = plan.decorWindow, shelf = plan.decorShelf, lamp = plan.decorLamp, side = plan.decorSide} do
+							if Layout.decorations(plan, false)[key] then assert(not overlap(hint, decoration), "tool explanation stays outside visible decor") end
+						end
+					end
 				end
 				local maxScroll = plan.answerMaxScroll
 				for index, answer in plan.answers do

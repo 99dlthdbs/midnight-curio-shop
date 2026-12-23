@@ -264,6 +264,26 @@ local ok,err=pcall(function()
    assert(tool and tool.AbsoluteSize.X>=44 and tool.AbsoluteSize.Y>=44 and face and face:FindFirstChild('ToolRim') and face:FindFirstChild('NativeIcon'), 'native icon or hit target missing: '..name)
    assert(tool.Text~='' and face.Text=='', 'default tool is an icon with a full button name: '..name)
   end
+  do
+   local service=game:GetService('GuiService')
+   local before=panel.CanvasPosition
+   local preview=gui:FindFirstChild('ItemPreview',true)
+   local mark,repair=panel:FindFirstChild('MarkTool',true),panel:FindFirstChild('RepairTool',true)
+   service.SelectedObject=mark
+   task.wait(.2)
+   local hint=mark:FindFirstChild('ToolHint')
+   assert(hint and hint.Visible and hint.Text==mark.Text and not hint.Active and not hint.Selectable,'mark focus explanation missing')
+   assert(not overlaps(hint,preview) and not overlaps(hint,mark) and not overlaps(hint,repair),'mark explanation covers scene or controls')
+   local measured=game:GetService('TextService'):GetTextSize(hint.Text,hint.TextSize,hint.Font,Vector2.new(hint.AbsoluteSize.X,10000))
+   assert(measured.Y<=hint.AbsoluteSize.Y,'mark explanation is truncated')
+   service.SelectedObject=repair
+   task.wait(.2)
+   assert(not hint.Visible and repair.ToolHint.Visible and repair.ToolHint.Text==repair.Text,'repair focus explanation missing or stale')
+   assert(panel.CanvasPosition==before,'focus explanation changed the user scroll')
+   service.SelectedObject=nil
+   task.wait(.2)
+   assert(not repair.ToolHint.Visible,'explanation persisted after focus left')
+  end
   assert(gui.CloseAppraisal:FindFirstChild('NativeIcon') and gui.CloseAppraisal.Text=='가게','back icon or label missing')
   assert(gui.AppraisalHelp.CompactFace:FindFirstChild('NativeIcon'),'help icon missing')
   local boardIcons=0
