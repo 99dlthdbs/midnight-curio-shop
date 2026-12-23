@@ -269,6 +269,7 @@ local ok,err=pcall(function()
   local boardIcons=0
   for _, child in gui.ClueBoard:GetChildren() do if child.Name=='NativeIcon' then boardIcons+=1 end end
   assert(boardIcons==3 and gui.ClueBoard.MarkMissing.Visible and not gui.ClueBoard.MarkFound.Visible,'clue, story, or missing-state shapes missing')
+  assert(not gui.ClueBoard:FindFirstChild('MarkName') and not gui.ClueBoard:FindFirstChild('RepairName'),'repeated clue labels should not appear on the board')
   local decorScreen=gui.Parent:WaitForChild('NativeShopDecorLayer',10)
   local decor=decorScreen:WaitForChild('NativeShopDecor',10)
   assert(decor.Visible and decorScreen.DisplayOrder<gui.DisplayOrder,'native decor must stay behind controls')
@@ -292,6 +293,7 @@ local ok,err=pcall(function()
   click(gui:WaitForChild('ClueStory'))
   local info=gui:WaitForChild('PriceHelpPanel')
   assert(info.Visible and info.Text.Text:find('표시 공개 +20코인',1,true),'price and story information unavailable')
+  assert(info.Text.Text:find('이름표는 표시',1,true) and info.Text.Text:find('렌치는 자국',1,true) and info.Text.Text:find('표시 아직 못 찾음',1,true),'icon meanings and state must remain available in words')
   assert(gui.AppraisalHelp.CompactFace.CloseIcon.Visible and not gui.AppraisalHelp.CompactFace.NativeIcon.Visible,'help must show the close icon')
   local preview=gui:FindFirstChild('ItemPreview',true)
   local previewPosition,stagePosition=preview.AbsolutePosition,panel.CanvasPosition
