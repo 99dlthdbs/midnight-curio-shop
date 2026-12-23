@@ -249,6 +249,7 @@ local ok,err=pcall(function()
   local decor=decorScreen:WaitForChild('NativeShopDecor',10)
   assert(decor.Visible and decorScreen.DisplayOrder<gui.DisplayOrder,'native decor must stay behind controls')
   for _,name in {'DecorWindow','DecorShelf','DecorLamp'} do assert(decor:FindFirstChild(name),'missing native decor '..name) end
+  assert(not decor.DecorWindow.Visible and not decor.DecorShelf.Visible,'board and tools must not overlap decoration')
   for _,node in decor:GetDescendants() do
    if node:IsA('GuiObject') then assert(not node.Active and not node.Selectable,'decor must not intercept input') end
   end
@@ -335,6 +336,8 @@ local ok,err=pcall(function()
  end
  if figmaExpected then
   assert(panel:WaitForChild('ClueAnswerPanel').Visible,'missing answer panel')
+  local decor=gui.Parent.NativeShopDecorLayer.NativeShopDecor
+  assert(not decor.DecorWindow.Visible and not decor.DecorShelf.Visible,'board and answers must not overlap decoration')
   local answer=panel:FindFirstChild('Answer2',true)
   assert(answer and answer.AbsoluteSize.X>=44 and answer.AbsoluteSize.Y>=44,'answer hit area too small')
   assert(panel:WaitForChild('FigmaPrice').Visible,'price is inaccessible while selecting a clue')
@@ -348,7 +351,7 @@ local ok,err=pcall(function()
  assert(gui:FindFirstChild('ItemPreview',true):FindFirstChildWhichIsA('Model').Mark1.Transparency==0,'discovered music mark must remain visible')
  assert(notice.Visible and notice.Text.Text=='★ 표시 발견!', 'discovery feedback missing')
  assert(gui:FindFirstChild('FoundClues',true).Visible, 'discovery not shown')
- if figmaExpected then assert(gui.ClueBoard.MarkStatus.Text:find('찾았어요',1,true),'confirmed clue not shown on board') end
+ if figmaExpected then assert(gui.ClueBoard.MarkStatus.Text:find('찾음',1,true),'confirmed clue not shown on board') end
  action('MarkTool'); assert(getState().disclosed.mark, 'mark not shared')
  action('RepairTool')
  assert(gui:FindFirstChild('ItemPreview',true):FindFirstChildWhichIsA('Model').RepairMark1.Transparency==0,'music repair must be observable while choosing')

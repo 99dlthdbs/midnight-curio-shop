@@ -468,6 +468,11 @@ figma.board.Visible = false
 figma.board.ZIndex = 8
 figma.board.Parent = gui
 rounded(figma.board, 8)
+do
+	local rim = Instance.new("UIStroke")
+	rim.Color, rim.Thickness, rim.Transparency = Color3.fromRGB(194, 147, 75), 1, 0.25
+	rim.Parent = figma.board
+end
 figma.title = textLabel(gui, "ClueBoardTitle", "단서")
 figma.title.Position = UDim2.fromOffset(27, 58)
 figma.title.Size = UDim2.fromOffset(72, 27)
@@ -490,7 +495,7 @@ figma.repair.Size = UDim2.fromOffset(83, 27)
 figma.repair.TextSize = 11
 figma.repair.TextXAlignment = Enum.TextXAlignment.Left
 figma.repair.ZIndex = 9
-figma.story = textLabel(figma.board, "StoryStatus", "사연·가격\n들어보기")
+figma.story = textLabel(figma.board, "StoryStatus", "사연·가격\n보기")
 figma.story.Position = UDim2.fromOffset(8, 75)
 figma.story.Size = UDim2.fromOffset(83, 30)
 figma.story.TextSize = 11
@@ -687,8 +692,8 @@ updateHeaderNotice = function()
 		figma.scrollCue.Text = cueHeight < 40 and "아래로 더 보기" or "아래로 밀면\n더 볼 수 있어요"
 		figma.scrollCue.Visible = boardVisible and cueHeight >= 20 and stage.CanvasSize.Y.Offset > stage.AbsoluteSize.Y
 		local discovered = state and state.discovered or {}
-		figma.mark.Text = discovered.mark and "표시\n찾았어요" or "표시\n아직 못 찾음"
-		figma.repair.Text = discovered.repair and "자국\n찾았어요" or "자국\n아직 못 찾음"
+		figma.mark.Text = discovered.mark and "표시  찾음" or "표시  아직"
+		figma.repair.Text = discovered.repair and "자국  찾음" or "자국  아직"
 		local money = state and state.money
 		figma.balance.Text = type(money) == "number" and (tostring(money) .. "코인") or "잔액 확인 중"
 		local moneyWidth = TextService:GetTextSize(figma.balance.Text, figma.balance.TextSize, figma.balance.Font, Vector2.new(1000, 1000)).X
@@ -1611,9 +1616,11 @@ figma.reflow = function(width, height, purseHeight, speechWidth, speechHeight)
 	figma.mode = true
 	figma.layoutPending = false
 	if figma.decor then
+		local visible = figma.layout.decorations(plan, selectedClue ~= nil)
 		for key, bounds in {window = plan.decorWindow, shelf = plan.decorShelf, lamp = plan.decorLamp} do
 			figma.decor[key].Position = UDim2.fromOffset(bounds.x, bounds.y)
 			figma.decor[key].Size = UDim2.fromOffset(bounds.width, bounds.height)
+			figma.decor[key].Visible = visible[key]
 		end
 	end
 	if layout.Parent then layout.Parent = nil end

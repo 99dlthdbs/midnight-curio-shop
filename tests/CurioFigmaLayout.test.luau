@@ -32,6 +32,20 @@ for _, dimensions in {{565, 338}, {677, 338}, {565, 280}, {677, 280}, {565, 260}
 					assert(inside(decoration, width, height), "decoration stays inside the GUI safe area")
 					assert(not overlap(decoration, plan.itemReference), "decoration cannot cover the item")
 				end
+				for _, choosing in {false, true} do
+					local visible = Layout.decorations(plan, choosing)
+					assert(not visible.window and not visible.shelf, "decoration must not sit behind the board or right controls")
+					local occupied = {plan.clueBoard, plan.clueTitle, plan.bubble, plan.balance, plan.itemReference}
+					if choosing then
+						table.insert(occupied, plan.priceHit)
+						table.insert(occupied, {x = plan.answerPanel.x, y = plan.answerPanel.y, width = plan.answerPanel.width, height = math.max(plan.answerPanel.height, plan.answerContentHeight)})
+					else
+						for _, tool in plan.tools do table.insert(occupied, tool) end
+					end
+					for key, decoration in {window = plan.decorWindow, shelf = plan.decorShelf, lamp = plan.decorLamp} do
+						if visible[key] then for _, area in occupied do assert(not overlap(decoration, area), item .. " " .. clue .. " " .. key) end end
+					end
+				end
 				assert(not overlap(plan.bubble, plan.customerReference) and not overlap(plan.balance, plan.bubble))
 				for index, button in plan.tools do
 					assert(inside(button, width, height) and button.width >= 44 and button.height >= 44)

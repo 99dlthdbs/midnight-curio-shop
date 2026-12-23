@@ -48,6 +48,7 @@ for _, dimensions in {{565, 338, 60}, {677, 338, 60}, {565, 280, 60}, {677, 280,
 			local plan = assert(FigmaLayout.plan(width, safeHeight, {questionHeight = 14, answerHeights = {44, 44, 44}}))
 			assert(figma.decor.window.Position.X.Offset == plan.decorWindow.x and figma.decor.shelf.Position.X.Offset == plan.decorShelf.x)
 			assert(figma.decor.lamp.Position.Y.Offset == plan.decorLamp.y, "decor uses the safe area without changing user scroll")
+			assert(not figma.decor.window.Visible and not figma.decor.shelf.Visible, "board and tools have no decoration behind them")
 			assert(e.preview.Parent == e.gui and e.preview.Position.X.Offset == width / 2 and math.abs(e.preview.Position.Y.Offset - math.max(plan.itemReference.y, stageTop)) < 0.001)
 			for _, node in figma.detailsNodes do assert(node.Parent == e.helpPanel, "details use the independent pane") end
 			assert(e.preview.Size.X.Offset == plan.itemReference.width and math.abs(e.preview.Size.Y.Offset - plan.itemReference.height) < 0.001)
@@ -64,6 +65,7 @@ for _, dimensions in {{565, 338, 60}, {677, 338, 60}, {565, 280, 60}, {677, 280,
 			children = {inspect, a, b, c}
 			run()
 			assert(figma.mode and not figma.layoutPending and not inspect.Visible and figma.answerPanel.Visible and figma.price.Visible and stage.CanvasPosition.Y == 37)
+			assert(not figma.decor.window.Visible and not figma.decor.shelf.Visible, "board and answers have no decoration behind them")
 			assert(e.tip.Parent == stage and e.preview.Parent == e.gui and e.speech.Parent == e.helpPanel, "question stays accessible and scene remains fixed")
 			assert(e.tip.BackgroundTransparency == 1 and e.tip.TextColor3 == "ink", "question uses its answer-panel background")
 			assert(figma.price.Position.X.Offset == 14 and figma.price.Position.Y.Offset == math.max(safeHeight - 55, stageTop) - stageTop and figma.price.Size.Y.Offset == 44)
@@ -150,7 +152,7 @@ do
 	assert(e.customerBubble.Visible and figma.scrollCue.Visible and not e.help.Visible)
 	e.state.discovered.mark = true
 	update()
-	assert(figma.mark.Text:find("찾았어요", 1, true) and e.customerBubble.Text:find("가격·사연", 1, true))
+	assert(figma.mark.Text:find("찾음", 1, true) and e.customerBubble.Text:find("가격·사연", 1, true))
 	stage.CanvasPosition.Y = 150
 	update()
 	assert(not figma.board.Visible and not figma.storyButton.Visible and not figma.decor.root.Visible and e.help.Visible and not figma.balance.Visible,

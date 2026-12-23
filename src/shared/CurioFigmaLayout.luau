@@ -10,6 +10,32 @@ local function validHeight(value)
 	return type(value) == "number" and value == value and value >= 0 and value < math.huge
 end
 
+local function overlaps(a, b)
+	return a.x < b.x + b.width and b.x < a.x + a.width
+		and a.y < b.y + b.height and b.y < a.y + a.height
+end
+
+-- Decorations are optional and must never sit behind active controls or text.
+-- Pass the adjusted plan after accounting for the stage's actual clip edge.
+function Layout.decorations(plan, choosing)
+	local occupied = {plan.clueBoard, plan.clueTitle, plan.bubble, plan.balance, plan.itemReference}
+	if choosing then
+		table.insert(occupied, plan.priceHit)
+		table.insert(occupied, rect(plan.answerPanel.x, plan.answerPanel.y, plan.answerPanel.width,
+			math.max(plan.answerPanel.height, plan.answerContentHeight)))
+	else
+		for _, tool in plan.tools do table.insert(occupied, tool) end
+	end
+	local visible = {}
+	for key, decoration in {window = plan.decorWindow, shelf = plan.decorShelf, lamp = plan.decorLamp} do
+		visible[key] = true
+		for _, area in occupied do
+			if overlaps(decoration, area) then visible[key] = false break end
+		end
+	end
+	return visible
+end
+
 -- Dimensions are the actual GUI safe area, not the physical device resolution.
 -- Heights must come from measuring the current question and answer text at the
 -- displayed width, including any symbol space and padding. No answer or game
