@@ -156,6 +156,20 @@ local ok,err=pcall(function()
   assert(hairTop>=2, item..' hair clips top: '..tostring(hairTop))
   assert(headBottom+8<=preview.AbsolutePosition.Y+inset.Y, item..' face is too close to preview: '..tostring(headBottom))
   assert(torsoBottom<=preview.AbsolutePosition.Y+inset.Y, item..' upper torso overlaps preview: '..tostring(torsoBottom))
+	 local window=gui.Parent.NativeShopDecorLayer.NativeShopDecor.DecorWindow
+	 if window.Visible then
+	  for _,part in {workspace.Customer.Head,workspace.Customer.Hair} do
+	   local mesh=part:FindFirstChildWhichIsA('SpecialMesh')
+	   local scale=mesh and mesh.Scale or Vector3.one
+	   local size=Vector3.new(part.Size.X*scale.X,part.Size.Y*scale.Y,part.Size.Z*scale.Z)
+	   local left=math.huge
+	   for _,x in {-1,1} do for _,y in {-1,1} do for _,z in {-1,1} do
+	    local point=camera:WorldToViewportPoint(part.CFrame:PointToWorldSpace(Vector3.new(x*size.X/2,y*size.Y/2,z*size.Z/2)))
+	    left=math.min(left,point.X)
+	   end end end
+	   assert(window.AbsolutePosition.X+window.AbsoluteSize.X+inset.X<=left,item..' night window covers customer')
+	  end
+	 end
   print('CURIO_SCENE_BOUNDS',item,hairTop,torsoBottom,preview.AbsolutePosition,preview.AbsoluteSize,inset)
   local model=preview:FindFirstChildWhichIsA('Model')
   local itemCamera=preview.CurrentCamera
@@ -258,6 +272,7 @@ local ok,err=pcall(function()
   local decorScreen=gui.Parent:WaitForChild('NativeShopDecorLayer',10)
   local decor=decorScreen:WaitForChild('NativeShopDecor',10)
   assert(decor.Visible and decorScreen.DisplayOrder<gui.DisplayOrder,'native decor must stay behind controls')
+	  assert(decor.DecorWindow.Visible and decor.DecorWindow.AbsoluteSize.X>=100 and decor.DecorWindow.NightPane:FindFirstChild('Moon') and decor.DecorWindow.NightPane:FindFirstChild('NightLight1'),'recognizable night window missing')
   for _,name in {'DecorWindow','DecorShelf','DecorLamp','DecorSideWindow'} do assert(decor:FindFirstChild(name),'missing native decor '..name) end
   assert(decor.DecorSideWindow.Visible and not overlaps(decor.DecorSideWindow,gui.ClueBoard) and not overlaps(decor.DecorSideWindow,gui:FindFirstChild('ItemPreview',true)),'side window must stay outside board and item')
   assert(decor.DecorShelf.Visible and (not decor.DecorWindow.Visible or not overlaps(decor.DecorWindow,gui.ClueBoard)),'small decor should fit outside board and tools')
@@ -287,7 +302,8 @@ local ok,err=pcall(function()
   info.CanvasPosition=Vector2.new(0,readingOffset)
   task.wait(.2)
   assert(preview.AbsolutePosition==previewPosition and panel.CanvasPosition==stagePosition,'information scroll moved the scene')
-  assert(not decor.Visible,'decor must leave the help reading area')
+  assert(decor.Visible and decor.DecorWindow.Visible and not decor.DecorSideWindow.Visible,'only safe decor should remain during reading')
+  assert(not overlaps(decor.DecorWindow,info) and not overlaps(decor.DecorWindow,preview),'night window must not cover information or item')
   click(gui:WaitForChild('AppraisalHelp'))
   assert(not info.Visible,'could not close price and story information')
   assert(not gui.AppraisalHelp.CompactFace.CloseIcon.Visible and gui.AppraisalHelp.CompactFace.NativeIcon.Visible,'help must restore the book icon')
@@ -356,7 +372,7 @@ local ok,err=pcall(function()
   assert(answer and answer.AbsoluteSize.X>=44 and answer.AbsoluteSize.Y>=44,'answer hit area too small')
   assert(panel:WaitForChild('FigmaPrice').Visible,'price is inaccessible while selecting a clue')
   assert(panel.FigmaPrice.CompactFace:FindFirstChild('NativeIcon'),'price icon missing')
-  assert(panel.FigmaPrice.CompactFace.NativeIcon:FindFirstChild('CoinRim') and panel.FigmaPrice.CompactFace.NativeIcon:FindFirstChild('WonBar'),'price coin or embossed mark missing')
+  assert(panel.FigmaPrice.CompactFace.NativeIcon:FindFirstChild('CoinRim') and panel.FigmaPrice.CompactFace.NativeIcon:FindFirstChild('CoinMoon'),'price coin or game emblem missing')
  end
  action('Answer2')
  assert(getState().appraisalMistakes==1 and not getState().discovered.mark, 'wrong answer not recorded')

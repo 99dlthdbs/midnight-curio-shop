@@ -256,11 +256,9 @@ figma.drawIcon = function(parent, kind)
 		holder.Size = UDim2.fromOffset(22, 22)
 		piece("CoinRim", 1, 1, 20, 20, palette.wood, 0, 10)
 		piece("CoinFace", 3, 3, 16, 16, palette.gold, 0, 8)
-		piece("WonLeft", 5, 6, 2, 8, palette.wood, -15, 1)
-		piece("WonInnerLeft", 8, 9, 2, 6, palette.wood, 20, 1)
-		piece("WonInnerRight", 11, 9, 2, 6, palette.wood, -20, 1)
-		piece("WonRight", 14, 6, 2, 8, palette.wood, 15, 1)
-		piece("WonBar", 5, 9, 11, 1, palette.wood, 0, 1)
+		piece("CoinMoon", 6, 5, 10, 10, palette.wood, 0, 5)
+		piece("CoinMoonCut", 9, 3, 9, 9, palette.gold, 0, 5)
+		piece("CoinGlint", 15, 14, 2, 2, palette.cream, 0, 1)
 	elseif kind == "story" then
 		piece("BookCover", 1, 3, 16, 12, palette.wood, 0, 2)
 		piece("BookLeft", 3, 5, 5, 8, palette.cream, 0, 1)
@@ -498,10 +496,12 @@ do
 	do
 		local pane = piece(figma.decor.window, "NightPane", UDim2.fromOffset(3, 3), UDim2.new(1, -6, 1, -6), Color3.fromRGB(24, 52, 59), 2)
 		rounded(pane, 4)
-		local moon = piece(pane, "Moon", UDim2.fromOffset(12, 4), UDim2.fromOffset(10, 10), Color3.fromRGB(244, 221, 160), 3)
-		rounded(moon, 5)
-		for index, x in {34, 48, 62} do
-			local star = piece(pane, "NightLight" .. index, UDim2.fromOffset(x, 6), UDim2.fromOffset(3, 3), Color3.fromRGB(242, 211, 146), 3)
+		local moon = piece(pane, "Moon", UDim2.fromOffset(12, 6), UDim2.fromOffset(14, 14), Color3.fromRGB(244, 221, 160), 3)
+		rounded(moon, 7)
+		local shadow = piece(pane, "MoonCutout", UDim2.fromOffset(18, 3), UDim2.fromOffset(12, 12), Color3.fromRGB(24, 52, 59), 4)
+		rounded(shadow, 6)
+		for index, x in {43, 60, 78} do
+			local star = piece(pane, "NightLight" .. index, UDim2.fromOffset(x, index == 2 and 16 or 7), UDim2.fromOffset(4, 4), Color3.fromRGB(242, 211, 146), 3)
 			rounded(star, 2)
 		end
 	end
@@ -782,7 +782,7 @@ updateHeaderNotice = function()
 	if figma and figma.board then
 		local detailsTop = figma.detailsTop and stage.AbsolutePosition.Y + figma.detailsTop - stage.CanvasPosition.Y or math.huge
 		local boardVisible = showFigma and not helpReading and detailsTop >= 192
-		if figma.decor then figma.decor.root.Visible = boardVisible end
+		if figma.decor then figma.decor.root.Visible = showFigma and (boardVisible or helpReading) end
 		figma.board.Visible = boardVisible
 		figma.title.Visible = boardVisible
 		figma.storyButton.Visible = boardVisible
@@ -1736,7 +1736,9 @@ figma.reflow = function(width, height, purseHeight, speechWidth, speechHeight)
 	figma.layoutPending = false
 	if figma.decor then
 		local visible = figma.layout.decorations(plan, selectedClue ~= nil)
-		visible.side = visible.side and plan.decorSide.y + plan.decorSide.height <= safe.Y
+		-- The information pane occupies the left edge; the header window stays
+		-- above it, while the narrow side strip must leave the reading area.
+		visible.side = visible.side and not helpReading and plan.decorSide.y + plan.decorSide.height <= safe.Y
 		for key, bounds in {window = plan.decorWindow, shelf = plan.decorShelf, lamp = plan.decorLamp, side = plan.decorSide} do
 			figma.decor[key].Position = UDim2.fromOffset(bounds.x, bounds.y)
 			figma.decor[key].Size = UDim2.fromOffset(bounds.width, bounds.height)

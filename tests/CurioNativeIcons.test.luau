@@ -26,7 +26,7 @@ for _, kind in {'inspect','mark','repair','price','story','back','missing','foun
  end
  if kind == 'missing' then assert(created[2].Name == 'EmptyRing' and created[3].Name == 'RingCenter') end
  if kind == 'found' then assert(created[2].Name == 'CheckShort' and created[3].Name == 'CheckLong') end
- if kind == 'price' then assert(holder.Size.x == 22 and created[2].Name == 'CoinRim' and created[3].Name == 'CoinFace' and created[8].Name == 'WonBar', 'price uses one larger coin with a currency mark') end
+ if kind == 'price' then assert(holder.Size.x == 22 and created[2].Name == 'CoinRim' and created[3].Name == 'CoinFace' and created[4].Name == 'CoinMoon' and created[5].Name == 'CoinMoonCut', 'price uses the game moon emblem rather than a real currency symbol') end
  if kind == 'close' then assert(created[2].Name == 'CloseSlash' and created[3].Name == 'CloseBackslash', 'close has a distinct crossed shape') end
 end
 do

@@ -39,8 +39,8 @@ for _, dimensions in {{565, 338, 60}, {677, 338, 60}, {565, 280, 60}, {677, 280,
 			e.found.Visible = false
 			figma.decline = e.decline
 			figma.detailsNodes = {e.purse, e.speech, e.decline, e.found, e.tip}
-			local run, setClue, getPositions = luau.load(source:sub(first, last - 1)
-				.. "\nreturn reflow, function(value) selectedClue = value end, function() return positions end", {environment = e})()
+			local run, setClue, getPositions, setHelp = luau.load(source:sub(first, last - 1)
+				.. "\nreturn reflow, function(value) selectedClue = value end, function() return positions end, function(value) helpReading = value end", {environment = e})()
 			run()
 			assert(figma.mode and inspect.Visible and not figma.answerPanel.Visible and not figma.price.Visible and e.layout.Parent == nil and actions.ZIndex == 2)
 			assert(e.tip.TextColor3 == "ink" and e.tip.BackgroundColor3 == "cream" and e.tip.BackgroundTransparency == 0, "details remain legible over the 3D scene")
@@ -66,6 +66,12 @@ for _, dimensions in {{565, 338, 60}, {677, 338, 60}, {565, 280, 60}, {677, 280,
 			children = {inspect, a, b, c}
 			run()
 			assert(figma.mode and not figma.layoutPending and not inspect.Visible and figma.answerPanel.Visible and figma.price.Visible and stage.CanvasPosition.Y == 37)
+			setHelp(true)
+			run()
+			assert(figma.decor.window.Visible and not figma.decor.side.Visible and stage.CanvasPosition.Y == 37,
+				"information keeps the header window but clears the reading area without scrolling")
+			setHelp(false)
+			run()
 			if safeHeight == 338 and stageTop == 60 then
 				assert(figma.decor.window.Visible and figma.decor.shelf.Visible, "compact decor fits beside the measured answers")
 			end
@@ -167,7 +173,8 @@ do
 		"the board leaves the reading area while help remains accessible")
 	stage.CanvasPosition.Y = 0
 	setHelp(true) update()
-	assert(not figma.board.Visible and not figma.storyButton.Visible and not figma.decor.root.Visible and e.help.Visible and not figma.balance.Visible)
+	assert(not figma.board.Visible and not figma.storyButton.Visible and figma.decor.root.Visible and e.help.Visible and not figma.balance.Visible,
+		"the header window remains while the information pane is open")
 	setHelp(false) setBusy(true, false) update()
 	assert(not figma.board.Visible and not figma.storyButton.Visible and not figma.balance.Visible)
 	setBusy(false, true) update()

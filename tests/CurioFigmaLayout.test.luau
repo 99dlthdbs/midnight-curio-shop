@@ -34,6 +34,10 @@ for _, dimensions in {{565, 338}, {677, 338}, {565, 280}, {677, 280}, {565, 260}
 				end
 				for _, choosing in {false, true} do
 					local visible = Layout.decorations(plan, choosing)
+					local help = {x = 12, y = 64, width = math.clamp(width * 0.2, 108, 160), height = height - 64}
+					local back = {x = 14, y = 12, width = 88, height = 44}
+					assert(visible.window and plan.decorWindow.width >= 100 and not overlap(plan.decorWindow, help), "a readable night window stays outside the information pane")
+					assert(not overlap(plan.decorWindow, back), "the night window stays outside the back control")
 					if height == 338 and heights[2] == 44 then assert(visible.window and visible.shelf, "compact decor fits at normal height") end
 					if height == 280 and heights[2] == 44 then assert(visible.shelf, "the shelf has a separate corner in the measured safe area") end
 					assert(visible.side and plan.decorSide.width >= 14, "a narrow night window fits beside the board")

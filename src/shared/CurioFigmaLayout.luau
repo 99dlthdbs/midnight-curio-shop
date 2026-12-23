@@ -83,7 +83,9 @@ function Layout.plan(width, height, measurements)
 		answerContentHeight = contentHeight,
 		answerMaxScroll = math.max(0, contentHeight - panel.height),
 		-- Native approximations remain outside the interactive item region.
-		decorWindow = rect(14, height - 88, 90, 24),
+		-- Header gap between the back control and the customer is also clear
+		-- when the information pane opens below the header.
+		decorWindow = rect(116, 14, 100, 36),
 		decorShelf = rect(width - 126, height - 32, 118, 24),
 		decorLamp = rect(width - 76, height - 62, 50, 52),
 		-- The narrow strip lies between the clue board and the item viewport.
