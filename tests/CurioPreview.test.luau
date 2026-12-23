@@ -24,7 +24,7 @@ assert(compactFace.Text == "표시" and compactRim.Parent == compactFace and com
 	"tool rim must not replace its readable label")
 -- Exercise the real button's activation guard with signal doubles, not engine input.
 local buttonStart = assert(source:find("local function makeButton(", 1, true))
-local buttonEnd = assert(source:find("\nlocal start =", buttonStart, true))
+local buttonEnd = assert(source:find("\n-- Small native shapes", buttonStart, true))
 local activationCallback
 local buttonNode = {
 	Active = true,

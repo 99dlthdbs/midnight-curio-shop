@@ -116,6 +116,7 @@ jobs:
           lune run tests/CurioStoryOpening.test.luau
           lune run tests/CurioKeyboardEntry.test.luau
           lune run tests/CurioPreview.test.luau
+          lune run tests/CurioNativeIcons.test.luau
           lune run tests/CurioRotationMode.test.luau
           lune run tests/CurioRotationWiring.test.luau
           lune run tests/CurioCameraFit.test.luau

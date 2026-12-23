@@ -1338,7 +1338,7 @@ assert(helpEnv.helpPanelText.Text:find("I 위, K 아래, J 왼쪽, L 오른쪽",
 assert(helpFocus == 0)
 assert(helpFace.Text == "닫기")
 showHelp()
-assert(helpEnv.speech.Text == "원래 대사" and helpFace.Text == "가격\n사연" and helpEnv.help.Text == "가격과 손님 이야기")
+assert(helpEnv.speech.Text == "원래 대사" and helpFace.Text == "가격사연" and helpEnv.help.Text == "가격과 손님 이야기")
 showHelp()
 helpEnv.speech.Text = "새 오류 안내"
 dismissHelp()

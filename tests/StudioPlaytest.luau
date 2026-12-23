@@ -247,8 +247,14 @@ local ok,err=pcall(function()
   for _,name in {'InspectTool','MarkTool','RepairTool'} do
    local tool=panel:FindFirstChild(name,true)
    local face=tool and tool:FindFirstChild('CompactFace')
-   assert(tool and tool.AbsoluteSize.X>=44 and tool.AbsoluteSize.Y>=44 and face and face:FindFirstChild('ToolRim'), 'small tool decoration or hit target missing: '..name)
+   assert(tool and tool.AbsoluteSize.X>=44 and tool.AbsoluteSize.Y>=44 and face and face:FindFirstChild('ToolRim') and face:FindFirstChild('NativeIcon'), 'native icon or hit target missing: '..name)
+   assert(tool.Text~='' and face.Text~='', 'tool meaning must remain readable: '..name)
   end
+  assert(gui.CloseAppraisal:FindFirstChild('NativeIcon') and gui.CloseAppraisal.Text=='가게','back icon or label missing')
+  assert(gui.AppraisalHelp.CompactFace:FindFirstChild('NativeIcon'),'help icon missing')
+  local boardIcons=0
+  for _, child in gui.ClueBoard:GetChildren() do if child.Name=='NativeIcon' then boardIcons+=1 end end
+  assert(boardIcons==3,'clue and story icons missing')
   local decorScreen=gui.Parent:WaitForChild('NativeShopDecorLayer',10)
   local decor=decorScreen:WaitForChild('NativeShopDecor',10)
   assert(decor.Visible and decorScreen.DisplayOrder<gui.DisplayOrder,'native decor must stay behind controls')
@@ -346,6 +352,7 @@ local ok,err=pcall(function()
   local answer=panel:FindFirstChild('Answer2',true)
   assert(answer and answer.AbsoluteSize.X>=44 and answer.AbsoluteSize.Y>=44,'answer hit area too small')
   assert(panel:WaitForChild('FigmaPrice').Visible,'price is inaccessible while selecting a clue')
+  assert(panel.FigmaPrice.CompactFace:FindFirstChild('NativeIcon'),'price icon missing')
  end
  action('Answer2')
  assert(getState().appraisalMistakes==1 and not getState().discovered.mark, 'wrong answer not recorded')

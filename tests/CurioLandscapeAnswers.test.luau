@@ -155,7 +155,7 @@ end
 -- the stage is too short for all three rows; it does not change the selection.
 do
     local buttonStart = assert(source:find("local function makeButton(", 1, true))
-    local buttonEnd = assert(source:find("\nlocal function compactVisual(", buttonStart, true))
+    local buttonEnd = assert(source:find("\n-- Small native shapes", buttonStart, true))
     local stage = {Visible = true, AbsolutePosition = {Y = 0}, AbsoluteSize = {Y = 200},
         CanvasPosition = {Y = 200}, CanvasSize = {Y = {Offset = 600}}}
     local selected, recorded

@@ -225,6 +225,46 @@ local function makeButton(parent, name, text, callback)
 	end)
 	return node
 end
+-- Small native shapes avoid font-dependent symbol glyphs and remain non-interactive.
+figma.drawIcon = function(parent, kind)
+	local holder = Instance.new("Frame")
+	holder.Name = "NativeIcon"
+	holder.BackgroundTransparency, holder.BorderSizePixel = 1, 0
+	holder.Active, holder.Selectable, holder.ZIndex = false, false, 11
+	holder.Size, holder.Position = UDim2.fromOffset(18, 18), UDim2.new(0.5, -9, 0, 2)
+	holder.Parent = parent
+	local function piece(name, x, y, w, h, color, rotation, round)
+		local part = Instance.new("Frame")
+		part.Name, part.Position, part.Size = name, UDim2.fromOffset(x, y), UDim2.fromOffset(w, h)
+		part.BackgroundColor3, part.BorderSizePixel = color, 0
+		part.Rotation, part.ZIndex, part.Active, part.Selectable, part.Parent = rotation or 0, 11, false, false, holder
+		if round then rounded(part, round) end
+	end
+	if kind == "inspect" then
+		piece("LensRim", 1, 1, 12, 12, palette.wood, 0, 6)
+		piece("LensGlass", 4, 4, 6, 6, palette.cream, 0, 3)
+		piece("Handle", 11, 12, 6, 3, palette.wood, 45, 1)
+	elseif kind == "mark" then
+		piece("StampBase", 3, 10, 12, 5, palette.teal, 0, 1)
+		piece("StampHandle", 7, 3, 4, 7, palette.wood, 0, 2)
+	elseif kind == "repair" then
+		piece("WrenchHead", 2, 1, 9, 9, palette.wood, 0, 4)
+		piece("WrenchInset", 5, 1, 4, 5, palette.cream, 0, 2)
+		piece("WrenchHandle", 8, 9, 8, 3, palette.wood, 45, 1)
+	elseif kind == "price" then
+		piece("Coin", 2, 2, 14, 14, palette.wood, 0, 7)
+		piece("CoinCenter", 5, 5, 8, 8, palette.gold, 0, 4)
+	elseif kind == "story" then
+		piece("BookCover", 1, 3, 16, 12, palette.wood, 0, 2)
+		piece("BookLeft", 3, 5, 5, 8, palette.cream, 0, 1)
+		piece("BookRight", 10, 5, 5, 8, palette.cream, 0, 1)
+	elseif kind == "back" then
+		piece("ArrowStem", 3, 8, 12, 2, palette.wood, 0, 1)
+		piece("ArrowTop", 2, 5, 7, 2, palette.wood, -45, 1)
+		piece("ArrowBottom", 2, 11, 7, 2, palette.wood, 45, 1)
+	end
+	return holder
+end
 local function compactVisual(node, label, accent)
 	node:SetAttribute("CompactVisual", true)
 	node.BackgroundTransparency = 1
@@ -233,7 +273,16 @@ local function compactVisual(node, label, accent)
 	face.AnchorPoint = Vector2.new(0.5, 0.5)
 	face.Position = UDim2.fromScale(0.5, 0.5)
 	face.Size = UDim2.fromOffset(32, 32)
-	face.TextSize = 12
+	face.TextSize = 10
+	if figma and figma.drawIcon then
+		local kind = ({InspectTool = "inspect", MarkTool = "mark", RepairTool = "repair", Negotiate = "price", FigmaPrice = "price", AppraisalHelp = "story"})[node.Name]
+		if kind then
+			figma.drawIcon(face, kind)
+			face.Text = label:gsub("\n", "")
+			face.TextSize = 9
+			face.TextYAlignment = Enum.TextYAlignment.Bottom
+		end
+	end
 	face.BackgroundTransparency = 0
 	face.BackgroundColor3 = accent and palette.gold or palette.cream
 	face.ZIndex = node.ZIndex + 1
@@ -307,11 +356,12 @@ stage.ScrollBarThickness = 8
 stage.ScrollBarImageColor3 = palette.gold
 stage.Visible = false
 stage.Parent = gui
-local close = makeButton(gui, "CloseAppraisal", "← 가게", function() end)
+local close = makeButton(gui, "CloseAppraisal", "가게", function() end)
 close.Position = UDim2.new(0, 14, 0, 12)
 close.Size = UDim2.fromOffset(88, 44)
 close.ZIndex = 10
 close.Visible = false
+figma.drawIcon(close, "back").Position = UDim2.fromOffset(8, 13)
 local showHelp
 local dismissHelp
 local help = makeButton(gui, "AppraisalHelp", "가격과 손님 이야기", function() if showHelp then showHelp() end end)
@@ -474,23 +524,26 @@ figma.title.Visible = false
 figma.title.ZIndex = 9
 rounded(figma.title, 9)
 figma.mark = textLabel(figma.board, "MarkStatus", "")
-figma.mark.Position = UDim2.fromOffset(8, 14)
-figma.mark.Size = UDim2.fromOffset(83, 27)
+figma.mark.Position = UDim2.fromOffset(25, 14)
+figma.mark.Size = UDim2.fromOffset(66, 27)
 figma.mark.TextSize = 11
 figma.mark.TextXAlignment = Enum.TextXAlignment.Left
 figma.mark.ZIndex = 9
 figma.repair = textLabel(figma.board, "RepairStatus", "")
-figma.repair.Position = UDim2.fromOffset(8, 45)
-figma.repair.Size = UDim2.fromOffset(83, 27)
+figma.repair.Position = UDim2.fromOffset(25, 45)
+figma.repair.Size = UDim2.fromOffset(66, 27)
 figma.repair.TextSize = 11
 figma.repair.TextXAlignment = Enum.TextXAlignment.Left
 figma.repair.ZIndex = 9
 figma.story = textLabel(figma.board, "StoryStatus", "사연·가격\n보기")
-figma.story.Position = UDim2.fromOffset(8, 75)
-figma.story.Size = UDim2.fromOffset(83, 30)
+figma.story.Position = UDim2.fromOffset(25, 75)
+figma.story.Size = UDim2.fromOffset(66, 30)
 figma.story.TextSize = 11
 figma.story.TextXAlignment = Enum.TextXAlignment.Left
 figma.story.ZIndex = 9
+figma.drawIcon(figma.board, "mark").Position = UDim2.fromOffset(5, 18)
+figma.drawIcon(figma.board, "repair").Position = UDim2.fromOffset(5, 49)
+figma.drawIcon(figma.board, "story").Position = UDim2.fromOffset(5, 81)
 figma.scrollCue = textLabel(gui, "ClueMore", "아래로 밀면\n더 볼 수 있어요")
 figma.scrollCue.Position = UDim2.fromOffset(14, 200)
 figma.scrollCue.Size = UDim2.fromOffset(99, 44)
@@ -813,7 +866,7 @@ dismissHelp = function(refocusSelection)
 	if figma and figma.setAnswerNavigation then figma.setAnswerNavigation() end
 	help.Text = "가격과 손님 이야기"
 	local face = help:FindFirstChild("CompactFace")
-	if face then face.Text = "가격\n사연" end
+	if face then face.Text = "가격사연" end
 	if reflow then reflow() end
 	if updateHeaderNotice then updateHeaderNotice() end
 	if queueHelpFocus then queueHelpFocus(focusTicket, false) end
