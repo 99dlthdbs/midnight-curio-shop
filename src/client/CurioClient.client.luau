@@ -1553,7 +1553,9 @@ local function setOpen(open)
 	end
 	local camera = workspace.CurrentCamera
 	if cameraTween and not (open and wasOpen) then cameraTween:Cancel() cameraTween = nil end
-	if open and camera and not wasOpen then
+	-- A pre-existing Scriptable camera may belong to another system. Do not
+	-- snapshot it as our return state or take over its viewpoint.
+	if open and camera and not wasOpen and camera.CameraType ~= Enum.CameraType.Scriptable then
 		cameraState = { camera = camera, cameraType = camera.CameraType, subject = camera.CameraSubject, cframe = camera.CFrame, character = player.Character }
 		camera.CameraType = Enum.CameraType.Scriptable
 		cameraTween = TweenService:Create(camera, TweenInfo.new(0.45), { CFrame = CFrame.lookAt(Vector3.new(0, 7.5, -12), Vector3.new(0, 1.3, -5)) })
@@ -2160,12 +2162,12 @@ displayAnchor.CanCollide = false
 displayAnchor.CanTouch = false
 displayAnchor.CanQuery = false
 displayAnchor.Transparency = 1
-displayAnchor.Position = Vector3.new(-9, 7.85, 11.6)
+displayAnchor.Position = Vector3.new(-9, 6.1, 10.8)
 displayAnchor.Parent = displayFolder
 local displayBillboard = Instance.new("BillboardGui")
 displayBillboard.Name = "DisplayCount"
 displayBillboard.Size = UDim2.fromOffset(160, 36)
-displayBillboard.AlwaysOnTop = true
+displayBillboard.AlwaysOnTop = false
 displayBillboard.MaxDistance = 45
 displayBillboard.Parent = displayAnchor
 local displayLabel = textLabel(displayBillboard, "Count", "전시 기록 확인 안 됨")

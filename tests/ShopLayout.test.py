@@ -49,9 +49,10 @@ class ShopLayoutTest(unittest.TestCase):
         x, y, z = [float(value.strip()) for value in label.group(1).split(',')]
         shelf = self.world['WindowLeftUpperShelf']['$properties']
         self.assertEqual(x, shelf['CFrame'][0])
-        self.assertGreater(y, self.bounds('WindowLeftUpperShelf', 1)[1])
+        self.assertGreater(y, self.bounds('WindowLeftShelf', 1)[1])
+        self.assertLess(y, self.bounds('WindowLeftUpperShelf', 1)[0])
         self.assertLess(z, self.bounds('WindowLeftUpperShelf', 2)[0])
-        self.assertIn('displayBillboard.AlwaysOnTop = true', client)
+        self.assertIn('displayBillboard.AlwaysOnTop = false', client)
 
     def test_entry_to_customer_has_clear_walking_corridor(self):
         def check_part(name, node):
