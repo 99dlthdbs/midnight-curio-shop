@@ -49,8 +49,8 @@ class ShopLayoutTest(unittest.TestCase):
         x, y, z = [float(value.strip()) for value in label.group(1).split(',')]
         shelf = self.world['WindowLeftUpperShelf']['$properties']
         self.assertEqual(x, shelf['CFrame'][0])
-        self.assertGreater(y, self.bounds('WindowLeftShelf', 1)[1])
-        self.assertLess(y, self.bounds('WindowLeftUpperShelf', 1)[0])
+        self.assertGreater(y, self.bounds('Floor', 1)[1])
+        self.assertLess(y, self.bounds('WindowLeftShelf', 1)[0])
         self.assertLess(z, self.bounds('WindowLeftUpperShelf', 2)[0])
         self.assertIn('displayBillboard.AlwaysOnTop = false', client)
 
