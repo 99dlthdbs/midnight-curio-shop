@@ -235,6 +235,13 @@ env.viewportMeasure.AbsoluteSize = {X = 565, Y = 338} assert(geometry() ~= nil)
 env.viewportMeasure.AbsoluteSize = {X = 559, Y = 338} assert(geometry() == nil)
 env.viewportMeasure.AbsoluteSize = {X = 320, Y = 568} assert(geometry() == nil)
 env.viewportMeasure.AbsoluteSize = {X = 640, Y = 200} assert(geometry() == nil)
+env.viewportMeasure.AbsoluteSize = {X = 1081, Y = 660}
+for _, busy in {{false, false}, {true, false}, {false, true}} do
+    flags(busy[1], busy[2], false, "mark")
+    local wideLeft, wideWidth = geometry()
+    assert(wideLeft >= 1081 * 0.71 and wideLeft + wideWidth <= 1081 - 70,
+        "wide notices and recovery remain outside the central face area")
+end
 
 -- Exercise the real notice update and sizing together, including restoration
 -- when a request or recovery takes precedence over a clue result.
@@ -310,6 +317,24 @@ do
     assert(e.customerBubble.Text == "이거 봐 주실래요?", "undiscovered clues do not receive a discovery prompt")
     backToClue() run()
     assert(e.noticeGuide.Visible and hint.Visible, "overflowing answers have a scroll cue before any response")
+    e.viewportMeasure.AbsoluteSize = {X = 1081, Y = 660}
+    viewportChanged()
+    local wideLeft = math.floor(1081 * 0.72)
+    assert(hint.Position.X.Offset - hint.Size.X.Offset / 2 == wideLeft and not e.customerBubble.Visible,
+        "the wide greeting moves aside without adding a second bubble")
+    assert(e.noticeGuide.Position.X.Offset == wideLeft and stage.CanvasPosition.Y == 17)
+    feedback.Visible = true
+    run()
+    assert(feedback.Position.X.Offset == wideLeft and e.noticeGuide.Position.X.Offset == wideLeft,
+        "discovery feedback and its scroll guide stay beside the face")
+    request(true, false) run()
+    assert(hint.Visible and hint.Position.X.Offset - hint.Size.X.Offset / 2 == wideLeft)
+    request(false, true) run()
+    assert(e.recoveryNotice.Visible and e.recoveryNotice.Position.X.Offset == wideLeft and e.recoveryNotice.Size.X.Offset >= 44)
+    assert(stage.CanvasPosition.Y == 17, "wide notice changes do not reset user scroll")
+    request(false, false)
+    e.viewportMeasure.AbsoluteSize = {X = 678, Y = 316}
+    viewportChanged()
     request(true, false) run()
     assert(not feedback.Visible and hint.Visible and hint.Size.X.Scale == 1 and hint.Size.X.Offset == -124)
     request(false, true) run()

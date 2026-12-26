@@ -76,7 +76,7 @@ do
     local hint
     local board={mode=true}
     local function ui() return {Size=dim(1,-178,0,42),Position=dim(.5,21,0,12)} end
-    local e={figma=board,stage=stage,state={phase='inspect',itemId=item},pending=false,recovering=false,helpReading=false,statusMessage='',
+    local e={figma=board,stage=stage,viewportMeasure={AbsoluteSize={X=width,Y=338}},state={phase='inspect',itemId=item},pending=false,recovering=false,helpReading=false,statusMessage='',
      feedback={Visible=false,Size=dim(1,-178,0,42)},recoveryNotice={},help={},scrollHint=ui(),scrollHintText={},
      scrollHintLimit={MaxSize={X=360}},keyboardGuide={},GuiService={SelectedObject=node,GuiNavigationEnabled=true},
      UserInputService={GetLastInputType=function() return 'Mouse' end},isGamepadInput=function() return false end,

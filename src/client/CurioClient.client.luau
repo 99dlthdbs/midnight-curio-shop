@@ -808,8 +808,15 @@ figma.canShowToolHint = function(node)
 		and node:IsDescendantOf(stage) and true or false
 end
 local function compactClueHeader()
-	if not viewportMeasure or not state or state.phase ~= "inspect" or not stage.Visible or pending or recovering then return nil end
+	if not viewportMeasure or not state or state.phase ~= "inspect" or not stage.Visible then return nil end
 	local size = viewportMeasure.AbsoluteSize
+	-- On wide screens keep every notice beside the customer's central face,
+	-- including requests and recovery, while retaining its independent scroll.
+	if size.X >= 900 and size.Y > 500 then
+		local left = math.floor(size.X * 0.72)
+		return left, math.max(1, size.X - left - 70)
+	end
+	if pending or recovering then return nil end
 	if size.X < Layout.landscapeMinWidth or size.Y < 260 or size.Y > 500 or size.X <= size.Y then return nil end
 	local left = math.floor(size.X * 0.72)
 	return left, math.max(1, size.X - left - 70)
@@ -822,6 +829,13 @@ updateHeaderNotice = function()
 	local hintCenter = help.Visible and 21 or 48
 	local compactLeft, compactWidth
 	if compactClueHeader then compactLeft, compactWidth = compactClueHeader() end
+	if compactLeft and viewportMeasure.AbsoluteSize.Y > 500 then
+		recoveryNotice.Position = UDim2.new(0, compactLeft, 0, 12)
+		recoveryNotice.Size = UDim2.new(0, compactWidth, 0, 44)
+	else
+		recoveryNotice.Position = UDim2.new(0, 110, 0, 12)
+		recoveryNotice.Size = UDim2.new(1, -124, 0, 44)
+	end
 	local showFigma = figma and figma.mode and stage.Visible and state and state.phase == "inspect" and not pending and not recovering and true or false
 	if figma and figma.board then
 		local detailsTop = figma.detailsTop and stage.AbsolutePosition.Y + figma.detailsTop - stage.CanvasPosition.Y or math.huge
@@ -859,7 +873,7 @@ updateHeaderNotice = function()
 		end
 	end
 	if customerBubble then
-		customerBubble.Visible = compactLeft ~= nil and state and state.phase == "inspect" and not pending and not recovering
+		customerBubble.Visible = compactLeft ~= nil and viewportMeasure.AbsoluteSize.Y <= 500 and state and state.phase == "inspect" and not pending and not recovering
 			and not (showFigma and ((feedback and feedback.Visible) or statusMessage ~= ""))
 		if showFigma then
 			customerBubble.Position = UDim2.new(0.5, 125, 0, 14)
