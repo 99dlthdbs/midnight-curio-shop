@@ -1386,7 +1386,10 @@ local tip = textLabel(stage, "Tip", "상하좌우로 밀어서 돌려봐요")
 tip.AnchorPoint = Vector2.new(0.5, 1)
 tip.Position = UDim2.new(0.5, 0, 0.76, 0)
 tip.Size = UDim2.new(0.55, 0, 0, 26)
-tip.TextColor3 = palette.cream
+tip.TextColor3 = palette.ink
+tip.BackgroundColor3 = palette.cream
+tip.BackgroundTransparency = 0
+rounded(tip)
 tip.ZIndex = 3
 figma.answerPanel = Instance.new("Frame")
 figma.answerPanel.Name = "ClueAnswerPanel"
@@ -1895,7 +1898,8 @@ reflow = function()
 	local purseWidth = math.max(1, math.min(400, width - 130))
 	local purseHeight = math.max(42, TextService:GetTextSize(purse.Text, purse.TextSize, purse.Font, Vector2.new(purseWidth - 12, 10000)).Y + 12)
 	purse.Size = UDim2.fromOffset(purseWidth, purseHeight)
-	local speechWidth = math.max(1, math.min(500, width - 28))
+	local wideInspect = width >= 900 and height > 500 and state and state.phase == "inspect" and preview.Visible and not helpReading
+	local speechWidth = math.max(1, wideInspect and math.min(320, width * 0.3) or math.min(500, width - 28))
 	local speechHeight = math.max(46, TextService:GetTextSize(speech.Text, speech.TextSize, speech.Font, Vector2.new(speechWidth - 12, 10000)).Y + 16)
 	if figma and figma.reflow and figma.reflow(width, height, purseHeight, speechWidth, speechHeight) then return end
 	if figma and figma.mode then
@@ -1944,8 +1948,9 @@ reflow = function()
 			end
 		end
 		tip.TextSize = 17
-		tip.TextColor3 = palette.cream
-		tip.BackgroundTransparency = 1
+		tip.TextColor3 = palette.ink
+		tip.BackgroundColor3 = palette.cream
+		tip.BackgroundTransparency = 0
 	end
 	local landscapeAnswers = Layout.useLandscapeAnswers(width, height, preview.Visible, selectedClue ~= nil, helpReading)
 	if selectedClue then tip.Text = clueInstruction(state, selectedClue, height, landscapeAnswers) end
@@ -1999,7 +2004,7 @@ reflow = function()
 		declineX, declineWidth, foundWidth, foundY, foundHeight = Layout.helpControls(width, panelRight, positions, found.Visible, clueBesideScene)
 	end
 	purse.Position = UDim2.new(1, -14, 0, positions.purseTop or 12)
-	speech.Position = UDim2.new(0.5, 0, 0, positions.speechTop)
+	speech.Position = UDim2.new(wideInspect and 0.17 or 0.5, 0, 0, positions.speechTop)
 	speech.Size = UDim2.fromOffset(speechWidth, speechHeight)
 	decline.Position = UDim2.fromOffset(declineX, positions.controlsTop)
 	decline.Size = UDim2.fromOffset(declineWidth, 44)

@@ -88,7 +88,7 @@ for _, dimensions in {{565, 338, 60}, {677, 338, 60}, {565, 280, 60}, {677, 280,
 			run()
 			assert(not figma.mode and not figma.answerPanel.Visible and not figma.price.Visible and e.layout.Parent == actions and actions.ZIndex == 1, "unsupported sizes retain the existing layout")
 			assert(e.preview.Parent == stage and e.speech.Parent == stage and e.decline.Parent == stage, "fallback restores original parents")
-			assert(e.tip.BackgroundTransparency == 1, "fallback restores the prior tip surface")
+			assert(e.tip.BackgroundTransparency == 0 and e.tip.TextColor3 == "ink" and e.tip.BackgroundColor3 == "cream", "fallback restores a contrasting question surface")
 		end
 	end
 end
