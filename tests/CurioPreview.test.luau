@@ -480,6 +480,16 @@ openEnv.GuiService.SelectedObject = externalSelection
 setOpen(false)
 assert(openEnv.GuiService.SelectedObject == externalSelection, "closing the panel preserves external selection")
 setOpen(true)
+setOpen(true)
+setOpen(false)
+assert(camera.CameraType == "custom" and camera.CFrame == oldFrame, "repeated open must retain the original camera snapshot")
+setOpen(true)
+camera.CameraType, camera.CameraSubject = "custom", "external-subject"
+camera.CFrame = roblox.CFrame.new(9, 8, 7)
+setOpen(false)
+assert(camera.CameraType == "custom" and camera.CameraSubject == "external-subject" and camera.CFrame == roblox.CFrame.new(9, 8, 7), "closing must not claim an externally changed camera")
+camera.CameraType, camera.CameraSubject, camera.CFrame = "custom", "subject", oldFrame
+setOpen(true)
 local replacement = {CameraType = "custom", CameraSubject = "external", CFrame = roblox.CFrame.new(1, 2, 3)}
 openEnv.workspace.CurrentCamera = replacement
 setOpen(false)

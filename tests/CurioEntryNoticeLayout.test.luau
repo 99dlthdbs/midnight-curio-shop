@@ -39,4 +39,18 @@ for _, width in {320, 565, 677, 1081} do
 			"wrapped notice must fit the measured height")
 	end
 end
+do
+	local a = assert(source:find("figma.layoutEntryNotice = function()", 1, true))
+	local b = assert(source:find('\nviewportMeasure:GetPropertyChangedSignal("AbsoluteSize"):Connect(figma.layoutEntryNotice)', a, true))
+	local env = {figma = {}, viewportMeasure = {AbsoluteSize = {}}, start = {}, intro = {},
+		Vector2 = {new = function(x, y) return {X = x, Y = y} end}, UDim2 = {new = dim}}
+	luau.load(source:sub(a, b - 1), {environment = env})()
+	for _, size in {{565, 338}, {677, 338}, {1081, 660}, {320, 568}, {677, 338}} do
+		env.viewportMeasure.AbsoluteSize = {X = size[1], Y = size[2]}
+		env.figma.layoutEntryNotice()
+		local left = size[1] >= 320 and size[1] <= 800 and size[2] <= 500 and size[1] > size[2]
+		assert(env.start.AnchorPoint.X == (left and 0 or 1) and env.intro.AnchorPoint.X == (left and 0 or 1))
+		assert(env.start.Position.X.Offset == (left and 14 or -14) and env.intro.Position.X.Offset == (left and 14 or -14))
+	end
+end
 print("CurioEntryNoticeLayout: edge placement, hit size and wrapped text passed with doubles")

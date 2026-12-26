@@ -42,8 +42,16 @@ class ShopLayoutTest(unittest.TestCase):
             self.assertLess(shelf['CFrame'][2], window['CFrame'][2])
             self.assertGreater(shelf['CFrame'][1], self.bounds('Front' + side + 'Sill', 1)[1])
         client = Path('src/client/CurioClient.client.luau').read_text()
-        self.assertIn('replacement:PivotTo(CFrame.new(-9, 4.3, 13))', client)
+        self.assertIn('replacement:PivotTo(CFrame.new(-9, 4.3, 13) * CFrame.Angles(0, math.pi, 0))', client)
         self.assertIn('count and count > 0 and displayFolder or nil', client)
+        label = re.search(r'displayAnchor\.Position = Vector3\.new\(([^)]+)\)', client)
+        self.assertIsNotNone(label)
+        x, y, z = [float(value.strip()) for value in label.group(1).split(',')]
+        shelf = self.world['WindowLeftUpperShelf']['$properties']
+        self.assertEqual(x, shelf['CFrame'][0])
+        self.assertGreater(y, self.bounds('WindowLeftUpperShelf', 1)[1])
+        self.assertLess(z, self.bounds('WindowLeftUpperShelf', 2)[0])
+        self.assertIn('displayBillboard.AlwaysOnTop = true', client)
 
     def test_entry_to_customer_has_clear_walking_corridor(self):
         def check_part(name, node):

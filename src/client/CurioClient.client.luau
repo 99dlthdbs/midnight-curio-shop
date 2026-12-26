@@ -1498,6 +1498,7 @@ player.CharacterAdded:Connect(function(character)
 	if stage.Visible then watchCharacter(character) end
 end)
 local function setOpen(open)
+	local wasOpen = stage.Visible
 	if open and arrival:isActive() then arrival:finish(false) end
 	if not open and keyboardEntry then keyboardEntry:cancel() end
 	if not open and dismissHelp then dismissHelp() end
@@ -1551,13 +1552,13 @@ local function setOpen(open)
 		end
 	end
 	local camera = workspace.CurrentCamera
-	if cameraTween then cameraTween:Cancel() cameraTween = nil end
-	if open and camera then
+	if cameraTween and not (open and wasOpen) then cameraTween:Cancel() cameraTween = nil end
+	if open and camera and not wasOpen then
 		cameraState = { camera = camera, cameraType = camera.CameraType, subject = camera.CameraSubject, cframe = camera.CFrame, character = player.Character }
 		camera.CameraType = Enum.CameraType.Scriptable
 		cameraTween = TweenService:Create(camera, TweenInfo.new(0.45), { CFrame = CFrame.lookAt(Vector3.new(0, 7.5, -12), Vector3.new(0, 1.3, -5)) })
 		cameraTween:Play()
-	elseif camera and cameraState and camera == cameraState.camera then
+	elseif not open and camera and cameraState and camera == cameraState.camera and camera.CameraType == Enum.CameraType.Scriptable then
 		camera.CameraType = cameraState.cameraType
 		local subject = cameraState.subject
 		if player.Character and player.Character ~= cameraState.character then
@@ -1610,6 +1611,16 @@ viewportMeasure.BackgroundTransparency = 1
 viewportMeasure.BorderSizePixel = 0
 viewportMeasure.Active = false
 viewportMeasure.Parent = gui
+figma.layoutEntryNotice = function()
+	local size = viewportMeasure.AbsoluteSize
+	local left = size.X >= 320 and size.X <= 800 and size.Y <= 500 and size.X > size.Y
+	start.AnchorPoint = Vector2.new(left and 0 or 1, 0)
+	intro.AnchorPoint = Vector2.new(left and 0 or 1, 0)
+	start.Position = UDim2.new(left and 0 or 1, left and 14 or -14, 0, 14)
+	intro.Position = UDim2.new(left and 0 or 1, left and 14 or -14, 0, 70)
+end
+viewportMeasure:GetPropertyChangedSignal("AbsoluteSize"):Connect(figma.layoutEntryNotice)
+figma.layoutEntryNotice()
 -- A viewport resize can coincide with a platform camera update. Restore only
 -- the camera this view owns; never claim a replacement or another camera mode.
 viewportMeasure:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
@@ -2149,12 +2160,12 @@ displayAnchor.CanCollide = false
 displayAnchor.CanTouch = false
 displayAnchor.CanQuery = false
 displayAnchor.Transparency = 1
-displayAnchor.Position = Vector3.new(-9, 6.1, 13)
+displayAnchor.Position = Vector3.new(-9, 7.85, 11.6)
 displayAnchor.Parent = displayFolder
 local displayBillboard = Instance.new("BillboardGui")
 displayBillboard.Name = "DisplayCount"
 displayBillboard.Size = UDim2.fromOffset(160, 36)
-displayBillboard.AlwaysOnTop = false
+displayBillboard.AlwaysOnTop = true
 displayBillboard.MaxDistance = 45
 displayBillboard.Parent = displayAnchor
 local displayLabel = textLabel(displayBillboard, "Count", "전시 기록 확인 안 됨")
@@ -2199,7 +2210,7 @@ requestDisplayRefresh = function()
 					item:Destroy()
 				end
 			end
-			replacement:PivotTo(CFrame.new(-9, 4.3, 13))
+			replacement:PivotTo(CFrame.new(-9, 4.3, 13) * CFrame.Angles(0, math.pi, 0))
 		end
 		if displayModel then displayModel:Destroy() end
 		displayModel = replacement

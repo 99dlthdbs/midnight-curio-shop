@@ -1,5 +1,6 @@
 local fs = require("@lune/fs")
 local luau = require("@lune/luau")
+local roblox = require("@lune/roblox")
 local source = fs.readFile("src/client/CurioClient.client.luau")
 local first = assert(string.find(source, "local displayRefreshQueued = false", 1, true))
 local last = assert(string.find(source, "\nrequestDisplayRefresh()\n", first, true))
@@ -22,7 +23,7 @@ local env = {
 	workspace = workspace, counterDisposed = false,
 	task = {defer = function(fn) table.insert(pending, fn) end},
 	updateDisplay = function() updates += 1 end,
-	CFrame = {new = function(x, y, z) return {x = x, y = y, z = z} end},
+	CFrame = roblox.CFrame,
 }
 local request, current, dispose = luau.load(string.sub(source, first, last - 1) .. "\n" .. [[
 return requestDisplayRefresh, function() return displayModel end, function() counterDisposed = true end

@@ -1,5 +1,6 @@
 local fs = require('@lune/fs')
 local luau = require('@lune/luau')
+local roblox = require('@lune/roblox')
 local source = fs.readFile('src/client/CurioClient.client.luau')
 local first = assert(string.find(source, 'local displayRefreshQueued = false', 1, true))
 local last = assert(string.find(source, '\nrequestDisplayRefresh()\n', first, true))
@@ -26,13 +27,14 @@ local queued
 local env = {
  workspace = {FindFirstChild = function(_, name) assert(name == 'MusicBox') return original end},
  task = {defer = function(fn) queued = fn end},
- CFrame = {new = function(...) return {...} end},
+ CFrame = roblox.CFrame,
  updateDisplay = function() end,
 }
 local request, current = luau.load(string.sub(source, first, last - 1) .. '\nreturn requestDisplayRefresh, function() return displayModel end', {environment = env})()
 request()
 queued()
 assert(current() == replica)
+assert(math.abs(replica.position.LookVector.Z - 1) < 0.001, 'representative front faces into the shop')
 assert(not model.destroyed and not folder.destroyed and not part.destroyed, 'nested containers and their part must survive')
 assert(not mesh.destroyed and not decal.destroyed and not texture.destroyed and not appearance.destroyed, 'visual descendants must survive')
 assert(script.destroyed, 'nonvisual executable descendants must be removed')
