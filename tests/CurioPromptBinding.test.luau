@@ -130,7 +130,7 @@ otherPrompt.Triggered:fire()
 assert(a.starts() == 4 and b.starts() == 2 and a.current() == nil)
 -- The client binds each new prompt using the live pending, recovery and arrival state.
 local hookStart = assert(source:find("local promptBinding = PromptBinding.new({", 1, true))
-local hookEnd = assert(source:find("\nlocal viewportMeasure", hookStart, true))
+local hookEnd = assert(source:find("\nviewportMeasure =", hookStart, true))
 local config, active = nil, false
 local hookEnv = {
 	PromptBinding = {new = function(env) config = env return {destroy = function() end} end},

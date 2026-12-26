@@ -87,7 +87,53 @@
             0.32,
             0.22,
             0.15
-          ]
+          ],
+          "Material": "Wood",
+          "TopSurface": "Smooth",
+          "BottomSurface": "Smooth"
+        }
+      },
+      "CounterTrim": {
+        "$className": "Folder",
+        "FrontEdge": {
+          "$className": "Part",
+          "$properties": {
+            "Anchored": true, "CanCollide": false, "CanTouch": false, "CanQuery": false,
+            "Size": [11.7, 0.06, 0.18], "CFrame": [0, 3.03, -11.35, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Color": [0.58, 0.39, 0.23], "Material": "Wood", "TopSurface": "Smooth", "BottomSurface": "Smooth"
+          }
+        },
+        "BackEdge": {
+          "$className": "Part",
+          "$properties": {
+            "Anchored": true, "CanCollide": false, "CanTouch": false, "CanQuery": false,
+            "Size": [11.7, 0.06, 0.18], "CFrame": [0, 3.03, -6.65, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Color": [0.58, 0.39, 0.23], "Material": "Wood", "TopSurface": "Smooth", "BottomSurface": "Smooth"
+          }
+        },
+        "FrontInlay": {
+          "$className": "Part",
+          "$properties": {
+            "Anchored": true, "CanCollide": false, "CanTouch": false, "CanQuery": false,
+            "Size": [11.1, 0.04, 0.04], "CFrame": [0, 2.65, -11.52, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Color": [0.63, 0.43, 0.25], "Material": "Wood", "TopSurface": "Smooth", "BottomSurface": "Smooth"
+          }
+        },
+        "LeftEdge": {
+          "$className": "Part",
+          "$properties": {
+            "Anchored": true, "CanCollide": false, "CanTouch": false, "CanQuery": false,
+            "Size": [0.18, 0.06, 4.5], "CFrame": [-5.76, 3.03, -9, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Color": [0.58, 0.39, 0.23], "Material": "Wood", "TopSurface": "Smooth", "BottomSurface": "Smooth"
+          }
+        },
+        "RightEdge": {
+          "$className": "Part",
+          "$properties": {
+            "Anchored": true, "CanCollide": false, "CanTouch": false, "CanQuery": false,
+            "Size": [0.18, 0.06, 4.5], "CFrame": [5.76, 3.03, -9, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Color": [0.58, 0.39, 0.23], "Material": "Wood", "TopSurface": "Smooth", "BottomSurface": "Smooth"
+          }
         }
       },
       "MusicBox": {
@@ -410,6 +456,55 @@
               0.52
             ],
             "Material": "SmoothPlastic"
+          },
+          "HeadMesh": {
+            "$className": "SpecialMesh",
+            "$properties": {"MeshType": "Head", "Scale": [1.25, 1.2, 1]}
+          }
+        },
+        "LeftEar": {
+          "$className": "Part",
+          "$properties": {
+            "Anchored": true, "CanCollide": false, "CanTouch": false, "CanQuery": false,
+            "Shape": "Ball", "Size": [0.34, 0.42, 0.32],
+            "CFrame": [-1.03, 4.68, -5.25, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Color": [0.91, 0.69, 0.52], "Material": "SmoothPlastic"
+          }
+        },
+        "RightEar": {
+          "$className": "Part",
+          "$properties": {
+            "Anchored": true, "CanCollide": false, "CanTouch": false, "CanQuery": false,
+            "Shape": "Ball", "Size": [0.34, 0.42, 0.32],
+            "CFrame": [1.03, 4.68, -5.25, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Color": [0.91, 0.69, 0.52], "Material": "SmoothPlastic"
+          }
+        },
+        "Collar": {
+          "$className": "Part",
+          "$properties": {
+            "Anchored": true, "CanCollide": false, "CanTouch": false, "CanQuery": false,
+            "Size": [0.82, 0.13, 0.04],
+            "CFrame": [0, 3.79, -5.62, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Color": [0.82, 0.72, 0.55], "Material": "Fabric"
+          }
+        },
+        "LeftBrow": {
+          "$className": "Part",
+          "$properties": {
+            "Anchored": true, "CanCollide": false, "CanTouch": false, "CanQuery": false,
+            "Size": [0.27, 0.06, 0.04],
+            "CFrame": [-0.4, 5.18, -5.82, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Color": [0.24, 0.14, 0.09], "Material": "SmoothPlastic"
+          }
+        },
+        "RightBrow": {
+          "$className": "Part",
+          "$properties": {
+            "Anchored": true, "CanCollide": false, "CanTouch": false, "CanQuery": false,
+            "Size": [0.27, 0.06, 0.04],
+            "CFrame": [0.4, 5.18, -5.82, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Color": [0.24, 0.14, 0.09], "Material": "SmoothPlastic"
           }
         },
         "LeftEye": {
@@ -420,7 +515,7 @@
             "CanTouch": false,
             "CanQuery": false,
             "Size": [0.16, 0.2, 0.04],
-            "CFrame": [-0.32, 4.98, -5.82, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "CFrame": [-0.4, 4.98, -5.82, 1, 0, 0, 0, 1, 0, 0, 0, 1],
             "Color": [0.16, 0.1, 0.07],
             "Material": "SmoothPlastic"
           }
@@ -433,7 +528,7 @@
             "CanTouch": false,
             "CanQuery": false,
             "Size": [0.16, 0.2, 0.04],
-            "CFrame": [0.32, 4.98, -5.82, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "CFrame": [0.4, 4.98, -5.82, 1, 0, 0, 0, 1, 0, 0, 0, 1],
             "Color": [0.16, 0.1, 0.07],
             "Material": "SmoothPlastic"
           }
@@ -445,10 +540,28 @@
             "CanCollide": false,
             "CanTouch": false,
             "CanQuery": false,
-            "Size": [0.44, 0.07, 0.04],
+            "Size": [0.52, 0.07, 0.04],
             "CFrame": [0, 4.48, -5.82, 1, 0, 0, 0, 1, 0, 0, 0, 1],
             "Color": [0.3, 0.15, 0.11],
             "Material": "SmoothPlastic"
+          }
+        },
+        "MouthCornerLeft": {
+          "$className": "Part",
+          "$properties": {
+            "Anchored": true, "CanCollide": false, "CanTouch": false, "CanQuery": false,
+            "Size": [0.08, 0.11, 0.04],
+            "CFrame": [-0.26, 4.52, -5.82, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Color": [0.3, 0.15, 0.11], "Material": "SmoothPlastic"
+          }
+        },
+        "MouthCornerRight": {
+          "$className": "Part",
+          "$properties": {
+            "Anchored": true, "CanCollide": false, "CanTouch": false, "CanQuery": false,
+            "Size": [0.08, 0.11, 0.04],
+            "CFrame": [0.26, 4.52, -5.82, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Color": [0.3, 0.15, 0.11], "Material": "SmoothPlastic"
           }
         },
         "Hair": {
@@ -480,6 +593,10 @@
               0.12
             ],
             "Material": "SmoothPlastic"
+          },
+          "HairMesh": {
+            "$className": "SpecialMesh",
+            "$properties": {"MeshType": "Head", "Scale": [1.12, 1, 1]}
           }
         }
       },
@@ -1204,6 +1321,9 @@
       },
       "CurioLayout": {
         "$path": "src/shared/CurioLayout.luau"
+      },
+      "CurioFigmaLayout": {
+        "$path": "src/shared/CurioFigmaLayout.luau"
       },
       "CurioKeyboardEntry": {
         "$path": "src/shared/CurioKeyboardEntry.luau"

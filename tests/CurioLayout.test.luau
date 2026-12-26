@@ -44,6 +44,14 @@ for _, size in { { 260, 70, 180 }, { 320, 42, 80 }, { 320, 70, 180 }, { 342, 42,
 		assert(compact.actionsTop >= compact.canvasHeight - height)
 	end
 end
+-- Calculated stage sizes only, not a claim that these are real device sizes.
+for _, height in {96, 120} do
+	local sideBySide = layout.useLandscapeAnswers(640, height, true, true, false)
+	local p = layout.vertical(height, 42, 46, true, true, true, 60, sideBySide, 640, false, false, true, true)
+	local scroll = layout.ensureActionsVisible(p, height, 0, true)
+	assert(sideBySide and p.tipTop == scroll and p.previewBottom <= scroll + height)
+	assert(p.actionsTop + p.actionsHeight <= p.canvasHeight)
+end
 local tiny = layout.vertical(260, 42, 80, true, true, true)
 local tinyScroll = layout.scrollOffset(tiny, 260, true)
 assert(tiny.previewTop >= tinyScroll and tiny.previewBottom <= tinyScroll + 260)
@@ -121,10 +129,15 @@ for _, dimensions in { {772, 196}, {568, 196}, {390, 342}, {360, 520}, {320, 196
 		assert(p.actionsTop >= p.previewBottom and width * 0.96 * 0.31 - 6 >= 44)
 	end
 	local explained = layout.vertical(height, 42, 80, true, true, false, 80, false, width, true)
-	assert(explained.guidanceBeforeActions and explained.actionsTop >= explained.tipTop + 80)
+	if width >= layout.landscapeMinWidth then
+		assert(not explained.guidanceBeforeActions and explained.actionsTop >= explained.previewBottom and explained.actionsTop + explained.actionsHeight <= height)
+		assert(explained.tipTop >= explained.actionsTop + explained.actionsHeight, "price and discovered clues stay reachable after the tools")
+	else
+		assert(explained.guidanceBeforeActions and explained.actionsTop >= explained.tipTop + 80)
+	end
 	local offset = layout.ensureActionsVisible(explained, height, 0, false)
 	assert(explained.actionsTop >= offset and explained.actionsTop + explained.actionsHeight <= offset + height)
-	if explained.actionsHeight + 88 <= height then assert(explained.tipTop >= offset) end
+	if explained.guidanceBeforeActions and explained.actionsHeight + 88 <= height then assert(explained.tipTop >= offset) end
 end
 
 for _, height in {196, 520} do

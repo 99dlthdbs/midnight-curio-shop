@@ -33,7 +33,7 @@ local pivot = roblox.CFrame.new()
 local env = {RotationMode = mode, ContextActionService = cas, preview = preview, stage = stage, rotationBackHandled = {},
     state = {phase = "inspect"}, GuiService = guiService, UserInputService = service,
     keyboardEntry = {selectionGained = function() end}, keyboardModifierDown = function() return false end,
-    previewCamera = {CFrame = roblox.CFrame.new()}, model = {GetPivot = function() return pivot end, PivotTo = function(_, value) pivot = value end},
+    previewCamera = {CFrame = roblox.CFrame.new()}, model = {GetPivot = function() return pivot end, PivotTo = function(_, value) pivot = value end}, fitPreviewCamera = function() end,
     CFrame = roblox.CFrame, Vector2 = {new = function(x, y) return {X = x, Y = y} end},
     gui = {Destroying = signal()}, script = {Destroying = signal()}, updateHeaderNotice = function() end,
     Enum = {ContextActionPriority = {High = {Value = 3000}}, ContextActionResult = {Sink = "sink", Pass = "pass"},
@@ -41,6 +41,12 @@ local env = {RotationMode = mode, ContextActionService = cas, preview = preview,
 local setBusy = luau.load(source:sub(first, last - 1) .. "\nreturn function(p, r) pending = p recovering = r end", {environment = env})()
 focused:fire("down")
 assert(bindings.CurioPreviewEnter and not bindings.CurioPreviewMove)
+preview.Parent = env.gui
+stage.CanvasPosition = {Y = 80}
+focused:fire("down")
+assert(stage.CanvasPosition.Y == 80, "focusing the fixed preview must preserve manual stage scroll")
+preview.Parent = nil
+stage.CanvasPosition = {Y = 0}
 assert(bindings.CurioPreviewEnter.fn("", "begin") == "sink")
 assert(bindings.CurioPreviewMove and bindings.CurioPreviewExit)
 local before = pivot

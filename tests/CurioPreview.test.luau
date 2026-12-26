@@ -8,30 +8,36 @@ assert(not source:find('rotationControls = Instance.new', 1, true), "direction b
 local compactStart = assert(source:find("local function compactVisual(", 1, true))
 local compactEnd = assert(source:find("\nlocal start =", compactStart, true))
 local compactNode = {ZIndex = 1, attrs = {}, SetAttribute = function(self, key, value) self.attrs[key] = value end}
-local compactFace
+local compactFace, compactRim
 local compactEnv = {textLabel = function(_, _, label) compactFace = {Text = label} return compactFace end,
 	Vector2 = {new = function(x, y) return {X = x, Y = y} end},
 	UDim2 = {fromScale = function(x, y) return {x, y} end, fromOffset = function(x, y) return {x, y} end},
-	palette = {gold = 1, cream = 2}, rounded = function() end}
+	palette = {gold = 1, cream = 2, wood = 3}, rounded = function() end,
+	Enum = {ApplyStrokeMode = {Border = "border"}}, Instance = {new = function(class) assert(class == "UIStroke") compactRim = {} return compactRim end}}
 local compactVisual = luau.load(source:sub(compactStart, compactEnd - 1) .. "\nreturn compactVisual", {environment = compactEnv})()
 compactVisual(compactNode, "표시", false)
 assert(compactNode.attrs.CompactVisual and compactNode.BackgroundTransparency == 1 and compactNode.TextTransparency == 1)
 assert(compactFace.Text == "표시" and compactFace.Size[1] == 32 and compactFace.Size[2] == 32)
+compactNode.Name = "MarkTool"
+compactVisual(compactNode, "표시", false)
+assert(compactFace.Text == "표시" and compactRim.Parent == compactFace and compactRim.ApplyStrokeMode == "border",
+	"tool rim must not replace its readable label")
 -- Exercise the real button's activation guard with signal doubles, not engine input.
 local buttonStart = assert(source:find("local function makeButton(", 1, true))
-local buttonEnd = assert(source:find("\nlocal start =", buttonStart, true))
+local buttonEnd = assert(source:find("\n-- Small native shapes", buttonStart, true))
 local activationCallback
 local buttonNode = {
 	Active = true,
+	GetAttribute = function(self, key) return key == "AnswerClue" and self.clue or nil end,
 	Activated = {Connect = function(_, fn) activationCallback = fn end},
 	SelectionGained = {Connect = function() end},
 }
 local buttonEnv = {
 	Instance = {new = function(class) assert(class == "TextButton") return buttonNode end},
-	palette = {cream = 1, ink = 2}, Enum = {Font = {GothamBold = 1}}, rounded = function() end,
+	palette = {cream = 1, ink = 2}, Enum = {Font = {GothamBold = 1}, UserInputType = {Touch = "touch", MouseButton1 = "mouse"}}, rounded = function() end,
 }
-local makeButton, setButtonBusy = luau.load(source:sub(buttonStart, buttonEnd - 1)
-	.. "\nreturn makeButton, function(p, r) pending = p recovering = r end", {environment = buttonEnv})()
+local makeButton, setButtonBusy, setButtonHelp = luau.load(source:sub(buttonStart, buttonEnd - 1)
+	.. "\nreturn makeButton, function(p, r) pending = p recovering = r end, function(v) helpReading = v end", {environment = buttonEnv})()
 local activations = 0
 makeButton({}, "RotateUp", "위로 돌리기", function() activations += 1 end)
 activationCallback()
@@ -47,6 +53,47 @@ assert(activations == 1)
 setButtonBusy(false, false)
 activationCallback()
 assert(activations == 2)
+for _, item in {"musicBox", "pocketWatch"} do
+	for _, clue in {"mark", "repair"} do
+		buttonNode.clue = clue
+		setButtonHelp(true)
+		local before = activations
+		activationCallback({UserInputType = "keyboard"})
+		activationCallback({UserInputType = "gamepad"})
+		activationCallback(nil)
+		assert(activations == before, item .. "/" .. clue .. " must ignore confirmation behind help")
+		activationCallback({UserInputType = "touch"})
+		activationCallback({UserInputType = "mouse"})
+		assert(activations == before + 2, "explicit pointer choices remain available")
+		setButtonBusy(false, true)
+		activationCallback({UserInputType = "touch"})
+		assert(activations == before + 2, "recovery must take priority over touch")
+		setButtonBusy(false, false)
+		setButtonHelp(false)
+		activationCallback({UserInputType = "keyboard"})
+		assert(activations == before + 3, "keyboard choice resumes after help closes")
+	end
+end
+do
+	local first = assert(source:find("figma.setAnswerNavigation = function()", 1, true))
+	local last = assert(source:find("\nlocal actionLimit", first, true))
+	local panel, outside = {}, {}
+	local answer = {Active = true, Selectable = true, IsA = function(_, class) return class == "TextButton" end,
+		GetAttribute = function(_, key) return key == "AnswerClue" and "repair" or nil end}
+	local gui, figma = {SelectedObject = answer}, {}
+	local transferCount = 0
+	local env = {figma = figma, actions = {GetChildren = function() return {answer} end}, GuiService = gui,
+		helpPanel = panel, helpReading = true, keyboardEntry = {transfer = function() transferCount += 1 end}}
+	local setHelp = luau.load(source:sub(first, last - 1) .. "\nreturn function(value) helpReading = value end", {environment = env})()
+	figma.setAnswerNavigation()
+	assert(not answer.Selectable and gui.SelectedObject == panel and transferCount == 1)
+	gui.SelectedObject = outside
+	figma.setAnswerNavigation()
+	assert(gui.SelectedObject == outside and transferCount == 1, "external selection must not be stolen")
+	setHelp(false)
+	figma.setAnswerNavigation()
+	assert(answer.Selectable and gui.SelectedObject == outside, "closing help restores navigation without changing external focus")
+end
 local optionsStart = assert(source:find("local options = selectedClue", 1, true))
 local optionsEnd = assert(source:find("\n\t\t\tfor index, option in options do", optionsStart, true))
 local getOptions = luau.load("return function(selectedClue, watch) " .. source:sub(optionsStart, optionsEnd - 1) .. " return options end")()
@@ -93,19 +140,23 @@ for _, watch in { false, true } do
 end
 local tipStart = assert(source:find('tip.Text = (watch and ', 1, true))
 local tipEnd = assert(source:find('\n\t\t\tlocal function clue(', tipStart, true))
-local detailEnv = {tip = {}, Rules = rules}
+local summaryStart = assert(source:find("local function discoverySummary(s)", 1, true))
+local summaryEnd = assert(source:find("\nrender = function()", summaryStart, true))
+local summary = luau.load(source:sub(summaryStart, summaryEnd - 1) .. "\nreturn discoverySummary", {environment = {isWatch = function(s) return rules.itemId(s) == "pocketWatch" end}})()
+local detailEnv = {tip = {}, Rules = rules, discoverySummary = summary}
 local showDetail = luau.load("return function(watch, state) " .. source:sub(tipStart, tipEnd - 1) .. " end", {environment = detailEnv})()
 local infoState = rules.newState(false)
 showDetail(false, infoState)
 assert(not detailEnv.tip.Text:find("표시 공개", 1, true) and not detailEnv.tip.Text:find("자국 공개", 1, true))
 infoState.discovered.mark, infoState.discovered.repair = true, true
+infoState.itemId = "pocketWatch"
 showDetail(true, infoState)
 assert(detailEnv.tip.Text:find("표시 공개: 희망 가격 +20코인", 1, true))
 assert(detailEnv.tip.Text:find("자국 공개: 희망 가격 -20코인", 1, true))
-assert(detailEnv.tip.Text:find("표시 공개: 희망 가격 +20코인", 1, true) == 1)
+assert(detailEnv.tip.Text:find("찾은 표시: 별", 1, true) == 1)
 infoState.discovered.mark = false
 showDetail(false, infoState)
-assert(detailEnv.tip.Text:find("자국 공개: 희망 가격 -20코인", 1, true) == 1)
+assert(detailEnv.tip.Text:find("찾은 자국: 세 줄", 1, true) == 1)
 local clueFirst = assert(source:find("local function clueInstruction(", 1, true))
 local clueLast = assert(source:find("\nreflow = function()", clueFirst, true))
 local clueInstruction = luau.load(source:sub(clueFirst, clueLast - 1) .. "\nreturn clueInstruction", {environment = {isWatch = function(s) return s.watch end}})()
@@ -121,7 +172,7 @@ for _, watch in { false, true } do
 end
 local fitFirst = assert(source:find("local function actionsFitWidth(", 1, true))
 local fitLast = assert(source:find("\nreflow = function()", fitFirst, true))
-local measuredWidth, injectedHeight = 0, 59
+local measuredWidth, injectedHeight = 0, 54
 local nodes = {}
 for _, label in { "표시 찾기", "자국 찾기", "가격 정하기 →", "● ◆ ●", "세 줄" } do
 	table.insert(nodes, {Text = label, TextSize = 16, Font = "GothamBold", IsA = function(_, class) return class == "TextButton" end, GetAttribute = function() return false end})
@@ -134,7 +185,7 @@ local fitEnv = {
 local actionsFitWidth = luau.load(source:sub(fitFirst, fitLast - 1) .. "\nreturn actionsFitWidth", {environment = fitEnv})()
 assert(actionsFitWidth(700))
 assert(math.abs(measuredWidth - (700 * 0.44 * 0.31 - 14)) < 0.001)
-injectedHeight = 61
+injectedHeight = 55
 assert(not actionsFitWidth(700))
 assert(not (require("../src/shared/CurioLayout").useSideBySide(700, 342, true) and actionsFitWidth(700)))
 -- Exercise the actual resize callback after a manually scrolled landscape view.
@@ -213,9 +264,10 @@ local pivot = roblox.CFrame.new(2, 3, 4)
 local model = {}
 function model:GetPivot() return pivot end
 function model:PivotTo(value) pivot = value end
+local refits = 0
 local env = {PreviewDrag = Drag, preview = preview, stage = stage, UserInputService = service,
 	Enum = {UserInputType = types, UserInputState = {Cancel = "cancel"}},
-	model = model, previewCamera = {CFrame = roblox.CFrame.new()}, CFrame = roblox.CFrame}
+	model = model, previewCamera = {CFrame = roblox.CFrame.new()}, CFrame = roblox.CFrame, fitPreviewCamera = function() refits += 1 end}
 local first = assert(source:find("local drag = PreviewDrag.new()", 1, true))
 local last = assert(source:find("\nlocal rotationEntryName", first, true))
 luau.load(source:sub(first, last - 1), {environment = env})()
@@ -232,6 +284,7 @@ assert(pivot == roblox.CFrame.new(2, 3, 4))
 touch.Position = {X = 30, Y = 50}
 changed:fire(touch)
 assert(pivot.Position == roblox.Vector3.new(2, 3, 4) and pivot ~= roblox.CFrame.new(2, 3, 4))
+assert(refits == 1, "dragging refits the rotated model")
 local afterVertical = pivot
 touch.Position = {X = 50, Y = 50}
 changed:fire(touch)
@@ -290,7 +343,7 @@ local modelStart = assert(source:find("local watch = isWatch(state)", renderStar
 local modelEnd = assert(source:find("\n\tfor _, mark in watch and watchRepairMarks", modelStart, true))
 local musicModel, watchModel, itemViewport = {}, {}, {}
 local modelEnv = {musicModel = musicModel, watchModel = watchModel, preview = itemViewport, stage = {Visible = true}, updateCounter = function() end,
-	isWatch = function(s) return s.itemId == "pocketWatch" end}
+	isWatch = function(s) return s.itemId == "pocketWatch" end, fitPreviewCamera = function() end}
 local selectModel = luau.load("return function(state) " .. source:sub(modelStart, modelEnd - 1)
 	.. "\nreturn model end", {environment = modelEnv})()
 for _, item in {"musicBox", "pocketWatch", "musicBox"} do
@@ -298,6 +351,25 @@ for _, item in {"musicBox", "pocketWatch", "musicBox"} do
 	assert(current == (item == "pocketWatch" and watchModel or musicModel))
 	assert(current.Parent == itemViewport)
 	assert((current == watchModel and musicModel or watchModel).Parent == nil)
+end
+
+-- Physical clues are hidden until the corresponding tool is selected, then
+-- remain visible only while selected or after a confirmed discovery.
+local clueFirst = assert(source:find("\tfor _, mark in watch and watchRepairMarks", renderStart, true))
+local clueLast = assert(source:find("\n\tfound.Visible", clueFirst, true))
+for _, item in {"musicBox", "pocketWatch"} do
+	for _, selected in {"none", "mark", "repair"} do
+		for _, discovered in {{mark = false, repair = false}, {mark = true, repair = true}} do
+			local musicMarks, watchMarks = {{}, {}, {}}, {{}, {}, {}, {}, {}}
+			local musicRepairs, watchRepairs = {{}, {}, {}}, {{}, {}, {}}
+			local env = {watch = item == "pocketWatch", state = {discovered = discovered}, selectedClue = selected,
+				visualMarks = {music = musicMarks, watch = watchMarks}, musicRepairMarks = musicRepairs, watchRepairMarks = watchRepairs}
+			luau.load(source:sub(clueFirst, clueLast - 1), {environment = env})()
+			local marks, repairs = env.watch and watchMarks or musicMarks, env.watch and watchRepairs or musicRepairs
+			for _, mark in marks do assert(mark.Transparency == ((discovered.mark or selected == "mark") and 0 or 1)) end
+			for _, mark in repairs do assert(mark.Transparency == ((discovered.repair or selected == "repair") and 0 or 1)) end
+		end
+	end
 end
 
 local drag = Drag.new()
@@ -407,6 +479,12 @@ setOpen(true)
 openEnv.GuiService.SelectedObject = externalSelection
 setOpen(false)
 assert(openEnv.GuiService.SelectedObject == externalSelection, "closing the panel preserves external selection")
+setOpen(true)
+local replacement = {CameraType = "custom", CameraSubject = "external", CFrame = roblox.CFrame.new(1, 2, 3)}
+openEnv.workspace.CurrentCamera = replacement
+setOpen(false)
+assert(replacement.CameraType == "custom" and replacement.CameraSubject == "external" and replacement.CFrame == roblox.CFrame.new(1, 2, 3), "closing must not take over a replacement camera")
+openEnv.workspace.CurrentCamera = camera
 -- Skip reaches the customer without sending a transaction; the next activation uses the server.
 local entryStart = assert(source:find("local function enterAppraisal()", 1, true))
 local entryEnd = assert(source:find("\nstart.Activated:Connect", entryStart, true))

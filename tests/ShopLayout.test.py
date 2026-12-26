@@ -67,7 +67,12 @@ class ShopLayoutTest(unittest.TestCase):
 
     def test_inspection_targets_customer_and_watch_remains_on_counter(self):
         client = Path('src/client/CurioClient.client.luau').read_text()
-        self.assertIn('CFrame.lookAt(Vector3.new(0, 7, -14), Vector3.new(0, 4, -5))', client)
+        camera = re.search(r'CFrame\.lookAt\(Vector3\.new\(([^)]+)\),\s*Vector3\.new\(([^)]+)\)\)', client)
+        self.assertIsNotNone(camera)
+        eye, target = ([float(value.strip()) for value in group.split(',')] for group in camera.groups())
+        customer_position = self.world['Customer']['Head']['$properties']['CFrame'][:3]
+        self.assertEqual((target[0], target[2]), (customer_position[0], customer_position[2]))
+        self.assertLess(eye[2], customer_position[2])
         match = re.search(r'counterWatch:PivotTo\(CFrame.new\(([^)]+)\)\)', client)
         self.assertIsNotNone(match)
         watch = [float(value.strip()) for value in match.group(1).split(',')]
@@ -85,6 +90,9 @@ class ShopLayoutTest(unittest.TestCase):
 
     def test_customer_face_faces_the_inspection_camera(self):
         customer = self.world['Customer']
+        for name, mesh in (('Head', 'HeadMesh'), ('Hair', 'HairMesh')):
+            self.assertEqual(customer[name][mesh]['$className'], 'SpecialMesh')
+            self.assertEqual(customer[name][mesh]['$properties']['MeshType'], 'Head')
         head = customer['Head']['$properties']
         front = head['CFrame'][2] - head['Size'][2] / 2
         for name in ('LeftEye', 'RightEye', 'Mouth'):
@@ -96,6 +104,23 @@ class ShopLayoutTest(unittest.TestCase):
             self.assertLess(abs(part['CFrame'][1] - head['CFrame'][1]), head['Size'][1] / 2)
         self.assertLess(customer['LeftEye']['$properties']['CFrame'][0], 0)
         self.assertGreater(customer['RightEye']['$properties']['CFrame'][0], 0)
+
+    def test_counter_decoration_does_not_interfere_with_play(self):
+        counter = self.world['Counter']['$properties']
+        self.assertEqual(counter['Material'], 'Wood')
+        self.assertEqual(counter['TopSurface'], 'Smooth')
+        trim = self.world['CounterTrim']
+        inlay = trim['FrontInlay']['$properties']
+        self.assertTrue(inlay['Anchored'])
+        self.assertFalse(inlay['CanCollide'] or inlay['CanTouch'] or inlay['CanQuery'])
+        self.assertLessEqual(abs(inlay['CFrame'][0]) + inlay['Size'][0] / 2, counter['Size'][0] / 2)
+        for name in ('FrontEdge', 'BackEdge', 'LeftEdge', 'RightEdge'):
+            part = trim[name]['$properties']
+            self.assertTrue(part['Anchored'])
+            self.assertFalse(part['CanCollide'] or part['CanTouch'] or part['CanQuery'])
+            self.assertGreaterEqual(part['CFrame'][1] - part['Size'][1] / 2, 3)
+            self.assertLessEqual(abs(part['CFrame'][0]) + part['Size'][0] / 2, 6)
+            self.assertLessEqual(abs(part['CFrame'][2] + 9) + part['Size'][2] / 2, 2.5)
 
 
 if __name__ == '__main__':
