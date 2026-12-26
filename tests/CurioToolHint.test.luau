@@ -59,3 +59,53 @@ for _, pair in {{'pending',true},{'recovering',true},{'help',true},{'status','�
 end
 guardEnv.feedback.Visible=true; assert(not figma.canShowToolHint(node),'feedback takes priority')
 print('CurioToolHint: focus, hover, priority, cleanup and full action names passed with doubles')
+
+-- A live candidate remains selected while the real guard and header refresh
+-- run together. This is a non-vacuous UI double, not a Studio observation.
+do
+ local updateStart=assert(source:find('updateHeaderNotice = function()',1,true))
+ local updateEnd=assert(source:find('\nlocal purse =',updateStart,true))
+ local function dim(xs,x,ys,y) return {X={Scale=xs,Offset=x},Y={Scale=ys,Offset=y}} end
+ for _, width in {565,677} do
+  for _, item in {'musicBox','pocketWatch'} do
+   for _, entry in {{'MarkTool','표시 찾기'},{'RepairTool','자국 찾기'}} do
+    local stage={Visible=true,CanvasPosition={Y=12},AbsolutePosition={Y=60},AbsoluteSize={Y=220},CanvasSize=dim(0,0,0,600)}
+    local node={Name=entry[1],Text=entry[2],Parent=stage,Visible=true,Active=true,Selectable=true,
+     SelectionGained=signal(),SelectionLost=signal(),MouseEnter=signal(),MouseLeave=signal(),
+     IsDescendantOf=function(_,parent) return parent==stage end}
+    local hint
+    local board={mode=true}
+    local function ui() return {Size=dim(1,-178,0,42),Position=dim(.5,21,0,12)} end
+    local e={figma=board,stage=stage,state={phase='inspect',itemId=item},pending=false,recovering=false,helpReading=false,statusMessage='',
+     feedback={Visible=false,Size=dim(1,-178,0,42)},recoveryNotice={},help={},scrollHint=ui(),scrollHintText={},
+     scrollHintLimit={MaxSize={X=360}},keyboardGuide={},GuiService={SelectedObject=node,GuiNavigationEnabled=true},
+     UserInputService={GetLastInputType=function() return 'Mouse' end},isGamepadInput=function() return false end,
+     compactClueHeader=function() return width-160,89 end,resizeFeedback=function() end,
+     UDim2={new=dim,fromOffset=function(x,y) return dim(0,x,0,y) end},
+     Vector2={zero={X=0,Y=0},new=function(x,y) return {X=x,Y=y} end},palette={cream='cream'},rounded=function() end,
+     textLabel=function(parent,name,text) hint={Parent=parent,Name=name,Text=text} return hint end}
+    local update,set = luau.load(source:sub(first,last-1)..'\n'..source:sub(guardStart,guardEnd-1)..'\n'..source:sub(updateStart,updateEnd-1)..'\n'..[[
+return updateHeaderNotice,function(key,value)
+ if key=='pending' then pending=value elseif key=='recovering' then recovering=value
+ elseif key=='help' then helpReading=value elseif key=='status' then statusMessage=value
+ elseif key=='feedback' then feedback.Visible=value end
+end]],{environment=e})()
+    board.installToolHint(node)
+    node.SelectionGained:fire()
+    assert(hint.Visible and hint.Text==node.Text, item..' '..entry[1]..' must begin with a live hint')
+    for _, case in {{'pending',true},{'recovering',true},{'help',true},{'status','연결 오류'},{'feedback',true}} do
+     set(case[1],case[2]); update()
+     assert(not hint.Visible and board.focusedToolHint and board.focusedToolHint.node==node,
+      item..' '..entry[1]..' '..case[1]..' must suppress an existing candidate')
+     assert(e.GuiService.SelectedObject==node and stage.CanvasPosition.Y==12,'priority must not claim focus or scroll')
+     if case[1]=='recovering' then assert(e.recoveryNotice.Visible,'recovery control must remain visible') end
+     set(case[1],case[1]=='status' and '' or false); update()
+     assert(hint.Visible,'the same candidate may resume only after the notice clears')
+    end
+    node.SelectionLost:fire()
+    assert(not hint.Visible,'selection loss hides the hint')
+   end
+  end
+ end
+end
+print('CurioToolHint: real guard and header refresh suppress a live selected candidate in doubles')
