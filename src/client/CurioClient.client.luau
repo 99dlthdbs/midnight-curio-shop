@@ -377,31 +377,31 @@ start.Selectable = false
 start.AutoButtonColor = false
 start.BackgroundTransparency = 0.5
 start.TextTransparency = 0.45
-start.AnchorPoint = Vector2.new(0.5, 0)
-start.Position = UDim2.new(0.5, 0, 0, 14)
-start.Size = UDim2.new(0.65, 0, 0, 48)
+start.AnchorPoint = Vector2.new(1, 0)
+start.Position = UDim2.new(1, -14, 0, 14)
+start.Size = UDim2.new(0.45, 0, 0, 48)
 do
 	local startLimit = Instance.new("UISizeConstraint")
-	startLimit.MaxSize = Vector2.new(300, 48)
+	startLimit.MaxSize = Vector2.new(260, 48)
 	startLimit.Parent = start
 end
 local intro = textLabel(gui, "CustomerLine", "손님: 안녕하세요! 이 물건 좀 봐 주실래요?")
-intro.AnchorPoint = Vector2.new(0.5, 0)
-intro.Position = UDim2.new(0.5, 0, 0, 70)
-intro.Size = UDim2.new(0.7, 0, 0, 42)
+intro.AnchorPoint = Vector2.new(1, 0)
+intro.Position = UDim2.new(1, -14, 0, 70)
+intro.Size = UDim2.new(0.45, 0, 0, 42)
 intro.BackgroundTransparency = 0
 intro.BackgroundColor3 = palette.cream
 rounded(intro)
 do
 	local introLimit = Instance.new("UISizeConstraint")
-	introLimit.MaxSize = Vector2.new(380, 1000)
+	introLimit.MaxSize = Vector2.new(260, 1000)
 	introLimit.Parent = intro
 end
 local function resizeIntro()
 	local width = intro.AbsoluteSize.X
 	if width < 1 then return end
 	local height = math.max(42, TextService:GetTextSize(intro.Text, intro.TextSize, intro.Font, Vector2.new(math.max(1, width - 12), 10000)).Y + 12)
-	if intro.Size.Y.Offset ~= height then intro.Size = UDim2.new(0.7, 0, 0, height) end
+	if intro.Size.Y.Offset ~= height then intro.Size = UDim2.new(0.45, 0, 0, height) end
 end
 intro:GetPropertyChangedSignal("Text"):Connect(resizeIntro)
 intro:GetPropertyChangedSignal("AbsoluteSize"):Connect(resizeIntro)
