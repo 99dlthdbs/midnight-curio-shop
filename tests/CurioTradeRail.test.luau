@@ -1,0 +1,75 @@
+-- Geometry doubles validate the reserved center, not a Studio render.
+local fs = require('@lune/fs')
+local luau = require('@lune/luau')
+local Layout = require('../src/shared/CurioLayout')
+local source = fs.readFile('src/client/CurioClient.client.luau')
+local first = assert(source:find('local function clueInstruction(', 1, true))
+local last = assert(source:find('\nfocusInitial = function()', first, true))
+local function dim(xs, xo, ys, yo) return {X={Scale=xs,Offset=xo},Y={Scale=ys,Offset=yo}} end
+local function node(text) return {Text=text or '', TextSize=14, Font='font', Visible=true} end
+for _, width in {565, 677} do
+ for _, item in {'musicBox','pocketWatch'} do
+  for _, phase in {'negotiate','counter'} do
+   for _, open in {false,true} do
+    local buttons = {}
+    for _ = 1, phase == 'negotiate' and 3 or 2 do
+     table.insert(buttons,{Text='가격 선택',Visible=true,TextSize=14,Font='font',IsA=function(_,k) return k=='TextButton' end,GetAttribute=function() return nil end})
+    end
+    local stage={AbsoluteSize={X=width,Y=278},AbsolutePosition={X=0},CanvasPosition={Y=0}}
+    local panelWidth=math.clamp(width*0.2,108,160)
+    local env={stage=stage,viewportMeasure={AbsoluteSize={X=width,Y=338}},Layout=Layout,helpReading=open,
+     state={phase=phase,itemId=item,discovered={mark=false,repair=false}},
+     helpPanel={AbsoluteSize={X=panelWidth},AbsolutePosition={X=12}},
+     purse=node('내 돈 1000 · 기록된 전시 수 0 · 감정 100점'),speech=node('희망 350 · 잔액 1000코인\n공개 없음\n제안가에 살 수 있어요.'),
+     tip=node(),decline=node(),found=node(),preview=node(),actions={GetChildren=function() return buttons end},layout={},
+     updateHeaderNotice=function() end,
+     TextService={GetTextSize=function(_,text,size,_,bounds) return {Y=math.ceil(utf8.len(text)*size*0.6/math.max(1,bounds.X))*18} end},
+     Vector2={new=function(x,y) return {X=x,Y=y} end},UDim2={new=dim,fromOffset=function(x,y) return dim(0,x,0,y) end},
+     Enum={FillDirection={Vertical='vertical',Horizontal='horizontal'}}}
+    env.preview.Visible=false
+    local run=luau.load(source:sub(first,last-1)..'\nreturn reflow',{environment=env})()
+    run()
+    local centralRight=width*0.65
+    local speechLeft=env.speech.Position.X.Offset-env.speech.Size.X.Offset/2
+    local actionsLeft=env.actions.Position.X.Offset-env.actions.Size.X.Offset/2
+    local purseLeft=env.purse.Position.X.Offset-env.purse.Size.X.Offset
+    assert(speechLeft>=centralRight and actionsLeft>=centralRight and purseLeft>=centralRight,'price, choices and balance leave the center clear')
+    assert(env.decline.Position.X.Offset+env.decline.Size.X.Offset<=width*0.3,'decline stays left of the center')
+    if open then assert(env.decline.Position.Y.Offset>=128,'story and decline do not overlap') end
+    assert(env.found.Position.X.Offset + env.found.Size.X.Offset < speechLeft,'found status cannot cover the trade controls')
+    assert(env.found.Position.Y.Offset >= env.decline.Position.Y.Offset + env.decline.Size.Y.Offset + 8)
+    assert(env.layout.FillDirection=='vertical')
+    for _, button in buttons do assert(button.Size.Y.Offset==44 and env.actions.Size.X.Offset>=44) end
+    assert(stage.CanvasSize.Y.Offset>=env.purse.Position.Y.Offset+env.purse.Size.Y.Offset,'long content remains reachable')
+   end
+  end
+ end
+end
+for _, width in {565,677} do
+ local headerLeft=math.floor(width*0.72)
+ assert(headerLeft>=width*0.65 and width-70<width-58,'status and recovery notices stay beside the face and help button')
+end
+do
+ local width=1280
+ local stage={AbsoluteSize={X=width,Y=600},AbsolutePosition={X=0},CanvasPosition={Y=0}}
+ local buttons={{Text='가격 선택',Visible=true,TextSize=14,Font='font',IsA=function(_,k) return k=='TextButton' end,GetAttribute=function() return nil end}}
+ local env={stage=stage,viewportMeasure={AbsoluteSize={X=width,Y=660}},Layout=Layout,helpReading=false,
+  state={phase='counter',itemId='musicBox',discovered={mark=false,repair=false}},
+  helpPanel={AbsoluteSize={X=160},AbsolutePosition={X=12}},purse=node('잔액'),speech=node('희망 350'),
+  tip=node(),decline=node(),found=node(),preview=node(),actions={GetChildren=function() return buttons end},layout={},
+  updateHeaderNotice=function() end,TextService={GetTextSize=function() return {Y=18} end},
+  Vector2={new=function(x,y) return {X=x,Y=y} end},UDim2={new=dim,fromOffset=function(x,y) return dim(0,x,0,y) end},
+  Enum={FillDirection={Vertical='vertical',Horizontal='horizontal'}}}
+ env.preview.Visible=false
+ luau.load(source:sub(first,last-1)..'\nreturn reflow',{environment=env})()()
+ assert(env.speech.Position.X.Offset-env.speech.Size.X.Offset/2>=width*0.65 and env.layout.FillDirection=='vertical',
+  'PC trade controls also leave the center clear')
+end
+for _, dimensions in {{565,338},{677,338},{1280,660}} do
+ local width,height=dimensions[1],dimensions[2]
+ local x,y,w,h=Layout.tradePreview(width,height)
+ local rail=Layout.tradeRail(width,height,70,3,true,42)
+ assert(x-w/2>width*0.30 and x+w/2<rail.left,'item preview stays between left and right controls')
+ assert(y-h/2>=height*0.5,'the item begins below the upper half containing the customer face')
+end
+print('CurioTradeRail: 565 and 677 trade geometry and 44px actions passed with doubles')

@@ -1,5 +1,21 @@
 local KeyboardEntry = require("../src/shared/CurioKeyboardEntry")
 
+-- Run the actual link assignments for enabled and unavailable previews.
+do
+	local fs = require("@lune/fs")
+	local luau = require("@lune/luau")
+	local source = fs.readFile("src/client/CurioClient.client.luau")
+	local first = assert(source:find("close.NextSelectionDown =", 1, true))
+	local last = assert(source:find("\n\tlocal selected =", first, true))
+	local close, preview = {}, {Selectable = true}
+	local link = luau.load(source:sub(first, last - 1), {environment = {close = close, preview = preview}})
+	link()
+	assert(close.NextSelectionDown == preview and preview.NextSelectionUp == close)
+	preview.Selectable = false
+	link()
+	assert(close.NextSelectionDown == nil and preview.NextSelectionUp == nil)
+end
+
 local function scenario()
 	local selected, allowed, enterable, restorable, selectable = nil, true, true, true, true
 	local writes = {}
