@@ -36,6 +36,8 @@ for _, width in {565, 677} do
     assert(speechLeft>=centralRight and actionsLeft>=centralRight and purseLeft>=centralRight,'price, choices and balance leave the center clear')
     assert(env.decline.Position.X.Offset+env.decline.Size.X.Offset<=width*0.3,'decline stays left of the center')
     if open then assert(env.decline.Position.Y.Offset>=128,'story and decline do not overlap') end
+    assert(env.found.Position.X.Offset + env.found.Size.X.Offset < speechLeft,'found status cannot cover the trade controls')
+    assert(env.found.Position.Y.Offset >= env.decline.Position.Y.Offset + env.decline.Size.Y.Offset + 8)
     assert(env.layout.FillDirection=='vertical')
     for _, button in buttons do assert(button.Size.Y.Offset==44 and env.actions.Size.X.Offset>=44) end
     assert(stage.CanvasSize.Y.Offset>=env.purse.Position.Y.Offset+env.purse.Size.Y.Offset,'long content remains reachable')
@@ -60,6 +62,14 @@ do
   Enum={FillDirection={Vertical='vertical',Horizontal='horizontal'}}}
  env.preview.Visible=false
  luau.load(source:sub(first,last-1)..'\nreturn reflow',{environment=env})()()
- assert(env.speech.Size.X.Offset==500 and env.layout.FillDirection=='horizontal','PC retains its existing layout')
+ assert(env.speech.Position.X.Offset-env.speech.Size.X.Offset/2>=width*0.65 and env.layout.FillDirection=='vertical',
+  'PC trade controls also leave the center clear')
+end
+for _, dimensions in {{565,338},{677,338},{1280,660}} do
+ local width,height=dimensions[1],dimensions[2]
+ local x,y,w,h=Layout.tradePreview(width,height)
+ local rail=Layout.tradeRail(width,height,70,3,true,42)
+ assert(x-w/2>width*0.30 and x+w/2<rail.left,'item preview stays between left and right controls')
+ assert(y-h/2>=height*0.5,'the item begins below the upper half containing the customer face')
 end
 print('CurioTradeRail: 565 and 677 trade geometry and 44px actions passed with doubles')

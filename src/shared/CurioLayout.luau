@@ -14,6 +14,10 @@ function Layout.tradeRail(width, height, speechHeight, buttonCount, helpOpen, pu
 		actionsHeight = actionsHeight, purseTop = purseTop, declineTop = declineTop,
 		canvasHeight = math.max(height, purseTop + purseHeight + 12, declineTop + 56)}
 end
+
+function Layout.tradePreview(width, height)
+	return width / 2, height * 0.68, math.min(190, width * 0.28), math.min(150, height * 0.36)
+end
 -- At 560px, each of three 0.31-wide answer targets in the 44% column
 -- remains at least 70px wide, including the music-box symbol pattern.
 Layout.landscapeMinWidth = 560

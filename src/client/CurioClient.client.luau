@@ -837,7 +837,7 @@ local function compactClueHeader()
 	if not viewportMeasure or not state or not stage.Visible then return nil end
 	local size = viewportMeasure.AbsoluteSize
 	local trade = state.phase == "negotiate" or state.phase == "counter"
-	if trade and size.X >= 565 and size.X <= 677 and size.Y >= 260 and size.Y <= 500 then
+	if trade and size.X >= 565 and size.Y >= 260 then
 		local left = math.floor(size.X * 0.72)
 		return left, math.max(1, size.X - left - 70)
 	end
@@ -1203,6 +1203,40 @@ end
 local counterWatch = watchModel:Clone()
 counterWatch.Name = "PersonalPocketWatch"
 counterWatch:PivotTo(CFrame.new(0, 4.25, -9))
+-- A local, noninteractive trade view is independent of the rotated appraisal model.
+do
+	figma.tradePreview = Instance.new("ViewportFrame")
+	figma.tradePreview.Name = "TradeItemPreview"
+	figma.tradePreview.AnchorPoint = Vector2.new(0.5, 0.5)
+	figma.tradePreview.BackgroundTransparency = 1
+	figma.tradePreview.Active = false
+	figma.tradePreview.Selectable = false
+	figma.tradePreview.Visible = false
+	figma.tradePreview.ZIndex = 2
+	figma.tradePreview.Parent = gui
+	figma.tradeCamera = Instance.new("Camera")
+	figma.tradeCamera.FieldOfView = 70
+	figma.tradeCamera.Parent = figma.tradePreview
+	figma.tradePreview.CurrentCamera = figma.tradeCamera
+	figma.tradeMusic = musicModel:Clone()
+	figma.tradeWatch = watchModel:Clone()
+	figma.canTradePreview = function()
+		local size = viewportMeasure and viewportMeasure.AbsoluteSize
+		return size and size.X >= 565 and size.Y >= 260 or false
+	end
+	figma.updateTradePreview = function()
+		local phase = state and state.phase
+		local visible = stage.Visible and figma.canTradePreview() and (phase == "negotiate" or phase == "counter")
+		figma.tradePreview.Visible = not not visible
+		figma.tradeMusic.Parent = visible and not isWatch(state) and figma.tradePreview or nil
+		figma.tradeWatch.Parent = visible and isWatch(state) and figma.tradePreview or nil
+		if visible then
+			local selected = isWatch(state) and figma.tradeWatch or figma.tradeMusic
+			local box = selected:GetBoundingBox()
+			figma.tradeCamera.CFrame = CFrame.lookAt(box.Position + Vector3.new(0, 4.5, 7).Unit * 6, box.Position)
+		end
+	end
+end
 local requestDisplayRefresh
 local counterMusicBox, counterAdded, counterRemoving
 local counterOriginal = {}
@@ -1559,7 +1593,8 @@ local function setOpen(open)
 	if not open and GuiService.SelectedObject and (GuiService.SelectedObject == close or GuiService.SelectedObject == help or (figma and GuiService.SelectedObject == figma.storyButton) or GuiService.SelectedObject == recoveryNotice or GuiService.SelectedObject == preview or GuiService.SelectedObject == helpPanel or GuiService.SelectedObject:IsDescendantOf(helpPanel) or GuiService.SelectedObject:IsDescendantOf(stage)) then
 		GuiService.SelectedObject = nil
 	end
-	updateCounter(isWatch(state), open and state and state.phase == "inspect", state and state.phase == "closed")
+	updateCounter(isWatch(state), open and state and (state.phase == "inspect" or (figma and figma.canTradePreview and figma.canTradePreview() and (state.phase == "negotiate" or state.phase == "counter"))), state and state.phase == "closed")
+	if figma and figma.updateTradePreview then figma.updateTradePreview() end
 	if open then
 		stage.CanvasPosition = Vector2.zero
 		if helpPanel then helpPanel.CanvasPosition = Vector2.zero end
@@ -1658,6 +1693,19 @@ viewportMeasure.BackgroundTransparency = 1
 viewportMeasure.BorderSizePixel = 0
 viewportMeasure.Active = false
 viewportMeasure.Parent = gui
+figma.layoutTradePreview = function()
+	local size = viewportMeasure.AbsoluteSize
+	local x, y, width, height = Layout.tradePreview(size.X, size.Y)
+	figma.tradePreview.Position = UDim2.fromOffset(x, y)
+	figma.tradePreview.Size = UDim2.fromOffset(width, height)
+	if state then
+		local trade = state.phase == "negotiate" or state.phase == "counter"
+		updateCounter(isWatch(state), stage.Visible and (state.phase == "inspect" or (trade and figma.canTradePreview())), state.phase == "closed")
+		figma.updateTradePreview()
+	end
+end
+viewportMeasure:GetPropertyChangedSignal("AbsoluteSize"):Connect(figma.layoutTradePreview)
+figma.layoutTradePreview()
 figma.layoutEntryNotice = function()
 	local size = viewportMeasure.AbsoluteSize
 	local left = size.X >= 320 and size.X <= 800 and size.Y <= 500 and size.X > size.Y
@@ -2089,6 +2137,7 @@ reflow = function()
 	speech.Size = UDim2.fromOffset(speechWidth, speechHeight)
 	decline.Position = UDim2.fromOffset(declineX, positions.controlsTop)
 	decline.Size = UDim2.fromOffset(declineWidth, 44)
+	found.AnchorPoint = Vector2.new(1, 0)
 	found.Position = UDim2.new(1, -14, 0, foundY)
 	found.Size = UDim2.fromOffset(foundWidth, foundHeight)
 	-- Keep a usable preview even when the viewport is short; the rest scrolls.
@@ -2131,8 +2180,7 @@ reflow = function()
 		end
 	end
 	local safe = viewportMeasure and viewportMeasure.AbsoluteSize
-	if safe and state and (state.phase == "negotiate" or state.phase == "counter") and safe.X >= 565 and safe.X <= 677
-		and safe.Y >= 260 and safe.Y <= 500 then
+	if safe and state and (state.phase == "negotiate" or state.phase == "counter") and safe.X >= 565 and safe.Y >= 260 then
 		local railWidth = math.clamp(math.floor(width * 0.30), 150, 190)
 		local heightForSpeech = math.max(44, math.ceil(TextService:GetTextSize(speech.Text, speech.TextSize, speech.Font,
 			Vector2.new(railWidth - 12, 10000)).Y) + 12)
@@ -2146,6 +2194,10 @@ reflow = function()
 		speech.Position, speech.Size = UDim2.fromOffset(rail.left + rail.width / 2, rail.speechTop), UDim2.fromOffset(rail.width, heightForSpeech)
 		purse.Position, purse.Size = UDim2.fromOffset(width - 14, rail.purseTop), UDim2.fromOffset(rail.width, railPurseHeight)
 		decline.Position, decline.Size = UDim2.fromOffset(14, rail.declineTop), UDim2.fromOffset(88, 44)
+		found.AnchorPoint = Vector2.new(0, 0)
+		found.Position = UDim2.fromOffset(14, rail.declineTop + 52)
+		found.Size = UDim2.fromOffset(math.min(150, math.max(88, rail.left - 30)), 50)
+		positions.canvasHeight = math.max(positions.canvasHeight, rail.declineTop + 114)
 		actions.Position, actions.Size = UDim2.fromOffset(rail.left + rail.width / 2, rail.actionsTop), UDim2.fromOffset(rail.width, rail.actionsHeight)
 		layout.FillDirection = Enum.FillDirection.Vertical
 		for _, node in actions:GetChildren() do if node:IsA("TextButton") then node.Size = UDim2.new(1, 0, 0, 44) end end
@@ -2816,7 +2868,8 @@ render = function()
 		decline.Visible = state.phase == "inspect" or state.phase == "negotiate" or state.phase == "counter"
 	decline.Text = selectedClue and "← 도구" or "안 살래요"
 	local watch = isWatch(state)
-	updateCounter(watch, stage.Visible and state.phase == "inspect", state.phase == "closed")
+	updateCounter(watch, stage.Visible and (state.phase == "inspect" or (figma and figma.canTradePreview and figma.canTradePreview() and (state.phase == "negotiate" or state.phase == "counter"))), state.phase == "closed")
+	if figma and figma.updateTradePreview then figma.updateTradePreview() end
 	model = watch and watchModel or musicModel
 	if watch then
 		musicModel.Parent = nil

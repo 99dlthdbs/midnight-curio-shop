@@ -228,7 +228,13 @@ flags(true, false, false, "mark") assert(geometry() == nil)
 flags(false, true, false, "mark") assert(geometry() == nil)
 flags(false, false, true, "mark") assert(geometry() ~= nil)
 flags(false, false, false, nil) assert(geometry() ~= nil, "the basic tool screen keeps the compact header")
-env.state.phase = "negotiate" assert(geometry() == nil, "transaction and recovery notices keep their existing layout")
+env.state.phase = "negotiate"
+for _, busy in {{false,false},{true,false},{false,true}} do
+    flags(busy[1],busy[2],false,nil)
+    local tradeLeft, tradeWidth = geometry()
+    assert(tradeLeft >= 678 * 0.65 and tradeLeft + tradeWidth <= 678 - 70, "trade and recovery notices leave the center clear")
+end
+flags(false,false,false,nil)
 env.state.phase = "inspect"
 flags(false, false, false, "repair")
 env.viewportMeasure.AbsoluteSize = {X = 565, Y = 338} assert(geometry() ~= nil)

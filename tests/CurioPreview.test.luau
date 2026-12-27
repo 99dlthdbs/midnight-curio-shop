@@ -417,6 +417,7 @@ local character, avatarPart = {}, {Parent = true, LocalTransparencyModifier = 0.
 local recoverySelection = {}
 local openEnv = {
 	stopDrag = function() end, viewEpoch = 0, stage = openStage, close = {}, start = {}, intro = {}, GuiService = {}, recoveryNotice = recoverySelection,
+	figma = {canTradePreview = function() return true end},
 	arrival = {isActive = function() return false end},
 	updateCounter = function(watch, hidden, finished) table.insert(counterCalls, {watch = watch, hidden = hidden, finished = finished}) end,
 	isWatch = function(state) return state and state.itemId == "pocketWatch" end,
@@ -457,8 +458,9 @@ setOpen(false)
 assert(counterCalls[#counterCalls].watch == true and counterCalls[#counterCalls].hidden == false)
 openEnv.state.phase = "negotiate"
 setOpen(true)
-assert(counterCalls[#counterCalls].watch == true and counterCalls[#counterCalls].hidden == false)
+assert(counterCalls[#counterCalls].watch == true and counterCalls[#counterCalls].hidden == true)
 setOpen(false)
+assert(counterCalls[#counterCalls].watch == true and counterCalls[#counterCalls].hidden == false)
 openEnv.state.phase = "closed"
 setOpen(true)
 assert(counterCalls[#counterCalls].watch == true and counterCalls[#counterCalls].finished == true)
