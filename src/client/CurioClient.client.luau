@@ -290,6 +290,43 @@ help.TextSize = 12
 help.ZIndex = 10
 help.Visible = false
 compactVisual(help, "가격\n사연", false)
+do
+    local face = help:FindFirstChild("CompactFace")
+    face.TextYAlignment = Enum.TextYAlignment.Bottom
+    local bubble = Instance.new("Frame")
+    bubble.Name = "StoryIcon"
+    bubble.Position = UDim2.fromOffset(7, 2)
+    bubble.Size = UDim2.fromOffset(18, 11)
+    bubble.BackgroundColor3 = palette.ink
+    bubble.BorderSizePixel = 0
+    bubble.Active, bubble.Selectable = false, false
+    bubble.ZIndex = face.ZIndex + 1
+    bubble.Visible = false
+    bubble.Parent = face
+    rounded(bubble, 4)
+    local tail = Instance.new("Frame")
+    tail.Name = "Tail"
+    tail.Position = UDim2.fromOffset(3, 8)
+    tail.Size = UDim2.fromOffset(5, 5)
+    tail.BackgroundColor3 = palette.ink
+    tail.BorderSizePixel = 0
+    tail.Rotation = 45
+    tail.Active, tail.Selectable = false, false
+    tail.ZIndex = bubble.ZIndex
+    tail.Parent = bubble
+    for i = 1, 3 do
+        local dot = Instance.new("Frame")
+        dot.Name = "Dot" .. i
+        dot.Position = UDim2.fromOffset(3 + (i - 1) * 5, 4)
+        dot.Size = UDim2.fromOffset(2, 2)
+        dot.BackgroundColor3 = palette.cream
+        dot.BorderSizePixel = 0
+        dot.Active, dot.Selectable = false, false
+        dot.ZIndex = bubble.ZIndex + 1
+        dot.Parent = bubble
+        rounded(dot, 1)
+    end
+end
 helpPanel = Instance.new("ScrollingFrame")
 helpPanel.Name = "PriceHelpPanel"
 helpPanel.Position = UDim2.fromOffset(12, 64)
@@ -467,7 +504,11 @@ updateHeaderNotice = function()
 		local trading = state.phase ~= "inspect"
 		help.Text = trading and "손님 이야기 열기" or "가격과 손님 이야기"
 		local face = help.FindFirstChild and help:FindFirstChild("CompactFace")
-		if face then face.Text = trading and "✦" or "가격\n사연" end
+		if face then
+            face.Text = trading and "사연" or "가격\n사연"
+            local icon = face.FindFirstChild and face:FindFirstChild("StoryIcon")
+            if icon then icon.Visible = trading end
+        end
 	end
 	local hintWidth = help.Visible and -178 or -124
 	if scrollHint.Size.X.Offset ~= hintWidth then scrollHint.Size = UDim2.new(1, hintWidth, 0, scrollHint.Size.Y.Offset) end
@@ -566,9 +607,13 @@ showHelp = function()
 	helpPanelText.Text = helpText
 	helpPanel.CanvasPosition = Vector2.zero
 	helpPanel.Visible = true
-	help.Text = "도움말 닫기"
+	help.Text = state.phase == "inspect" and "도움말 닫기" or "손님 이야기 닫기"
 	local face = help:FindFirstChild("CompactFace")
-	if face then face.Text = "닫기" end
+	if face then
+        face.Text = "닫기"
+        local icon = face.FindFirstChild and face:FindFirstChild("StoryIcon")
+        if icon then icon.Visible = false end
+    end
 	if reflow then reflow() end
 	if updateHeaderNotice then updateHeaderNotice() end
 	if queueHelpFocus then queueHelpFocus(focusTicket, true) end
@@ -1137,7 +1182,16 @@ reflow = function()
 	local purseWidth = math.max(1, math.min(400, width - 130))
 	local purseHeight = math.max(42, TextService:GetTextSize(purse.Text, purse.TextSize, purse.Font, Vector2.new(purseWidth - 12, 10000)).Y + 12)
 	purse.Size = UDim2.fromOffset(purseWidth, purseHeight)
-	local speechWidth = math.max(1, math.min(500, width - 28))
+    local speechWidth = math.max(1, math.min(500, width - 28))
+    local speechCenter = width / 2
+    if helpReading and state and (state.phase == "negotiate" or state.phase == "counter") then
+        local panelWidth = helpPanel.AbsoluteSize.X
+        local panelLeft = helpPanel.AbsolutePosition.X - stage.AbsolutePosition.X
+        if panelWidth <= 0 then panelWidth, panelLeft = math.clamp(width * 0.2, 108, 160), 12 end
+        local left = math.min(width - 14, panelLeft + panelWidth + 8)
+        speechWidth = math.max(1, math.min(speechWidth, width - 14 - left))
+        speechCenter = left + speechWidth / 2
+    end
 	local speechHeight = math.max(46, TextService:GetTextSize(speech.Text, speech.TextSize, speech.Font, Vector2.new(speechWidth - 12, 10000)).Y + 16)
 	if selectedClue then tip.Text = clueInstruction(state, selectedClue, height) end
 	local sideBySide = Layout.useSideBySide(width, height, preview.Visible, selectedClue ~= nil) and actionsFitWidth(width)
@@ -1173,7 +1227,7 @@ reflow = function()
 		declineX, declineWidth, foundWidth, foundY, foundHeight = Layout.helpControls(width, panelRight, positions, found.Visible, clueBesideScene)
 	end
 	purse.Position = UDim2.new(1, -14, 0, positions.purseTop or 12)
-	speech.Position = UDim2.new(0.5, 0, 0, positions.speechTop)
+	speech.Position = UDim2.new(0, speechCenter, 0, positions.speechTop)
 	speech.Size = UDim2.fromOffset(speechWidth, speechHeight)
 	decline.Position = UDim2.fromOffset(declineX, positions.controlsTop)
 	decline.Size = UDim2.fromOffset(declineWidth, 44)
