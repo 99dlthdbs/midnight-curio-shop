@@ -2276,6 +2276,7 @@ reflow = function()
 	actions.Size = UDim2.new(actionsWidth, 0, 0, positions.actionsHeight or 72)
 	local verticalActions = positions.sideTools or helpVertical or (positions.landscapeAnswers and not positions.landscapeRow)
 	layout.FillDirection = verticalActions and Enum.FillDirection.Vertical or Enum.FillDirection.Horizontal
+	layout.Padding = UDim.new(0, 8)
 	for _, node in actions:GetChildren() do
 		if node:IsA("TextButton") then
 			node.Size = verticalActions and UDim2.new(1, 0, 0, helpVertical and helpRowHeight or positions.landscapeAnswers and positions.landscapeRowHeight or positions.sideTools and 44 or helpRowHeight) or UDim2.new(0.31, -6, 1, 0)
@@ -2323,6 +2324,7 @@ reflow = function()
 		positions.canvasHeight = math.max(positions.canvasHeight, rail.declineTop + 114)
 		actions.Position, actions.Size = UDim2.fromOffset(rail.left + rail.width / 2, rail.actionsTop), UDim2.fromOffset(rail.width, rail.actionsHeight)
 		layout.FillDirection = Enum.FillDirection.Vertical
+		layout.Padding = UDim.new(0, rail.actionGap)
 		for _, node in actions:GetChildren() do if node:IsA("TextButton") then node.Size = UDim2.new(1, 0, 0, 44) end end
 	end
 	stage.CanvasSize = UDim2.fromOffset(0, positions.canvasHeight)

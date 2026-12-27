@@ -45,7 +45,7 @@ for _, width in {560, 565, 568, 599, 600, 640, 677, 678, 772} do
                         return {Y = 32}
                     end},
                     Vector2 = {new = function(x, y) return {X = x, Y = y} end},
-                    UDim2 = {new = dim, fromOffset = function(x, y) return dim(0, x, 0, y) end, fromScale = function(x, y) return dim(x, 0, y, 0) end},
+                    UDim = {new = function(scale, offset) return {Scale = scale, Offset = offset} end}, UDim2 = {new = dim, fromOffset = function(x, y) return dim(0, x, 0, y) end, fromScale = function(x, y) return dim(x, 0, y, 0) end},
                     Enum = {FillDirection = {Vertical = "vertical", Horizontal = "horizontal"}}}
                 env.found.Visible = false
                 local api = luau.load(source:sub(first, last - 1) .. "\nreturn reflow, function() return positions end, function(v) helpReading = v end", {environment = env})
@@ -139,7 +139,7 @@ do
     local node = {Text = "점, 마름모, 점", TextSize = 14, ZIndex = 2,
         SetAttribute = function(self, key, value) self[key] = value end}
     local visualEnv = {textLabel = function(_, name, label) assert(name == "CompactFace") face = {Text = label} return face end,
-        UDim2 = {new = dim, fromOffset = function(x, y) return dim(0, x, 0, y) end, fromScale = function(x, y) return dim(x, 0, y, 0) end},
+        UDim = {new = function(scale, offset) return {Scale = scale, Offset = offset} end}, UDim2 = {new = dim, fromOffset = function(x, y) return dim(0, x, 0, y) end, fromScale = function(x, y) return dim(x, 0, y, 0) end},
         Enum = {TextYAlignment = {Bottom = "bottom", Center = "center"}}, palette = {cream = 1}, rounded = function() end}
     local visual = luau.load(source:sub(visualStart, visualEnd - 1) .. "\nreturn compactAnswer", {environment = visualEnv})()
     visual(node, true)
@@ -163,7 +163,7 @@ do
         AbsolutePosition = {Y = 160}, AbsoluteSize = {Y = 72}, IsDescendantOf = function(_, parent) return parent == stage end}
     local env = {stage = stage, Instance = {new = function() return node end}, palette = {cream = 1, ink = 2},
         Enum = {Font = {GothamBold = 1}, GuiNavigationDirection = {None = 0}},
-        UDim2 = {new = dim}, Vector2 = {new = function(x, y) return {X = x, Y = y} end},
+        UDim = {new = function(scale, offset) return {Scale = scale, Offset = offset} end}, UDim2 = {new = dim}, Vector2 = {new = function(x, y) return {X = x, Y = y} end},
         rounded = function() end, recordSelectionScroll = function(n) recorded = n end}
     local make = luau.load(source:sub(buttonStart, buttonEnd - 1) .. "\nreturn makeButton", {environment = env})()
     assert(make(stage, "Answer3", "세 줄", function() end) == node)
@@ -271,7 +271,7 @@ do
         Layout = Layout, GuiService = {GuiNavigationEnabled = true},
         UserInputService = {GetLastInputType = function() return "Mouse" end}, isGamepadInput = function() return false end,
         Vector2 = {zero = {X = 0, Y = 0}, new = function(x, y) return {X = x, Y = y} end},
-        UDim2 = {new = dim, fromOffset = function(x, y) return dim(0, x, 0, y) end, fromScale = function(x, y) return dim(x, 0, y, 0) end},
+        UDim = {new = function(scale, offset) return {Scale = scale, Offset = offset} end}, UDim2 = {new = dim, fromOffset = function(x, y) return dim(0, x, 0, y) end, fromScale = function(x, y) return dim(x, 0, y, 0) end},
         TextService = {GetTextSize = function(_, _, size) return {Y = size == 12 and 18 or 100} end}}
     local viewportChanged
     function e.viewportMeasure:GetPropertyChangedSignal(name)

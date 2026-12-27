@@ -16,7 +16,7 @@ for _, width in {565,677,1280} do
     local rail=Layout.tradeRail(width,height,80,3,open,60)
     local canvas=math.max(rail.canvasHeight,rail.declineTop+114)
     local stage={Visible=true,AbsolutePosition={Y=60},AbsoluteSize={Y=height},CanvasSize={Y={Offset=canvas}},CanvasPosition={Y=0}}
-    local targetTop=rail.actionsTop+104
+    local targetTop=rail.actionsTop+2*(44+rail.actionGap)
     local node=setmetatable({Activated=signal(),SelectionGained=signal(),AbsoluteSize={Y=44},
       IsDescendantOf=function(_,parent) return parent==stage end},
      {__index=function(_,key) if key=='AbsolutePosition' then return {Y=stage.AbsolutePosition.Y+targetTop-stage.CanvasPosition.Y} end end})

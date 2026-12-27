@@ -47,7 +47,7 @@ for _, item in {"musicBox", "pocketWatch"} do
                 isWatch = function(s) return s.itemId == "pocketWatch" end, updateHeaderNotice = function() end,
                 TextService = {GetTextSize = function() return {Y = 32} end},
                 Vector2 = {new = function(x, y) return {X = x, Y = y} end},
-                UDim2 = {new = dim, fromOffset = function(x, y) return dim(0, x, 0, y) end, fromScale = function(x, y) return dim(x, 0, y, 0) end},
+                UDim = {new = function(scale, offset) return {Scale = scale, Offset = offset} end}, UDim2 = {new = dim, fromOffset = function(x, y) return dim(0, x, 0, y) end, fromScale = function(x, y) return dim(x, 0, y, 0) end},
                 Enum = {FillDirection = {Vertical = "vertical", Horizontal = "horizontal"}}}
             env.found.Visible = false
             local run, getPositions = luau.load(source:sub(a, b - 1) .. "\n" .. source:sub(c, d - 1)

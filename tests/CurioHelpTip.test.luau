@@ -55,7 +55,7 @@ for _, width in {240, 320, 360, 500, 559, 560, 565, 568, 580, 599, 600, 677} do
                                 return {Y = 32}
                             end},
                             Vector2 = {new = function(x, y) return {X = x, Y = y} end},
-                            UDim2 = {new = dim, fromOffset = function(x, y) return dim(0, x, 0, y) end, fromScale = function(x, y) return dim(x, 0, y, 0) end},
+                            UDim = {new = function(scale, offset) return {Scale = scale, Offset = offset} end}, UDim2 = {new = dim, fromOffset = function(x, y) return dim(0, x, 0, y) end, fromScale = function(x, y) return dim(x, 0, y, 0) end},
                             Enum = {FillDirection = {Vertical = "vertical", Horizontal = "horizontal"}}}
                         env.found.Visible = discovered
                         local run, getPositions = luau.load(source:sub(first, last - 1) .. "\nreturn reflow, function() return positions end", {environment = env})()

@@ -38,7 +38,7 @@ for _, dimensions in {{320, 196}, {390, 520}, {772, 196}, {874, 342}, {1081, 600
                     return {Y = lines * 20}
                 end},
                 Vector2 = {new = function(x, y) return {X = x, Y = y} end},
-                UDim2 = {new = dim, fromOffset = function(x, y) return dim(0, x, 0, y) end},
+                UDim = {new = function(scale, offset) return {Scale = scale, Offset = offset} end}, UDim2 = {new = dim, fromOffset = function(x, y) return dim(0, x, 0, y) end},
                 Enum = {FillDirection = {Vertical = "vertical", Horizontal = "horizontal"}}}
             env.found.Visible = foundClues
             local api = luau.load(source:sub(first, last - 1) .. "\nreturn {run = reflow, positions = function() return positions end}", {environment = env})()

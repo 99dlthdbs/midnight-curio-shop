@@ -30,7 +30,7 @@ for _, dimensions in {{320, 196}, {559, 196}, {560, 196}, {565, 196}, {568, 196}
                     updateHeaderNotice = function() end,
                     TextService = {GetTextSize = function() return {Y = 32} end},
                     Vector2 = {new = function(x, y) return {X = x, Y = y} end},
-                    UDim2 = {new = dim, fromOffset = function(x, y) return dim(0, x, 0, y) end},
+                    UDim = {new = function(scale, offset) return {Scale = scale, Offset = offset} end}, UDim2 = {new = dim, fromOffset = function(x, y) return dim(0, x, 0, y) end},
                     Enum = {FillDirection = {Vertical = "vertical", Horizontal = "horizontal"}}}
                 local api = luau.load(source:sub(first, last - 1) .. [[
                     return {run = reflow, setHelp = function(v) helpReading = v end}
@@ -101,7 +101,7 @@ for _, width in {565, 677, 1280} do
                     return {Y = math.ceil(utf8.len(text) * 10 / math.max(1, bounds.X)) * 18}
                 end},
                 Vector2 = {new = function(x, y) return {X = x, Y = y} end},
-                UDim2 = {new = dim, fromOffset = function(x, y) return dim(0, x, 0, y) end},
+                UDim = {new = function(scale, offset) return {Scale = scale, Offset = offset} end}, UDim2 = {new = dim, fromOffset = function(x, y) return dim(0, x, 0, y) end},
                 Enum = {FillDirection = {Vertical = "vertical", Horizontal = "horizontal"}}}
             env.preview.Visible = false
             local api = luau.load(source:sub(first, last - 1) .. [[

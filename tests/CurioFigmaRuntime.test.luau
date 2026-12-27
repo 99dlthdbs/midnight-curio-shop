@@ -34,7 +34,7 @@ for _, dimensions in {{565, 338, 60}, {677, 338, 60}, {565, 280, 60}, {677, 280,
 				GuiService = {}, isWatch = function(s) return s.itemId == "pocketWatch" end, updateHeaderNotice = function() end, resizeHelpPanel = function() end,
 				TextService = {GetTextSize = function(_, text) return {Y = (text == "어떤 표시일까요?" or text == "자국은 몇 줄일까요?") and 14 or 32} end},
 				Vector2 = {zero = {X = 0, Y = 0}, new = function(x, y) return {X = x, Y = y} end},
-				UDim2 = {new = dim, fromOffset = function(x, y) return dim(0, x, 0, y) end, fromScale = function(x, y) return dim(x, 0, y, 0) end},
+				UDim = {new = function(scale, offset) return {Scale = scale, Offset = offset} end}, UDim2 = {new = dim, fromOffset = function(x, y) return dim(0, x, 0, y) end, fromScale = function(x, y) return dim(x, 0, y, 0) end},
 				Enum = {FillDirection = {Vertical = "vertical", Horizontal = "horizontal"}}}
 			e.found.Visible = false
 			figma.decline = e.decline
@@ -152,7 +152,7 @@ do
 		compactClueHeader = function() return 406, 89 end,
 		TextService = {GetTextSize = function(_, text) return {X = #text * 6, Y = 14} end},
 		Vector2 = {zero = {X = 0, Y = 0}, new = function(x, y) return {X = x, Y = y} end},
-		UDim2 = {new = dim, fromOffset = function(x, y) return dim(0, x, 0, y) end}}
+		UDim = {new = function(scale, offset) return {Scale = scale, Offset = offset} end}, UDim2 = {new = dim, fromOffset = function(x, y) return dim(0, x, 0, y) end}}
 	local update, setBusy, setHelp = luau.load(source:sub(a, b - 1)
 		.. "\nreturn updateHeaderNotice, function(p,r) pending,recovering=p,r end, function(h) helpReading=h end", {environment = e})()
 	update()

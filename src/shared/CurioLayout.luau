@@ -17,11 +17,13 @@ function Layout.tradeRail(width, height, speechHeight, buttonCount, helpOpen, pu
 	local railWidth = math.clamp(math.floor(width * 0.30), 150, 190)
 	local left = width - 14 - railWidth
 	local speechTop = 8
-	local actionsTop = speechTop + speechHeight + 8
-	local actionsHeight = buttonCount * 44 + math.max(0, buttonCount - 1) * 8
+	-- In the short landscape trade, recover room without shrinking targets.
+	local actionGap = width < 700 and height <= 240 and buttonCount == 3 and 4 or 8
+	local actionsTop = speechTop + speechHeight + actionGap
+	local actionsHeight = buttonCount * 44 + math.max(0, buttonCount - 1) * actionGap
 	local purseTop = actionsTop + actionsHeight + 8
 	local declineTop = helpOpen and 132 or 8
-	return {left = left, width = railWidth, speechTop = speechTop, actionsTop = actionsTop,
+	return {left = left, width = railWidth, speechTop = speechTop, actionsTop = actionsTop, actionGap = actionGap,
 		actionsHeight = actionsHeight, purseTop = purseTop, declineTop = declineTop,
 		canvasHeight = math.max(height, purseTop + purseHeight + 12, declineTop + 56)}
 end
