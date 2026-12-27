@@ -1,13 +1,24 @@
 local Layout = {}
 Layout.headerHeight = 60
+-- At 560px, each of three 0.31-wide answer targets in the 44% column
+-- remains at least 70px wide, including the music-box symbol pattern.
+Layout.landscapeMinWidth = 560
 
 function Layout.useSideBySide(width, height, showPreview, showingClue)
 	return showPreview and width >= 700 and height <= 500 and showingClue
 end
 
+function Layout.useLandscapeAnswers(width, height, showPreview, showingClue, helpOpen)
+	return showPreview and showingClue and width >= Layout.landscapeMinWidth and height >= 96 and height <= 500
+end
+
 function Layout.columns(sideBySide)
 	if sideBySide then return 0.25, 0.44, 0.75, 0.44 end
 	return 0.5, 0.7, 0.5, 0.96
+end
+
+function Layout.appraisalCompositionColumns()
+	return 0.5, 0.44, 0.5, 0.96, 0.86, 0.24
 end
 
 function Layout.previewFirstColumns(sideTools)
@@ -76,11 +87,28 @@ function Layout.helpControls(width, panelRight, positions, foundVisible, clueBes
 end
 
 -- Heights here are measured text boxes, including padding.
-function Layout.vertical(viewportHeight, purseHeight, speechHeight, showPreview, showControls, showingClue, tipHeight, sideBySide, viewportWidth, needsPriceGuidance, helpOpen)
+function Layout.vertical(viewportHeight, purseHeight, speechHeight, showPreview, showControls, showingClue, tipHeight, sideBySide, viewportWidth, needsPriceGuidance, helpOpen, landscapeAnswers, landscapeRow, landscapeAnswerHeight)
 	tipHeight = tipHeight or 40
 	local speechTop = 12 + purseHeight + 8
 	local controlsTop = speechTop + speechHeight + 8
 	local contentTop = controlsTop + (showControls and 54 or 0)
+	if landscapeAnswers then
+		local top = contentTop + 8
+		local rowHeight = math.max(72, landscapeAnswerHeight or 72)
+		local actionsHeight = landscapeRow and 48 or 3 * rowHeight + 2 * 8
+		-- Leave a visible lower margin for platform insets and scaled clipping.
+		local previewHeight = math.min(190, math.max(80, viewportHeight - 76))
+		local previewBottom = top + previewHeight
+		local tipTop = top
+		local actionsTop = top + math.max(previewHeight + 8, tipHeight + 8, viewportHeight - 68)
+		return {
+			speechTop = speechTop, controlsTop = controlsTop,
+			previewTop = top, previewBottom = previewBottom,
+			tipTop = tipTop, actionsTop = actionsTop, actionsHeight = actionsHeight,
+			sideBySide = true, landscapeAnswers = true, landscapeRow = landscapeRow, landscapeRowHeight = rowHeight,
+			canvasHeight = math.max(viewportHeight, previewBottom + 12, tipTop + tipHeight + 12, actionsTop + actionsHeight + 24),
+		}
+	end
 	if showPreview and showingClue and viewportWidth and (viewportWidth <= 500 or (helpOpen and viewportWidth < 700 and viewportHeight <= 260)) then
 		local previewTop = math.min(56, math.max(48, viewportHeight * 0.1))
 		local previewBottom = previewTop + math.min(260, math.max(80, viewportHeight - previewTop - tipHeight - 84), math.max(80, viewportWidth * 0.86))
@@ -120,12 +148,13 @@ function Layout.vertical(viewportHeight, purseHeight, speechHeight, showPreview,
 		speechTop = purseTop + purseHeight + 8
 		controlsTop = speechTop + speechHeight + 8
 		local tipTop = controlsTop + (showControls and 54 or 0) + 8
-		if needsPriceGuidance then actionsTop = tipTop + tipHeight + 8 end
+		local guidanceBeforeActions = needsPriceGuidance and (not viewportWidth or viewportWidth < Layout.landscapeMinWidth)
+		if guidanceBeforeActions then actionsTop = tipTop + tipHeight + 8 end
 		return {
 			speechTop = speechTop, controlsTop = controlsTop,
 			previewTop = previewTop, previewBottom = previewBottom,
 			tipTop = tipTop, actionsTop = actionsTop, previewFirst = true,
-			purseTop = purseTop, actionsHeight = sideTools and 148 or 44, sideTools = sideTools, guidanceBeforeActions = needsPriceGuidance,
+			purseTop = purseTop, actionsHeight = sideTools and 148 or 44, sideTools = sideTools, guidanceBeforeActions = guidanceBeforeActions,
 			canvasHeight = math.max(viewportHeight, actionsTop + 56, tipTop + tipHeight + 12),
 		}
 	end
@@ -202,6 +231,12 @@ function Layout.ensureActionsVisible(positions, viewportHeight, currentScroll, s
 	local maxScroll = math.max(0, positions.canvasHeight - viewportHeight)
 	local current = math.clamp(currentScroll, 0, maxScroll)
 	local actionHeight = positions.actionsHeight or 72
+	if positions.landscapeAnswers then
+		local rowEnd = positions.actionsTop + actionHeight
+		local margin = rowEnd - positions.tipTop <= viewportHeight - 20 and 20 or 0
+		if positions.tipTop >= current and rowEnd <= current + viewportHeight - margin then return current end
+		return math.clamp(positions.tipTop, 0, maxScroll)
+	end
 	if positions.guidanceBeforeActions and positions.actionsTop + actionHeight - positions.tipTop <= viewportHeight then
 		if positions.tipTop >= current and positions.actionsTop + actionHeight <= current + viewportHeight then return current end
 		return math.clamp(positions.tipTop, 0, maxScroll)
