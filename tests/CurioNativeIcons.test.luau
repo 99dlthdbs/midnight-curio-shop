@@ -58,7 +58,7 @@ do
   local button={Name=entry[1],Text='찾기',ZIndex=4,SetAttribute=function() end,
    GetAttribute=function(_, key) if key=='PriceEffect' then return entry[2] end end}
   compact(button,'찾기',false)
-  assert(face.Text==string.format('%+d',entry[2]), 'the price effect is visible before discovery')
+  assert(face.Text==string.format('%+d코인',entry[2]) and face.TextSize==10 and face.Size.x==40, 'the coin effect is visible before discovery')
  end
 end
 do

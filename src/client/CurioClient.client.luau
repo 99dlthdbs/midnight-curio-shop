@@ -302,10 +302,11 @@ local function compactVisual(node, label, accent)
 			if label:find("취소", 1, true) then face.Text = "취소" icon.Position = UDim2.new(0.5, -9, 0, 2) end
 			local effect = node:GetAttribute("PriceEffect")
 			if effect then
-				face.Text = string.format("%+d", effect)
+				face.Text = string.format("%+d코인", effect)
+				face.Size = UDim2.fromOffset(40, 32)
 				icon.Position = UDim2.new(0.5, -9, 0, 1)
 			end
-			face.TextSize = 9
+			face.TextSize = effect and 10 or 9
 			face.TextYAlignment = Enum.TextYAlignment.Bottom
 		end
 	end
@@ -833,8 +834,14 @@ figma.canShowToolHint = function(node)
 		and node:IsDescendantOf(stage) and true or false
 end
 local function compactClueHeader()
-	if not viewportMeasure or not state or state.phase ~= "inspect" or not stage.Visible then return nil end
+	if not viewportMeasure or not state or not stage.Visible then return nil end
 	local size = viewportMeasure.AbsoluteSize
+	local trade = state.phase == "negotiate" or state.phase == "counter"
+	if trade and size.X >= 565 and size.X <= 677 and size.Y >= 260 and size.Y <= 500 then
+		local left = math.floor(size.X * 0.72)
+		return left, math.max(1, size.X - left - 70)
+	end
+	if state.phase ~= "inspect" then return nil end
 	-- On wide screens keep every notice beside the customer's central face,
 	-- including requests and recovery, while retaining its independent scroll.
 	if size.X >= 900 and size.Y > 500 then
@@ -867,7 +874,7 @@ updateHeaderNotice = function()
 	local hintCenter = help.Visible and 21 or 48
 	local compactLeft, compactWidth
 	if compactClueHeader then compactLeft, compactWidth = compactClueHeader() end
-	if compactLeft and viewportMeasure.AbsoluteSize.Y > 500 then
+	if compactLeft and (viewportMeasure.AbsoluteSize.Y > 500 or (state and (state.phase == "negotiate" or state.phase == "counter"))) then
 		recoveryNotice.Position = UDim2.new(0, compactLeft, 0, 12)
 		recoveryNotice.Size = UDim2.new(0, compactWidth, 0, 44)
 	else
@@ -957,7 +964,8 @@ updateHeaderNotice = function()
 		scrollHint.CanvasPosition = Vector2.zero
 	end
 	scrollHint.Visible = stage.Visible and not recovering and not (feedback and feedback.Visible)
-		and (pending or statusMessage ~= "" or (state and state.phase == "inspect" and not compactLeft) or (not showFigma and stage.CanvasSize.Y.Offset > stage.AbsoluteSize.Y))
+		and (pending or statusMessage ~= "" or (state and state.phase == "inspect" and not compactLeft)
+			or (not showFigma and (not compactLeft or (state and state.phase == "inspect")) and stage.CanvasSize.Y.Offset > stage.AbsoluteSize.Y))
 	if resizeFeedback then resizeFeedback() end
 	if figma and figma.refreshToolHint then figma.refreshToolHint() end
 end
@@ -2016,7 +2024,7 @@ reflow = function()
 				if face and not node:GetAttribute("AnswerClue") then
 					face.AnchorPoint = Vector2.new(0.5, 0.5)
 					face.Position = UDim2.fromScale(0.5, 0.5)
-					face.Size = UDim2.fromOffset(32, 32)
+					face.Size = UDim2.fromOffset(node:GetAttribute("PriceEffect") and 40 or 32, 32)
 				end
 			end
 		end
@@ -2121,6 +2129,26 @@ reflow = function()
 				end
 			end
 		end
+	end
+	local safe = viewportMeasure and viewportMeasure.AbsoluteSize
+	if safe and state and (state.phase == "negotiate" or state.phase == "counter") and safe.X >= 565 and safe.X <= 677
+		and safe.Y >= 260 and safe.Y <= 500 then
+		local railWidth = math.clamp(math.floor(width * 0.30), 150, 190)
+		local heightForSpeech = math.max(44, math.ceil(TextService:GetTextSize(speech.Text, speech.TextSize, speech.Font,
+			Vector2.new(railWidth - 12, 10000)).Y) + 12)
+		local railPurseHeight = math.max(42, math.ceil(TextService:GetTextSize(purse.Text, purse.TextSize, purse.Font,
+			Vector2.new(railWidth - 12, 10000)).Y) + 12)
+		local count = 0
+		for _, node in actions:GetChildren() do if node:IsA("TextButton") and node.Visible ~= false then count += 1 end end
+		local rail = Layout.tradeRail(width, height, heightForSpeech, count, helpReading, railPurseHeight)
+		positions.speechTop, positions.actionsTop, positions.actionsHeight = rail.speechTop, rail.actionsTop, rail.actionsHeight
+		positions.controlsTop, positions.purseTop, positions.canvasHeight = rail.declineTop, rail.purseTop, rail.canvasHeight
+		speech.Position, speech.Size = UDim2.fromOffset(rail.left + rail.width / 2, rail.speechTop), UDim2.fromOffset(rail.width, heightForSpeech)
+		purse.Position, purse.Size = UDim2.fromOffset(width - 14, rail.purseTop), UDim2.fromOffset(rail.width, railPurseHeight)
+		decline.Position, decline.Size = UDim2.fromOffset(14, rail.declineTop), UDim2.fromOffset(88, 44)
+		actions.Position, actions.Size = UDim2.fromOffset(rail.left + rail.width / 2, rail.actionsTop), UDim2.fromOffset(rail.width, rail.actionsHeight)
+		layout.FillDirection = Enum.FillDirection.Vertical
+		for _, node in actions:GetChildren() do if node:IsA("TextButton") then node.Size = UDim2.new(1, 0, 0, 44) end end
 	end
 	stage.CanvasSize = UDim2.fromOffset(0, positions.canvasHeight)
 	updateHeaderNotice()
@@ -2642,14 +2670,15 @@ invoke = function(action, value)
 	elseif (not samePhase or changedPriceContext) and state and (state.phase == "negotiate" or state.phase == "counter") then
 		local prices = Rules.priceInfo(state)
 		local shared = (state.disclosed.mark and ("표시 " .. string.format("%+d", prices.mark)) or "") .. (state.disclosed.mark and state.disclosed.repair and ", " or "") .. (state.disclosed.repair and ("수선 " .. string.format("%+d", prices.repair)) or "")
-		speech.Text ..= "\n공개 근거: " .. (shared ~= "" and shared or "없음") .. " · 손님 희망 " .. prices.expected .. "코인. 감정 점수는 가격에 영향이 없어요."
+		speech.Text = (not result.ok and result.message and (result.message .. "\n") or "")
+			.. "희망 " .. prices.expected .. " · 잔액 " .. tostring(state.money or "확인 중") .. "코인\n공개 " .. (shared ~= "" and shared or "없음")
 		if state.phase == "negotiate" then
-			speech.Text ..= "\n내가 살 가격을 제안해요. 손님이 받아들이면 그 가격에 사요."
+			speech.Text ..= "\n제안가에 살 수 있어요."
 		else
 			if state.money < state.counter then
-				speech.Text ..= "\n역제안은 " .. state.counter .. "코인이에요. 가진 돈이 부족해 살 수 없어요."
+				speech.Text ..= "\n역제안 " .. state.counter .. "코인 · 잔액 부족"
 			else
-				speech.Text ..= "\n역제안을 받아들이면 " .. state.counter .. "코인에 살 수 있어요."
+				speech.Text ..= "\n역제안 " .. state.counter .. "코인"
 			end
 		end
 	end
