@@ -971,13 +971,16 @@ luau.load(noticeCode .. [[
     end
     assert(feedback.Size.X.Offset == -178 and scrollHint.Size.X.Offset == -178)
     assert(110 + 320 + feedback.Size.X.Offset <= 320 - 58, "discovery feedback must not overlap help")
-    assert(not keyboardGuide.Visible and keyboardGuide.Text == "F6: 선택 시도/해제")
+    assert(not keyboardGuide.Visible)
     preview = {} GuiService.SelectedObject = preview
     updateHeaderNotice()
     assert(keyboardGuide.Visible and keyboardGuide.Text == "Enter: 돌리기")
     rotationMode = {isActive = function() return true end}
     updateHeaderNotice()
-    assert(keyboardGuide.Text:find("I 위, K 아래, J 왼쪽, L 오른쪽", 1, true))
+    assert(keyboardGuide.Text == "IJKL · Esc")
+    UserInputService.GetLastInputType = function() return "Touch" end
+    updateHeaderNotice()
+    assert(not keyboardGuide.Visible, "touch does not show PC key guidance")
     UserInputService.GetLastInputType = function() return "Gamepad1" end
     updateHeaderNotice()
     assert(keyboardGuide.Text == "A/B: 끝내기")
@@ -988,17 +991,17 @@ luau.load(noticeCode .. [[
     UserInputService.GetLastInputType = function() return "Keyboard" end
     GuiService.GuiNavigationEnabled = false
     updateHeaderNotice()
-    assert(keyboardGuide.Text == "선택 불가, 터치/마우스")
+    assert(not keyboardGuide.Visible)
     GuiService.GuiNavigationEnabled = true
     pending = true
     feedback.Visible = true
     updateHeaderNotice()
     assert(not feedback.Visible and scrollHint.Visible and string.find(scrollHintText.Text, "처리하고 있어요", 1, true))
     assert(not help.Visible and feedback.Size.X.Offset == -124)
-    assert(keyboardGuide.Visible and keyboardGuide.Text == "F6: 닫기 선택 시도/해제")
+    assert(not keyboardGuide.Visible)
     GuiService.GuiNavigationEnabled = false
     updateHeaderNotice()
-    assert(keyboardGuide.Text == "선택 불가, 처리 중" and string.find(scrollHintText.Text, "처리하고 있어요", 1, true))
+    assert(not keyboardGuide.Visible and string.find(scrollHintText.Text, "처리하고 있어요", 1, true))
     GuiService.GuiNavigationEnabled = true
     pending = false
     statusMessage = "다시 제안해 봐요."
@@ -1012,7 +1015,7 @@ luau.load(noticeCode .. [[
     assert(scrollHintText.Text == statusMessage and scrollHint.CanvasPosition == 0)
     feedback.Visible = true
     updateHeaderNotice()
-    assert(feedback.Visible and not scrollHint.Visible and not keyboardGuide.Visible and keyboardGuide.Text == "F6: 선택 시도/해제")
+    assert(feedback.Visible and not scrollHint.Visible and not keyboardGuide.Visible)
     assert(scrollHintLimit.MaxSize.X == 10000, "status messages must not be width limited")
     -- A short stage can show the disclosure row with the tip above the viewport.
     -- The fixed price help remains available even while discovery feedback is shown.
@@ -1043,15 +1046,15 @@ luau.load(noticeCode .. [[
     updateHeaderNotice()
     GuiService.GuiNavigationEnabled = false
     updateHeaderNotice()
-    assert(feedback.Visible and keyboardGuide.Text == "선택 불가, 터치/마우스")
+    assert(feedback.Visible and not keyboardGuide.Visible)
     recovering = true
     feedback.Visible = true
     updateHeaderNotice()
     assert(not feedback.Visible and recoveryNotice.Visible and not scrollHint.Visible)
-    assert(keyboardGuide.Visible and keyboardGuide.Text == "선택 불가, 처리 중")
+    assert(not keyboardGuide.Visible)
     GuiService.GuiNavigationEnabled = true
     updateHeaderNotice()
-    assert(keyboardGuide.Visible and keyboardGuide.Text == "F6: 안내/닫기 선택 시도/해제")
+    assert(not keyboardGuide.Visible)
     stage.Visible = false
     updateHeaderNotice()
     assert(not recoveryNotice.Visible and not scrollHint.Visible and not keyboardGuide.Visible)
@@ -1395,8 +1398,8 @@ showHelp()
 assert(helpEnv.speech.Text == "원래 대사" and helpEnv.helpPanel.Visible)
 assert(helpEnv.helpPanelText.Text:find("표시 공개 +20코인", 1, true))
 assert(helpEnv.helpPanelText.Text:find("자국 공개 -20코인", 1, true))
-assert(helpEnv.helpPanelText.Text:find("취소", 1, true) and helpEnv.helpPanelText.Text:find("점수는 가격에 영향이 없어요", 1, true))
-assert(helpEnv.helpPanelText.Text:find("I 위, K 아래, J 왼쪽, L 오른쪽", 1, true))
+assert(helpEnv.helpPanelText.Text:find("취소", 1, true) and helpEnv.helpPanelText.Text:find("진행을 확인", 1, true))
+assert(not helpEnv.helpPanelText.Text:find("F6", 1, true))
 assert(helpFocus == 0)
 assert(helpFace.Text == "닫기")
 assert(not helpIcon.Visible and helpCloseIcon.Visible, "close uses a distinct icon")

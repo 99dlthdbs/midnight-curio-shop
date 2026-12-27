@@ -129,16 +129,14 @@ for index, option in getOptions("repair", false) do
 	assert(rules.apply(state, "answer", {clue = "repair", answer = option[2]}))
 	assert(state.discovered.repair == (index == 3))
 end
-local tipLine = assert(source:match('(tip%.Text = %(watch and [^\n]+)'))
+local tipLine = assert(source:match('(tip%.Text = "물건을 돌려 살펴봐요%.")'))
 local tipEnv = {tip = {}}
 local renderTip = luau.load("return function(watch) " .. tipLine .. " end", {environment = tipEnv})()
 for _, watch in { false, true } do
 	renderTip(watch)
-	assert(string.find(tipEnv.tip.Text, "밀어서 돌려봐요", 1, true))
-	assert(string.find(tipEnv.tip.Text, "점수는 가격에 영향이 없어요", 1, true))
-	assert(string.find(tipEnv.tip.Text, watch and "오래된 회중시계" or "오르골", 1, true))
+	assert(tipEnv.tip.Text == "물건을 돌려 살펴봐요.")
 end
-local tipStart = assert(source:find('tip.Text = (watch and ', 1, true))
+local tipStart = assert(source:find('tip.Text = "물건을 돌려 살펴봐요."', 1, true))
 local tipEnd = assert(source:find('\n\t\t\tlocal function clue(', tipStart, true))
 local summaryStart = assert(source:find("local function discoverySummary(s)", 1, true))
 local summaryEnd = assert(source:find("\nrender = function()", summaryStart, true))
@@ -151,8 +149,7 @@ assert(not detailEnv.tip.Text:find("표시 공개", 1, true) and not detailEnv.t
 infoState.discovered.mark, infoState.discovered.repair = true, true
 infoState.itemId = "pocketWatch"
 showDetail(true, infoState)
-assert(detailEnv.tip.Text:find("표시 공개: 희망 가격 +20코인", 1, true))
-assert(detailEnv.tip.Text:find("자국 공개: 희망 가격 -20코인", 1, true))
+assert(not detailEnv.tip.Text:find("희망 가격", 1, true))
 assert(detailEnv.tip.Text:find("찾은 표시: 별", 1, true) == 1)
 infoState.discovered.mark = false
 showDetail(false, infoState)
