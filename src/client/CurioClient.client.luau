@@ -300,7 +300,13 @@ local function compactVisual(node, label, accent)
 			face.Text = ""
 			if label:find("공개", 1, true) then face.Text = "공개" icon.Position = UDim2.new(0.5, -9, 0, 2) end
 			if label:find("취소", 1, true) then face.Text = "취소" icon.Position = UDim2.new(0.5, -9, 0, 2) end
-			face.TextSize = 9
+			local effect = node:GetAttribute("PriceEffect")
+			if effect then
+				face.Text = string.format("%+d코인", effect)
+				face.Size = UDim2.fromOffset(40, 32)
+				icon.Position = UDim2.new(0.5, -9, 0, 1)
+			end
+			face.TextSize = effect and 10 or 9
 			face.TextYAlignment = Enum.TextYAlignment.Bottom
 		end
 	end
@@ -338,18 +344,26 @@ if figma then
 figma.refreshToolHint = function()
 	if figma.focusedToolHint and not figma.focusedToolHint.node.Parent then figma.focusedToolHint = nil end
 	if figma.hoveredToolHint and not figma.hoveredToolHint.node.Parent then figma.hoveredToolHint = nil end
-	local candidate = figma.focusedToolHint or figma.hoveredToolHint
+	if figma.touchedToolHint and not figma.touchedToolHint.node.Parent then figma.touchedToolHint = nil end
+	local candidate = figma.focusedToolHint or figma.touchedToolHint or figma.hoveredToolHint
 	if figma.activeToolHint then
 		if figma.activeToolHint.Parent then figma.activeToolHint.Visible = false end
 		figma.activeToolHint = nil
 	end
 	if candidate and figma.canShowToolHint and figma.canShowToolHint(candidate.node) then
+		if candidate.node.AbsolutePosition and candidate.node.AbsolutePosition.X < 76 then
+			candidate.hint.AnchorPoint = Vector2.new(0, 0.5)
+			candidate.hint.Position = UDim2.new(1, 4, 0.5, 0)
+		else
+			candidate.hint.AnchorPoint = Vector2.new(1, 0.5)
+			candidate.hint.Position = UDim2.new(0, -4, 0.5, 0)
+		end
 		candidate.hint.Visible = true
 		figma.activeToolHint = candidate.hint
 	end
 end
 figma.installToolHint = function(node)
-	local hint = textLabel(node, "ToolHint", node.Text)
+	local hint = textLabel(node, "ToolHint", node:GetAttribute("ToolHintText") or node.Text)
 	hint.AnchorPoint = Vector2.new(1, 0.5)
 	hint.Position = UDim2.new(0, -4, 0.5, 0)
 	hint.Size = UDim2.fromOffset(68, 36)
@@ -367,6 +381,14 @@ figma.installToolHint = function(node)
 	node.MouseLeave:Connect(function()
 		if figma.hoveredToolHint == candidate then figma.hoveredToolHint = nil end
 		figma.refreshToolHint()
+	end)
+	node.InputBegan:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.Touch then figma.touchedToolHint = candidate figma.refreshToolHint() end
+	end)
+	node.InputEnded:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.Touch and figma.touchedToolHint == candidate then
+			figma.touchedToolHint = nil figma.refreshToolHint()
+		end
 	end)
 end
 end
@@ -621,7 +643,7 @@ figma.repair.TextSize = 11
 figma.repair.TextXAlignment = Enum.TextXAlignment.Left
 figma.repair.ZIndex = 9
 figma.repair.TextTransparency = 1
-figma.story = textLabel(figma.board, "StoryStatus", "사연·가격\n도구 설명")
+figma.story = textLabel(figma.board, "StoryStatus", "사연·가격\n도움말")
 figma.story.Position = UDim2.fromOffset(25, 75)
 figma.story.Size = UDim2.fromOffset(66, 30)
 figma.story.TextSize = 11
@@ -645,7 +667,7 @@ figma.scrollCue.TextSize = 11
 figma.scrollCue.TextColor3 = palette.cream
 figma.scrollCue.Visible = false
 figma.scrollCue.ZIndex = 8
-figma.storyButton = makeButton(gui, "ClueStory", "사연과 가격, 도구 설명 보기", function() if showHelp then showHelp() end end)
+figma.storyButton = makeButton(gui, "ClueStory", "사연과 가격 안내 보기", function() if showHelp then showHelp() end end)
 figma.storyButton.Position = UDim2.fromOffset(14, 141)
 figma.storyButton.Size = UDim2.fromOffset(99, 44)
 figma.storyButton.BackgroundTransparency = 1
@@ -802,7 +824,7 @@ customerBubble.ZIndex = 10
 rounded(customerBubble)
 local feedback, feedbackText, syncFeedbackVisibility, resizeFeedback
 figma.canShowToolHint = function(node)
-	return figma.mode and stage.Visible and state and state.phase == "inspect" and not selectedClue
+	return stage.Visible and state and state.phase == "inspect" and not selectedClue
 		and not helpReading and not pending and not recovering and statusMessage == ""
 		and not (feedback and feedback.Visible) and node.Parent and node.Visible and node.Active and node.Selectable
 		and node:IsDescendantOf(stage) and true or false
@@ -904,15 +926,16 @@ updateHeaderNotice = function()
 	local noticeText = pending and "처리하고 있어요. 잠시 기다려 주세요."
 		or (statusMessage ~= "" and statusMessage or (state and state.phase == "inspect"
 			and (compactLeft and "화면 옆을 밀어 더 봐요" or "이거 봐 주실래요?") or "옆 여백을 밀어 더 봐요"))
-	local gamepad = isGamepadInput(UserInputService:GetLastInputType())
+	local lastInput = UserInputService:GetLastInputType()
+	local gamepad = isGamepadInput(lastInput)
+	local touchInput = tostring(lastInput):match("Touch$") ~= nil
 	local selected = GuiService.SelectedObject
 	local ownSelection = selected and (selected == close or selected == help or (figma and selected == figma.storyButton) or selected == helpPanel or selected == recoveryNotice
 		or selected == stage or selected == preview or selected:IsDescendantOf(stage))
-	keyboardGuide.Visible = stage.Visible and state ~= nil and (pending or recovering or ownSelection) and true or false
-	keyboardGuide.Text = rotationMode and rotationMode:isActive() and (gamepad and "A/B: 끝내기" or "I 위, K 아래, J 왼쪽, L 오른쪽\nEsc/Enter: 끝내기")
-		or preview and GuiService.SelectedObject == preview and (gamepad and "A: 돌리기" or "Enter: 돌리기")
-		or not GuiService.GuiNavigationEnabled and ((pending or recovering) and "선택 불가, 처리 중" or "선택 불가, 터치/마우스")
-		or (recovering and "F6: 안내/닫기 선택 시도/해제" or (pending and "F6: 닫기 선택 시도/해제" or "F6: 선택 시도/해제"))
+	keyboardGuide.Visible = stage.Visible and state ~= nil and not touchInput and not pending and not recovering
+		and GuiService.GuiNavigationEnabled and selected == preview and preview ~= nil
+	keyboardGuide.Text = rotationMode and rotationMode:isActive() and (gamepad and "A/B: 끝내기" or "IJKL · Esc")
+		or (gamepad and "A: 돌리기" or "Enter: 돌리기")
 	if scrollHintText.Text ~= noticeText then
 		scrollHintText.Text = noticeText
 		scrollHint.CanvasPosition = Vector2.zero
@@ -1004,14 +1027,8 @@ showHelp = function()
 	if stopDrag then stopDrag() end
 	local prices = Rules.priceInfo(state)
 	helpReading = true
-	helpText = "아래로 밀어 더 보기\n손님 희망가\n표시 공개 " .. string.format("%+d", prices.mark) .. "코인\n"
-		.. "자국 공개 " .. string.format("%+d", prices.repair) .. "코인\n"
-		.. "감정 중 다시 눌러 공개를 취소해요. 점수는 가격에 영향이 없어요.\n"
-		.. "도구: 돋보기는 물건, 이름표는 표시, 렌치는 자국, 동전은 가격이에요. 빈 원은 아직 못 찾음, 체크는 찾음이에요.\n"
-		.. "표시 " .. ((state.discovered and state.discovered.mark) and "찾음" or "아직 못 찾음")
-		.. ", 자국 " .. ((state.discovered and state.discovered.repair) and "찾음" or "아직 못 찾음") .. "\n\n"
-		.. (customerStory and ("손님 이야기\n" .. customerStory.text .. "\n\n") or "")
-		.. "F6: 선택 시작/해제. 물건 선택 후 Enter: 돌리기. I 위, K 아래, J 왼쪽, L 오른쪽. Esc 또는 Enter: 끝내기."
+	helpText = "표시 공개 " .. string.format("%+d", prices.mark) .. "코인 · 자국 공개 " .. string.format("%+d", prices.repair) .. "코인\n다시 눌러 공개를 취소해요.\n연결이 끊기면 진행을 확인해요."
+		.. (customerStory and ("\n\n손님: " .. customerStory.text) or "")
 	helpPanelText.Text = helpText
 	if not (figma and figma.mode) then helpPanel.CanvasPosition = Vector2.zero end
 	helpPanel.Visible = true
@@ -1970,7 +1987,7 @@ reflow = function()
 				if face and not node:GetAttribute("AnswerClue") then
 					face.AnchorPoint = Vector2.new(0.5, 0.5)
 					face.Position = UDim2.fromScale(0.5, 0.5)
-					face.Size = UDim2.fromOffset(32, 32)
+					face.Size = UDim2.fromOffset(node:GetAttribute("PriceEffect") and 40 or 32, 32)
 				end
 			end
 		end
@@ -2697,7 +2714,13 @@ local function button(name, text, callback, accent)
 		local label = ({MarkTool = "표시", RepairTool = "자국", Negotiate = "가격"})[name]
 		if label then
 			local key = name == "MarkTool" and "mark" or name == "RepairTool" and "repair" or nil
-			if key then label ..= "\n" .. (not state.discovered[key] and "찾기" or state.disclosed[key] and "취소" or "공개") end
+			if key then
+				label ..= "\n" .. (not state.discovered[key] and "찾기" or state.disclosed[key] and "취소" or "공개")
+				local effect = Rules.priceInfo(state)[key]
+				node:SetAttribute("PriceEffect", effect)
+				node:SetAttribute("ToolHintText", text)
+				node.Text = text .. " · " .. string.format("%+d", effect) .. "코인"
+			end
 			compactVisual(node, label, accent)
 		end
 	end
@@ -2786,10 +2809,7 @@ render = function()
 				compactAnswer(choice, selectedClue == "mark" and not watch)
 			end
 		else
-			tip.Text = (watch and "오래된 회중시계" or "오르골") .. "\n밀어서 돌려봐요. 점수는 가격에 영향이 없어요."
-			local prices = Rules.priceInfo(state)
-			if state.discovered.repair then tip.Text = "자국 공개: 희망 가격 " .. string.format("%+d", prices.repair) .. "코인\n" .. tip.Text end
-			if state.discovered.mark then tip.Text = "표시 공개: 희망 가격 " .. string.format("%+d", prices.mark) .. "코인\n" .. tip.Text end
+			tip.Text = "물건을 돌려 살펴봐요."
 			local summary = discoverySummary(state)
 			if summary ~= "" then tip.Text = summary .. "\n" .. tip.Text end
 			local function clue(key, name, initial, share)

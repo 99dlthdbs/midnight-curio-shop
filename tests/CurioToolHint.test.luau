@@ -6,19 +6,19 @@ local first = assert(source:find('if figma then\nfigma.refreshToolHint = functio
 local last = assert(source:find('\nlocal start =', first, true))
 local function signal()
  local cb
- return {Connect=function(_, f) cb=f end, fire=function() assert(cb) cb() end}
+ return {Connect=function(_, f) cb=f end, fire=function(_,...) assert(cb) cb(...) end}
 end
 local hints, allow = {}, true
 local env = {
  figma = {canShowToolHint=function(node) return allow and node.Parent ~= nil end},
  UDim2 = {new=function(xs,x,ys,y) return {xs=xs,x=x,ys=ys,y=y} end, fromOffset=function(x,y) return {x=x,y=y} end},
- Vector2 = {new=function(x,y) return {x=x,y=y} end}, palette={cream='cream'}, rounded=function() end,
+ Vector2 = {new=function(x,y) return {x=x,y=y} end}, palette={cream='cream'}, rounded=function() end, Enum={UserInputType={Touch='touch'}},
  textLabel=function(node,name,text) local h={Name=name,Text=text,Parent=node}; hints[node]=h; return h end,
 }
 luau.load(source:sub(first,last-1), {environment=env})()
 for _, item in {'musicBox','pocketWatch'} do
  for _, entry in {{'MarkTool','표시 찾기'}, {'RepairTool','자국 찾기'}, {'MarkTool','표시 알리기'}, {'RepairTool','자국 공개 취소'}} do
-  local node={Name=entry[1],Text=entry[2],Parent={},SelectionGained=signal(),SelectionLost=signal(),MouseEnter=signal(),MouseLeave=signal()}
+  local node={Name=entry[1],Text=entry[2],Parent={},SelectionGained=signal(),SelectionLost=signal(),MouseEnter=signal(),MouseLeave=signal(),InputBegan=signal(),InputEnded=signal(),GetAttribute=function() return nil end}
   env.figma.installToolHint(node)
   local hint=hints[node]
   assert(hint.Text==node.Text and not hint.Visible and not hint.Active and not hint.Selectable)
@@ -29,12 +29,14 @@ for _, item in {'musicBox','pocketWatch'} do
   node.SelectionLost:fire(); assert(not hint.Visible, 'blur hides the explanation')
   node.MouseEnter:fire(); assert(hint.Visible, 'hover shows the explanation')
   node.MouseLeave:fire(); assert(not hint.Visible, 'leaving hides the explanation')
+  node.InputBegan:fire({UserInputType='touch'}); assert(hint.Visible, 'touch press shows the short tool name')
+  node.InputEnded:fire({UserInputType='touch'}); assert(not hint.Visible, 'touch release hides the name')
   node.SelectionGained:fire(); node.Parent=nil; env.figma.refreshToolHint()
   assert(not hint.Visible and not env.figma.focusedToolHint, 'removed controls do not leave stale hints')
  end
 end
-local a={Text='표시 찾기',Parent={},SelectionGained=signal(),SelectionLost=signal(),MouseEnter=signal(),MouseLeave=signal()}
-local b={Text='자국 찾기',Parent={},SelectionGained=signal(),SelectionLost=signal(),MouseEnter=signal(),MouseLeave=signal()}
+local a={Text='표시 찾기',Parent={},SelectionGained=signal(),SelectionLost=signal(),MouseEnter=signal(),MouseLeave=signal(),InputBegan=signal(),InputEnded=signal(),GetAttribute=function() return nil end}
+local b={Text='자국 찾기',Parent={},SelectionGained=signal(),SelectionLost=signal(),MouseEnter=signal(),MouseLeave=signal(),InputBegan=signal(),InputEnded=signal(),GetAttribute=function() return nil end}
 env.figma.installToolHint(a); env.figma.installToolHint(b)
 a.SelectionGained:fire(); b.MouseEnter:fire()
 assert(hints[a].Visible and not hints[b].Visible, 'keyboard focus takes precedence over hover')
@@ -71,7 +73,7 @@ do
    for _, entry in {{'MarkTool','표시 찾기'},{'RepairTool','자국 찾기'}} do
     local stage={Visible=true,CanvasPosition={Y=12},AbsolutePosition={Y=60},AbsoluteSize={Y=220},CanvasSize=dim(0,0,0,600)}
     local node={Name=entry[1],Text=entry[2],Parent=stage,Visible=true,Active=true,Selectable=true,
-     SelectionGained=signal(),SelectionLost=signal(),MouseEnter=signal(),MouseLeave=signal(),
+     SelectionGained=signal(),SelectionLost=signal(),MouseEnter=signal(),MouseLeave=signal(),InputBegan=signal(),InputEnded=signal(),GetAttribute=function() return nil end,
      IsDescendantOf=function(_,parent) return parent==stage end}
     local hint
     local board={mode=true}
@@ -82,7 +84,7 @@ do
      UserInputService={GetLastInputType=function() return 'Mouse' end},isGamepadInput=function() return false end,
      compactClueHeader=function() return width-160,89 end,resizeFeedback=function() end,
      UDim2={new=dim,fromOffset=function(x,y) return dim(0,x,0,y) end},
-     Vector2={zero={X=0,Y=0},new=function(x,y) return {X=x,Y=y} end},palette={cream='cream'},rounded=function() end,
+     Vector2={zero={X=0,Y=0},new=function(x,y) return {X=x,Y=y} end},Enum={UserInputType={Touch='touch'}},palette={cream='cream'},rounded=function() end,
      textLabel=function(parent,name,text) hint={Parent=parent,Name=name,Text=text} return hint end}
     local update,set = luau.load(source:sub(first,last-1)..'\n'..source:sub(guardStart,guardEnd-1)..'\n'..source:sub(updateStart,updateEnd-1)..'\n'..[[
 return updateHeaderNotice,function(key,value)

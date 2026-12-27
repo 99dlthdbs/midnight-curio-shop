@@ -39,7 +39,7 @@ for _, item in {"musicBox", "pocketWatch", "legacy"} do
     assert(state.version == version and state.appraisalMistakes == mistakes, "reading is local and does not change state")
 end
 
-local tipStart = assert(source:find('\t\t\ttip.Text = (watch and "오래된 회중시계"', last, true))
+local tipStart = assert(source:find('\t\t\ttip.Text = "물건을 돌려 살펴봐요."', last, true))
 local tipEnd = assert(source:find('\n\t\t\tlocal function clue(', tipStart, true))
 local tipCode = source:sub(tipStart, tipEnd - 1)
 for _, item in {"musicBox", "pocketWatch"} do
@@ -52,7 +52,6 @@ for _, item in {"musicBox", "pocketWatch"} do
     state.discovered.mark, state.discovered.repair = true, true
     renderTip()
     assert(env.tip.Text:find(summary(state), 1, true), "the inspect tool view exposes the confirmed summary")
-    assert(env.tip.Text:find("표시 공개: 희망 가격 +20코인", 1, true))
-    assert(env.tip.Text:find("자국 공개: 희망 가격 -20코인", 1, true))
+    assert(not env.tip.Text:find("희망 가격", 1, true), "price effects stay on the tools rather than repeat in the description")
 end
 print("CurioDiscoverySummary: confirmed facts, retries, legacy item and disclosure passed")

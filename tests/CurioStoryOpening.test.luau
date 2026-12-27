@@ -49,5 +49,5 @@ for _, width in {320, 568, 772} do
         assert(hint.CanvasSize.Y.Offset - hint.Size.Y.Offset >= 0 and stage.CanvasPosition.Y == 0)
     end
 end
-assert(source:find('"손님 이야기\\n" .. customerStory.text', 1, true), "the complete story remains available in information")
+assert(source:find('손님: " .. customerStory.text', 1, true), "the complete story remains available in information")
 print("CurioStoryOpening: short greeting, story access, scroll guidance and preview-first actions passed with text doubles")
