@@ -54,6 +54,50 @@ for _, width in {565,677,1280} do
   end
  end
 end
+-- Execute the actual header and text synchronization together for both
+-- objects, phases and supported widths, including an overlong measurement.
+for _, width in {565, 677, 1081} do
+ for _, item in {'musicBox', 'pocketWatch'} do
+  for _, phase in {'negotiate', 'counter'} do
+   for _, money in {0, 667, 1000, 1000000000} do
+    local stage={Visible=true,CanvasPosition={X=0,Y=0},CanvasSize=dim(0,0,0,500),AbsoluteSize={Y=278}}
+    local speech={Text='희망 350 · 잔액 '..money..'코인\n공개 없음'}
+    local purse={Text='내 돈 '..money..'  ·  기록된 전시 수: 0  ·  감정 100점'}
+    local env={figma={},state={phase=phase,itemId=item,money=money},customerStory={text='기존 사연'},pending=false,recovering=false,recoveryDetail='',
+     Rules={priceInfo=function() return {expected=350} end},stage=stage,speech=speech,purse=purse,
+     viewportMeasure={AbsoluteSize={X=width,Y=width==1081 and 660 or 338}},Layout=require('../src/shared/CurioLayout'),
+     close=button(),help=button(),recoveryNotice=button(),statusMessage='',
+     scrollHint={Size=dim(1,-124,0,42),Position=dim(.5,48,0,12)},scrollHintLimit={MaxSize={X=10000}},
+     scrollHintText={TextSize=14,Font='font'},keyboardGuide={},
+     TextService={GetTextSize=function(_,text) return {X=#tostring(money)*8,Y=42} end},
+     UserInputService={GetLastInputType=function() return 'Touch' end},isGamepadInput=function() return false end,
+     GuiService={},UDim2={new=dim,fromOffset=function(x,y) return dim(0,x,0,y) end},
+     Vector2={zero={X=0,Y=0},new=function(x,y) return {X=x,Y=y} end}}
+    local syncStart=assert(source:find('do\n\tlocal syncing = false',1,true))
+    local syncEnd=assert(source:find('\n-- Keep the source message intact',syncStart,true))
+    luau.load(source:sub(syncStart,syncEnd-1),{environment=env})()
+    local update, setStatus=luau.load(source:sub(headerStart,headerEnd-1)..'\nreturn updateHeaderNotice, function(s,p,r) statusMessage,pending,recovering=s,p,r end',{environment=env})()
+    update()
+    assert(env.scrollHint.Visible and env.scrollHintText.Text=='잔액(코인)\n'..money)
+    assert(not speech.Text:find('잔액 ',1,true) and not purse.Text:find('내 돈 ',1,true))
+    for _, offset in {0,8,9,14,66} do
+     stage.CanvasPosition.Y=offset; update()
+     local expected=(offset>8 and '희망 350\n' or '')..'잔액(코인)\n'..money
+     assert(env.scrollHintText.Text==expected and stage.CanvasPosition.Y==offset)
+    end
+    setStatus('오류 안내',false,false); update()
+    assert(env.scrollHintText.Text=='오류 안내' and speech.Text:find('잔액 '..money,1,true) and purse.Text:find('내 돈 '..money,1,true))
+    setStatus('',false,false); update(); assert(not speech.Text:find('잔액 ',1,true))
+    setStatus('',true,false); update(); assert(env.scrollHintText.Text=='거래 처리 중')
+    setStatus('',false,true); update(); assert(not env.scrollHint.Visible and env.recoveryNotice.Visible)
+    setStatus('',false,false); env.TextService.GetTextSize=function() return {X=200,Y=100} end; update()
+    assert(speech.Text:find('잔액 '..money,1,true) and purse.Text:find('내 돈 '..money,1,true), 'unfitting values restore full fallback')
+    env.viewportMeasure.AbsoluteSize.X=400; update()
+    assert(speech.Text:find('잔액 '..money,1,true) and purse.Text:find('내 돈 '..money,1,true))
+   end
+  end
+ end
+end
 do
  local maskStart=assert(source:find('do\n\tlocal mask = Instance.new("Frame")',1,true))
  local maskEnd=assert(source:find('\nrecoveryNotice.Activated:Connect',maskStart,true))
@@ -65,7 +109,7 @@ do
   Vector2={new=function(x,y) return {X=x,Y=y} end},
   UDim2={fromOffset=function(x,y) return {X=x,Y=y} end},
   TextService={GetTextSize=function(_,t)
-   if t=='희망 350 · ' then return {X=60,Y=14} end
+   if t=='희망 350 · ' or t=='희망 350' then return {X=60,Y=14} end
    return {X=140,Y=42}
   end}}
  luau.load(source:sub(maskStart,maskEnd-1),{environment=env})()
@@ -73,6 +117,8 @@ do
  assert(frame.Visible and frame.Position.X==13.5 and frame.Position.Y==9 and frame.Size.X==62 and frame.Size.Y==14)
  assert(env.speech.Text=='희망 350 · 잔액 1000코인\n공개 없음', 'mask does not alter price or balance source')
  env.figma.updateTradePriceMask(false); assert(not frame.Visible)
+ env.speech.Text='희망 350\n공개 없음'; env.figma.updateTradePriceMask(true)
+ assert(frame.Visible and frame.Size.X==62 and frame.Size.Y==14, 'price-only first line is masked')
  env.speech.Text='오류 안내'; env.figma.updateTradePriceMask(true); assert(not frame.Visible)
 end
 do
