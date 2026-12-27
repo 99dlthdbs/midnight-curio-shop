@@ -50,9 +50,42 @@ do
    {'RepairTool','자국 찾기','자국\n찾기',''}, {'MarkTool','표시 알리기','표시\n공개','공개'},
    {'RepairTool','자국 공개 취소','자국\n취소','취소'}, {'FigmaPrice','가격 정하기','가격',''},
    {'Negotiate','가격 정하기 →','가격',''}} do
-  local button={Name=entry[1],Text=entry[2],ZIndex=4,SetAttribute=function() end}
+  local button={Name=entry[1],Text=entry[2],ZIndex=4,SetAttribute=function() end,GetAttribute=function() return nil end}
   compact(button,entry[3],false)
   assert(face.Text==entry[4] and button.Text==entry[2], 'icons retain the full action name and only necessary state text')
+ end
+ for _, entry in {{'MarkTool',20},{'RepairTool',-20}} do
+  local button={Name=entry[1],Text='찾기',ZIndex=4,SetAttribute=function() end,
+   GetAttribute=function(_, key) if key=='PriceEffect' then return entry[2] end end}
+  compact(button,'찾기',false)
+  assert(face.Text==string.format('%+d',entry[2]), 'the price effect is visible before discovery')
+ end
+end
+do
+ local rules = require('../src/shared/CurioRules')
+ local start = assert(source:find('local function button(name, text, callback, accent)', 1, true))
+ local finish = assert(source:find('\nrestoredAction = function', start, true))
+ for _, item in {'musicBox','pocketWatch'} do
+  for _, found in {false,true} do
+   for _, shared in {false,true} do
+    if not shared or found then
+     local state = rules.newState(false)
+     state.itemId=item
+     state.discovered.mark, state.discovered.repair = found, found
+     state.disclosed.mark, state.disclosed.repair = shared, shared
+     local e={state=state,Rules=rules,actions={},palette={gold=1,cream=2},UDim2={new=function(...) return {...} end},
+      makeButton=function(_,name,text) local attrs={} return {Name=name,Text=text,
+       SetAttribute=function(_,k,v) attrs[k]=v end,GetAttribute=function(_,k) return attrs[k] end} end,
+      compactVisual=function(node) node.renderedEffect=node:GetAttribute('PriceEffect') end}
+     local button=luau.load(source:sub(start,finish-1)..'\nreturn button',{environment=e})()
+     for _, test in {{'MarkTool',20},{'RepairTool',-20}} do
+      local n=button(test[1],'도구',function() end)
+      assert(n.renderedEffect==test[2] and n.Text:find(string.format('%+d',test[2]),1,true),item..' price must be available in every discovery state')
+      assert(n:GetAttribute('ToolHintText')=='도구','the spoken action name stays short')
+     end
+    end
+   end
+  end
  end
 end
 print('CurioNativeIcons: distinct noninteractive native shapes and answer-neutral geometry passed with doubles')

@@ -31,9 +31,8 @@ local function run(change)
     assert(api.reading() and info.Visible and info.CanvasPosition.Y == 0 and updates == 1)
     assert(stage.CanvasPosition.Y == 15 and env.speech.Text == "기존 대사" and gui.SelectedObject == initialSelection)
     assert(env.helpPanelText.Text:find("표시 공개 +20코인", 1, true) and env.helpPanelText.Text:find("자국 공개 -20코인", 1, true))
-    assert(env.helpPanelText.Text:find("아래로 밀어 더 보기", 1, true), "long information identifies the scroll path")
-    assert(env.helpPanelText.Text:find("이름표는 표시", 1, true) and env.helpPanelText.Text:find("빈 원은 아직 못 찾음", 1, true), "icon help remains available on request")
-    assert(env.helpPanelText.Text:find("표시 찾음, 자국 아직 못 찾음", 1, true), "help reports actual state in words")
+    assert(env.helpPanelText.Text:find("공개를 취소", 1, true) and env.helpPanelText.Text:find("진행을 확인", 1, true))
+    assert(not env.helpPanelText.Text:find("F6", 1, true) and not env.helpPanelText.Text:find("이름표는", 1, true))
     if change == "scroll" then stage.CanvasPosition = {X = 0, Y = 100}
     elseif change == "focus" then gui.SelectedObject = {}
     elseif change == "panel-focus" then gui.SelectedObject = info
