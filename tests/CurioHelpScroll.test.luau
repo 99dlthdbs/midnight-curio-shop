@@ -60,7 +60,7 @@ local measuredWidth
 local panel = {AbsoluteSize = {X = 108}, CanvasPosition = {Y = 37}}
 local panelText = {Text = "상세 안내", TextSize = 14, Font = "GothamBold"}
 local resize = luau.load(source:sub(resizeFirst, resizeLast - 1) .. "\nreturn resizeHelpPanel", {environment = {
-    helpPanel = panel, helpPanelText = panelText,
+    helpPanel = panel, helpPanelText = panelText, helpPanelLimit = {},
     Vector2 = {new = function(x, y) return {X = x, Y = y} end},
     UDim2 = {new = function(_, x, _, y) return {X = {Offset = x}, Y = {Offset = y}} end,
         fromOffset = function(x, y) return {X = {Offset = x}, Y = {Offset = y}} end},
@@ -133,6 +133,34 @@ do
     assert(info.CanvasSize.Y.Offset > detail.Position.Y.Offset + detail.Size.Y.Offset)
     assert(info.CanvasPosition.Y == 80 and outer.CanvasPosition.Y == 250)
 end
+
+-- Trade stories are one short customer utterance; unusually long text remains scrollable.
+for _, phase in {"negotiate", "counter"} do
+    for _, width in {113, 135, 160} do
+        local measuredHeight = 54
+        local testPanel = {AbsoluteSize = {X = width}, CanvasPosition = {Y = 0}}
+        local testText = {Text = "손님: 이야기", TextSize = 14, Font = "font"}
+        local limit = {}
+        testPanel.FindFirstChildOfClass = function() return limit end
+        local run, setReading = luau.load(source:sub(resizeFirst, resizeLast - 1) .. [[
+            return resizeHelpPanel, function(value) helpReading = value end
+        ]], {environment = {
+            state = {phase = phase}, helpReading = true, helpPanel = testPanel, helpPanelText = testText, helpPanelLimit = limit,
+            Vector2 = {new = function(x, y) return {X = x, Y = y} end},
+            UDim2 = {new = function(_, x, _, y) return {X = {Offset = x}, Y = {Offset = y}} end,
+                fromOffset = function(x, y) return {X = {Offset = x}, Y = {Offset = y}} end},
+            TextService = {GetTextSize = function() return {Y = measuredHeight} end},
+        }})()
+        run()
+        assert(limit.MaxSize.Y == 66 and testPanel.CanvasSize.Y.Offset == 66, "short speech fits its content")
+        measuredHeight = 260
+        run()
+        assert(limit.MaxSize.Y == 120 and testPanel.CanvasSize.Y.Offset == 272, "long speech stays bounded and scrollable")
+        setReading(false) run()
+        assert(limit.MaxSize.Y == 220, "closing restores the existing information pane limit")
+    end
+end
+
 local layout = require("../src/shared/CurioLayout")
 local center, width = layout.previewFirstColumns(true)
 for _, viewportWidth in {600, 772, 1200} do

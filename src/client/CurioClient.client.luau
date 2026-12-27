@@ -42,7 +42,7 @@ local queueHelpFocus
 local displayConfirmed = false
 local arrivalMessage = "손님: 안녕하세요! 이 물건 좀 봐 주실래요?"
 local statusMessage, recoveryDetail, retainedSpeech = "", "", nil
--- Transient only: a confirmed customer story belongs to this inspect session.
+-- Transient only: a confirmed customer story belongs to this trade session.
 local customerStory
 local function recordSelectionScroll(node, retainPrior, guardScroll)
 	baselineGeneration = (baselineGeneration or 0) + 1
@@ -435,6 +435,7 @@ help.TextSize = 12
 help.ZIndex = 10
 help.Visible = false
 compactVisual(help, "가격\n사연", false)
+
 helpPanel = Instance.new("ScrollingFrame")
 helpPanel.Name = "PriceHelpPanel"
 helpPanel.Position = UDim2.fromOffset(12, 64)
@@ -489,6 +490,9 @@ local function resizeHelpPanel()
 		end
 	end
 	helpPanel.CanvasSize = UDim2.fromOffset(0, bottom)
+    local tradeStory = helpReading and state and (state.phase == "negotiate" or state.phase == "counter")
+    local limit = helpPanel.FindFirstChildOfClass and helpPanel:FindFirstChildOfClass("UISizeConstraint")
+    if limit then limit.MaxSize = Vector2.new(160, tradeStory and math.clamp(bottom, 44, 120) or 220) end
 end
 helpPanel:GetPropertyChangedSignal("AbsoluteSize"):Connect(resizeHelpPanel)
 local function reflowHelpPanel()
@@ -824,7 +828,20 @@ end
 updateHeaderNotice = function()
 	if feedback and (not stage.Visible or pending or recovering) then feedback.Visible = false end
 	recoveryNotice.Visible = stage.Visible and recovering
-	help.Visible = stage.Visible and state ~= nil and state.phase == "inspect" and not pending and not recovering
+	help.Visible = stage.Visible and state ~= nil and (state.phase == "inspect" or (customerStory ~= nil and (state.phase == "negotiate" or state.phase == "counter"))) and not pending and not recovering
+	if help.Visible and not helpReading then
+		local trading = state.phase ~= "inspect"
+		help.Text = trading and "손님 이야기 열기" or "가격과 손님 이야기"
+		local face = help.FindFirstChild and help:FindFirstChild("CompactFace")
+        if face then
+            face.Text = trading and "사연" or ""
+            local icon = face.FindFirstChild and face:FindFirstChild("NativeIcon")
+            if icon then
+                icon.Visible = true
+                icon.Position = trading and UDim2.new(0.5, -9, 0, 1) or UDim2.new(0.5, -9, 0.5, -9)
+            end
+        end
+	end
 	local hintWidth = help.Visible and -178 or -124
 	local hintCenter = help.Visible and 21 or 48
 	local compactLeft, compactWidth
@@ -973,6 +990,7 @@ dismissHelp = function(refocusSelection)
 	if not helpReading then return end
 	local focusTicket = refocusSelection and captureHelpFocus and captureHelpFocus() or nil
 	helpReading = false
+	if resizeHelpPanel then resizeHelpPanel() end
 	local panelSelection = GuiService.SelectedObject
 	local panelOwnedSelection = panelSelection == helpPanel or (panelSelection and panelSelection.IsDescendantOf and panelSelection:IsDescendantOf(helpPanel))
 	if panelOwnedSelection then
@@ -997,7 +1015,8 @@ dismissHelp = function(refocusSelection)
 	if queueHelpFocus then queueHelpFocus(focusTicket, false) end
 end
 showHelp = function()
-	if not stage.Visible or not state or state.phase ~= "inspect" or pending or recovering then return end
+	if not stage.Visible or not state or pending or recovering then return end
+	if state.phase ~= "inspect" and not (customerStory and (state.phase == "negotiate" or state.phase == "counter")) then return end
 	if helpReading then dismissHelp(true) return end
 	local focusTicket = captureHelpFocus and captureHelpFocus() or nil
 	if rotationMode then rotationMode:exit() end
@@ -1012,7 +1031,9 @@ showHelp = function()
 		.. ", 자국 " .. ((state.discovered and state.discovered.repair) and "찾음" or "아직 못 찾음") .. "\n\n"
 		.. (customerStory and ("손님 이야기\n" .. customerStory.text .. "\n\n") or "")
 		.. "F6: 선택 시작/해제. 물건 선택 후 Enter: 돌리기. I 위, K 아래, J 왼쪽, L 오른쪽. Esc 또는 Enter: 끝내기."
+	if state.phase ~= "inspect" then helpText = "손님: " .. customerStory.text end
 	helpPanelText.Text = helpText
+	if resizeHelpPanel then resizeHelpPanel() end
 	if not (figma and figma.mode) then helpPanel.CanvasPosition = Vector2.zero end
 	helpPanel.Visible = true
 	if figma and figma.setAnswerNavigation then figma.setAnswerNavigation() end
@@ -1020,7 +1041,7 @@ showHelp = function()
 		if keyboardEntry then keyboardEntry:transfer(figma.storyButton, helpPanel) end
 		GuiService.SelectedObject = helpPanel
 	end
-	help.Text = "도움말 닫기"
+	help.Text = state.phase == "inspect" and "도움말 닫기" or "손님 이야기 닫기"
 	local face = help:FindFirstChild("CompactFace")
 	if face then
 		face.Text = "닫기"
@@ -1925,8 +1946,17 @@ reflow = function()
 	local purseWidth = math.max(1, math.min(400, width - 130))
 	local purseHeight = math.max(42, TextService:GetTextSize(purse.Text, purse.TextSize, purse.Font, Vector2.new(purseWidth - 12, 10000)).Y + 12)
 	purse.Size = UDim2.fromOffset(purseWidth, purseHeight)
-	local wideInspect = width >= 900 and height > 500 and state and state.phase == "inspect" and preview.Visible and not helpReading
-	local speechWidth = math.max(1, wideInspect and math.min(320, width * 0.3) or math.min(500, width - 28))
+    local wideInspect = width >= 900 and height > 500 and state and state.phase == "inspect" and preview.Visible and not helpReading
+    local speechWidth = math.max(1, wideInspect and math.min(320, width * 0.3) or math.min(500, width - 28))
+    local speechCenter = wideInspect and width * 0.17 or width / 2
+    if helpReading and state and (state.phase == "negotiate" or state.phase == "counter") then
+        local panelWidth = helpPanel.AbsoluteSize.X
+        local panelLeft = helpPanel.AbsolutePosition.X - stage.AbsolutePosition.X
+        if panelWidth <= 0 then panelWidth, panelLeft = math.clamp(width * 0.2, 108, 160), 12 end
+        local left = math.min(width - 14, panelLeft + panelWidth + 8)
+        speechWidth = math.max(1, math.min(speechWidth, width - 14 - left))
+        speechCenter = left + speechWidth / 2
+    end
 	local speechHeight = math.max(46, TextService:GetTextSize(speech.Text, speech.TextSize, speech.Font, Vector2.new(speechWidth - 12, 10000)).Y + 16)
 	if figma and figma.reflow and figma.reflow(width, height, purseHeight, speechWidth, speechHeight) then return end
 	if figma and figma.mode then
@@ -2031,7 +2061,7 @@ reflow = function()
 		declineX, declineWidth, foundWidth, foundY, foundHeight = Layout.helpControls(width, panelRight, positions, found.Visible, clueBesideScene)
 	end
 	purse.Position = UDim2.new(1, -14, 0, positions.purseTop or 12)
-	speech.Position = UDim2.new(wideInspect and 0.17 or 0.5, 0, 0, positions.speechTop)
+	speech.Position = UDim2.new(0, speechCenter, 0, positions.speechTop)
 	speech.Size = UDim2.fromOffset(speechWidth, speechHeight)
 	decline.Position = UDim2.fromOffset(declineX, positions.controlsTop)
 	decline.Size = UDim2.fromOffset(declineWidth, 44)
@@ -2426,7 +2456,7 @@ invoke = function(action, value)
 	if waitingExpired or pending or (recovering and action ~= "get") then return end
 	if figma then figma.hintNumber = (figma.hintNumber or 0) + 1 end
 	if dismissHelp then dismissHelp() end
-	if action == "get" or action == "decline" or action == "negotiate" or action == "next" then customerStory = nil end
+	if action == "get" or action == "decline" or action == "next" then customerStory = nil end
 	if storySuffix then
 		if string.sub(speech.Text, -#storySuffix) == storySuffix then
 			speech.Text = string.sub(speech.Text, 1, #speech.Text - #storySuffix)
@@ -2522,7 +2552,7 @@ invoke = function(action, value)
 	displayConfirmed = result.ok == true and type(result.state) == "table"
 	if result.state then state = result.state end
 	-- A rejected, missing or discontinuous revision cannot confirm continuity.
-	if customerStory and (not result.ok or not state or state.phase ~= "inspect"
+	if customerStory and (not result.ok or not state or (state.phase ~= "inspect" and state.phase ~= "negotiate" and state.phase ~= "counter")
 		or (state.itemId or "musicBox") ~= customerStory.itemId or state.day ~= customerStory.day
 		or type(previousVersion) ~= "number" or type(state.version) ~= "number" or state.version ~= previousVersion + 1) then
 		customerStory = nil
@@ -2530,7 +2560,7 @@ invoke = function(action, value)
 	if action == "get" and result.ok and recoveryStory then
 		local saved = recoveryStory
 		recoveryStory = nil
-		if state and state.phase == "inspect" and type(result.storyToken) == "string"
+		if state and (state.phase == "inspect" or state.phase == "negotiate" or state.phase == "counter") and type(result.storyToken) == "string"
 			and result.storyToken == saved.story.token and (state.itemId or "musicBox") == saved.story.itemId
 			and state.day == saved.story.day and type(state.version) == "number"
 			and type(saved.version) == "number" and state.version >= saved.version then

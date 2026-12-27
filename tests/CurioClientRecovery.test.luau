@@ -935,7 +935,7 @@ local noticeEnd = assert(string.find(source, "local purse =", noticeStart, true)
 local noticeCode = string.sub(source, noticeStart, noticeEnd - 1)
 local noticeEnv = {
     stage = { Visible = true, CanvasSize = { Y = { Offset = 600 } }, AbsoluteSize = { Y = 260 } },
-    recovering = false, pending = false, statusMessage = "", recoveryNotice = {}, help = {}, scrollHint = {Position = {X = {Scale = 0.5, Offset = 48}}, Size = {X = {Scale = 1, Offset = -124}, Y = {Offset = 42}}}, scrollHintLimit = {MaxSize = {X = 10000}}, scrollHintText = {}, feedback = {Size = {X = {Offset = -124}, Y = {Offset = 42}}}, keyboardGuide = {}, GuiService = {GuiNavigationEnabled = true},
+    recovering = false, pending = false, statusMessage = "", recoveryNotice = {}, help = {FindFirstChild = function() return nil end}, scrollHint = {Position = {X = {Scale = 0.5, Offset = 48}}, Size = {X = {Scale = 1, Offset = -124}, Y = {Offset = 42}}}, scrollHintLimit = {MaxSize = {X = 10000}}, scrollHintText = {}, feedback = {Size = {X = {Offset = -124}, Y = {Offset = 42}}}, keyboardGuide = {}, GuiService = {GuiNavigationEnabled = true},
     UDim2 = {new = function(xs, x, ys, y) return {X = {Scale = xs, Offset = x}, Y = {Scale = ys, Offset = y}} end},
     Vector2 = {zero = 0, new = function(x, y) return {X = x, Y = y} end},
     UserInputService = {GetLastInputType = function() return "Keyboard" end},
@@ -1326,6 +1326,59 @@ end, [[
     advance(2)
     assert(not recovering and speech.Text == "거래 대사")
 ]], source:sub(helpStart, helpEnd - 1))
+
+-- The confirmed story follows only the same live trade through negotiation.
+for _, item in {"musicBox", "pocketWatch"} do
+    for _, recoveryToken in {"same", "different", "missing"} do
+        local current = rules.newState(true)
+        current.itemId = item
+        scenario(function(action)
+            if action == "get" then return {ok = true, state = table.clone(current), storyToken = recoveryToken == "same" and "session-A" or recoveryToken == "different" and "session-B" or nil} end
+            if action == "offer" then error("lost response") end
+            local ok, message = rules.apply(current, action)
+            if ok then current.version += 1 end
+            return {ok = ok, state = table.clone(current), message = message, storyToken = action == "start" and "session-A" or nil}
+        end, [[
+            invoke("get") invoke("start")
+            local story = customerStory.text
+            invoke("negotiate")
+            assert(state.phase == "negotiate" and customerStory.text == story)
+            local before = calls()
+            showHelp()
+            assert(helpPanel.Visible and helpPanelText.Text == "손님: " .. story and calls() == before)
+            showHelp() assert(not helpPanel.Visible)
+            invoke("offer", 310)
+            assert(recovering and customerStory == nil and not helpPanel.Visible)
+            advance(2)
+            if ]] .. string.format("%q", recoveryToken) .. [[ == "same" then
+                assert(customerStory and customerStory.text == story)
+            else assert(customerStory == nil) end
+            invoke("decline")
+            assert(customerStory == nil and state.phase == "closed")
+        ]], source:sub(helpStart, helpEnd - 1))
+    end
+end
+
+
+for _, item in {"musicBox", "pocketWatch"} do
+    local current = rules.newState(true)
+    current.itemId = item
+    scenario(function(action)
+        if action == "get" then return {ok = true, state = table.clone(current)} end
+        local ok, message = rules.apply(current, action, action == "offer" and 310 or nil)
+        if ok then current.version += 1 end
+        return {ok = ok, state = table.clone(current), message = message, storyToken = action == "start" and "token" or nil}
+    end, [[
+        invoke("get") invoke("start") invoke("negotiate") invoke("offer", 310)
+        assert(state.phase == "counter" and customerStory)
+        local story = customerStory.text
+        showHelp() assert(helpPanel.Visible and helpPanelText.Text:find(story, 1, true))
+        showHelp() invoke("counterReject")
+        assert(state.phase == "negotiate" and customerStory.text == story)
+        invoke("decline") assert(not customerStory and state.phase == "closed")
+    ]], source:sub(helpStart, helpEnd - 1))
+end
+
 local helpFocus = 0
 local helpIcon = {}
 local helpCloseIcon = {}
