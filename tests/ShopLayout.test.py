@@ -54,6 +54,9 @@ class ShopLayoutTest(unittest.TestCase):
         self.assertLess(y, self.bounds('WindowLeftShelf', 1)[0])
         self.assertLess(z, self.bounds('WindowLeftUpperShelf', 2)[0])
         self.assertIn('displayBillboard.AlwaysOnTop = false', client)
+        self.assertIn('displayBillboard.MaxDistance = 45', client)
+        for field in ('CanCollide', 'CanTouch', 'CanQuery'):
+            self.assertIn(f'displayAnchor.{field} = false', client)
 
     def test_entry_to_customer_has_clear_walking_corridor(self):
         def check_part(name, node):
