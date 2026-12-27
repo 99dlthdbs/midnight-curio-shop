@@ -953,9 +953,10 @@ updateHeaderNotice = function()
 	local maxHintWidth = compactGreeting and 360 or 10000
 	if scrollHintLimit.MaxSize.X ~= maxHintWidth then scrollHintLimit.MaxSize = Vector2.new(maxHintWidth, 10000) end
 	local tradePending = state and (state.phase == "negotiate" or state.phase == "counter")
+	local showTradePrice = tradePending and compactLeft and not pending and not recovering and statusMessage == ""
 	local noticeText = pending and (tradePending and "거래 처리 중" or "처리하고 있어요. 잠시 기다려 주세요.")
-		or (statusMessage ~= "" and statusMessage or (state and state.phase == "inspect"
-			and (compactLeft and "화면 옆을 밀어 더 봐요" or "이거 봐 주실래요?") or "옆 여백을 밀어 더 봐요"))
+		or (statusMessage ~= "" and statusMessage or (showTradePrice and ("희망 " .. tostring(Rules.priceInfo(state).expected)) or (state and state.phase == "inspect"
+			and (compactLeft and "화면 옆을 밀어 더 봐요" or "이거 봐 주실래요?") or "옆 여백을 밀어 더 봐요")))
 	local lastInput = UserInputService:GetLastInputType()
 	local gamepad = isGamepadInput(lastInput)
 	local touchInput = tostring(lastInput):match("Touch$") ~= nil
@@ -971,7 +972,7 @@ updateHeaderNotice = function()
 		scrollHint.CanvasPosition = Vector2.zero
 	end
 	scrollHint.Visible = stage.Visible and not recovering and not (feedback and feedback.Visible)
-		and (pending or statusMessage ~= "" or (state and state.phase == "inspect" and not compactLeft)
+		and (pending or statusMessage ~= "" or showTradePrice or (state and state.phase == "inspect" and not compactLeft)
 			or (not showFigma and (not compactLeft or (state and state.phase == "inspect")) and stage.CanvasSize.Y.Offset > stage.AbsoluteSize.Y))
 	if resizeFeedback then resizeFeedback() end
 	if figma and figma.refreshToolHint then figma.refreshToolHint() end
@@ -2758,7 +2759,7 @@ invoke = function(action, value)
 	end
 	if action == "start" and result.ok and previousPhase == "waiting" and state and state.phase == "inspect" then
 		local story = (state.itemId == nil or state.itemId == "musicBox") and "이 오르골 소리를 들으며 잠들곤 했어요."
-			or (state.itemId == "pocketWatch" and "이 시계는 소중한 약속을 떠올리게 해요." or nil)
+			or (state.itemId == "pocketWatch" and "소중한 약속이 떠올라요." or nil)
 		if story then
 			customerStory = {text = story, itemId = state.itemId or "musicBox", day = state.day, token = type(result.storyToken) == "string" and result.storyToken ~= "" and result.storyToken or nil}
 			storySuffix = "\n" .. story

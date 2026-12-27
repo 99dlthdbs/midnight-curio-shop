@@ -15,7 +15,7 @@ for _, width in {565,677,1280} do
    local actions,speech,purse={Visible=true},{Visible=true,Text='이전 희망 350'},{Visible=true,Text='이전 잔액'}
    local stage={Visible=true,CanvasSize=dim(0,0,0,500),AbsoluteSize={Y=278}}
    local env={state={phase=phase,itemId=item},customerStory={text='기존 사연'},pending=false,recovering=false,recoveryDetail='',
-    stage=stage,viewportMeasure={AbsoluteSize={X=width,Y=width==1280 and 660 or 338}},Layout=require('../src/shared/CurioLayout'),
+    Rules={priceInfo=function(s) return {expected=s.expected or 350} end},stage=stage,viewportMeasure={AbsoluteSize={X=width,Y=width==1280 and 660 or 338}},Layout=require('../src/shared/CurioLayout'),
     close=close,help=help,recoveryNotice=recovery,actions=actions,speech=speech,purse=purse,preview={},start={},intro={},statusMessage='',
     scrollHint={Size=dim(1,-124,0,42),Position=dim(.5,48,0,12)},scrollHintLimit={MaxSize={X=10000}},scrollHintText={},keyboardGuide={},
     UserInputService={GetLastInputType=function() return 'Mouse' end},isGamepadInput=function() return false end,
@@ -37,6 +37,12 @@ for _, width in {565,677,1280} do
    assert(recovery.Text=='다시 접속해 주세요' and not actions.Visible)
    set(false,false,'')
    assert(not recovery.Visible and speech.Visible and purse.Visible and actions.Visible and choice.Active and help.Visible)
+   assert(env.scrollHint.Visible and env.scrollHintText.Text=='희망 350', 'confirmed price stays in the fixed header')
+   assert(env.scrollHint.Position.X.Offset == math.floor(width*.72) + math.max(1,width-math.floor(width*.72)-70)/2)
+   stage.CanvasPosition={X=0,Y=66}; env.state.expected=370; set(false,false,'')
+   assert(stage.CanvasPosition.Y==66 and env.scrollHintText.Text=='희망 370', 'updates price without changing user scroll')
+   set(true,false,''); assert(env.scrollHintText.Text=='거래 처리 중', 'pending must supersede price')
+   set(false,true,'연결이 끊겼어요.'); assert(not env.scrollHint.Visible and recovery.Visible, 'recovery must supersede price')
    assert(speech.Text=='이전 희망 350' and purse.Text=='이전 잔액','presentation never changes the retained data')
   end
  end

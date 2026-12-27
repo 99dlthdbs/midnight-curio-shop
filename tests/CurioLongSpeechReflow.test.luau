@@ -20,7 +20,7 @@ for _, dimensions in {{320, 196}, {390, 520}, {772, 196}, {874, 342}, {1081, 600
           for _, foundClues in {false, true} do
            for _, clue in {false, "mark", "repair"} do
             local width, height = dimensions[1], dimensions[2]
-            local speechText = "손님의 물건을 살펴보세요.\n찾은 단서를 손님에게 알려주면 원하는 가격이 달라질 수 있어요.\n" .. (item == "musicBox" and "이 오르골 소리를 들으며 잠들곤 했어요." or "이 시계는 소중한 약속을 떠올리게 해요.")
+            local speechText = "손님의 물건을 살펴보세요.\n찾은 단서를 손님에게 알려주면 원하는 가격이 달라질 수 있어요.\n" .. (item == "musicBox" and "이 오르골 소리를 들으며 잠들곤 했어요." or "소중한 약속이 떠올라요.")
             local buttons = {}
             for _ = 1, 3 do table.insert(buttons, {Text = "보기", TextSize = 14, Font = "font", IsA = function(_, kind) return kind == "TextButton" end, GetAttribute = function() return false end, FindFirstChild = function() return nil end}) end
             local stage = {AbsoluteSize = {X = width, Y = height}, AbsolutePosition = {X = 0}, CanvasPosition = {Y = 17}}
