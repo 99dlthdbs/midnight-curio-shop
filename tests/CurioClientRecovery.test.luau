@@ -1206,7 +1206,7 @@ for _, item in {"musicBox", "pocketWatch"} do
             assert(state.phase == "negotiate" and customerStory.text == story)
             local before = calls()
             showHelp()
-            assert(helpPanel.Visible and helpPanelText.Text == "손님 이야기\n" .. story and calls() == before)
+            assert(helpPanel.Visible and helpPanelText.Text == "손님: " .. story and calls() == before)
             showHelp() assert(not helpPanel.Visible)
             invoke("offer", 310)
             assert(recovering and customerStory == nil and not helpPanel.Visible)

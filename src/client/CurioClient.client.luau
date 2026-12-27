@@ -358,6 +358,8 @@ local function resizeHelpPanel()
 	local height = math.ceil(TextService:GetTextSize(helpPanelText.Text, helpPanelText.TextSize, helpPanelText.Font, Vector2.new(math.max(1, width - 12), 10000)).Y)
 	helpPanelText.Size = UDim2.new(1, -12, 0, height)
 	helpPanel.CanvasSize = UDim2.fromOffset(0, height + 12)
+    local tradeStory = helpReading and state and (state.phase == "negotiate" or state.phase == "counter")
+    helpPanelLimit.MaxSize = Vector2.new(160, tradeStory and math.clamp(height + 12, 44, 120) or 220)
 end
 helpPanel:GetPropertyChangedSignal("AbsoluteSize"):Connect(resizeHelpPanel)
 local function reflowHelpPanel()
@@ -574,6 +576,7 @@ dismissHelp = function(refocusSelection)
 	if not helpReading then return end
 	local focusTicket = refocusSelection and captureHelpFocus and captureHelpFocus() or nil
 	helpReading = false
+	if resizeHelpPanel then resizeHelpPanel() end
 	local panelOwnedSelection = GuiService.SelectedObject == helpPanel
 	if panelOwnedSelection then
 		local target = stage.Visible and help.Visible and help.Selectable and help
@@ -603,8 +606,9 @@ showHelp = function()
 		.. "감정 중 다시 눌러 공개를 취소해요. 점수는 가격에 영향이 없어요.\n\n"
 		.. (customerStory and ("손님 이야기\n" .. customerStory.text .. "\n\n") or "")
 		.. "F6: 선택 시작/해제. 물건 선택 후 Enter: 돌리기. I 위, K 아래, J 왼쪽, L 오른쪽. Esc 또는 Enter: 끝내기."
-	if state.phase ~= "inspect" then helpText = "손님 이야기\n" .. customerStory.text end
+	if state.phase ~= "inspect" then helpText = "손님: " .. customerStory.text end
 	helpPanelText.Text = helpText
+	if resizeHelpPanel then resizeHelpPanel() end
 	helpPanel.CanvasPosition = Vector2.zero
 	helpPanel.Visible = true
 	help.Text = state.phase == "inspect" and "도움말 닫기" or "손님 이야기 닫기"
