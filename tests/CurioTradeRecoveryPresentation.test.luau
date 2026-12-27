@@ -63,7 +63,8 @@ for _, width in {565, 677, 1081} do
     local stage={Visible=true,CanvasPosition={X=0,Y=0},CanvasSize=dim(0,0,0,500),AbsoluteSize={Y=278}}
     local speech={Text='희망 350 · 잔액 '..money..'코인\n공개 없음'}
     local purse={Text='내 돈 '..money..'  ·  기록된 전시 수: 0  ·  감정 100점'}
-    local env={figma={},state={phase=phase,itemId=item,money=money},customerStory={text='기존 사연'},pending=false,recovering=false,recoveryDetail='',
+    local fallbackShown, fallbackDigits, fallbackWidth
+    local env={figma={updateTradeFallback=function(show,digits,w) fallbackShown, fallbackDigits, fallbackWidth=show,digits,w end},state={phase=phase,itemId=item,money=money},customerStory={text='기존 사연'},pending=false,recovering=false,recoveryDetail='',
      Rules={priceInfo=function() return {expected=350} end},stage=stage,speech=speech,purse=purse,
      viewportMeasure={AbsoluteSize={X=width,Y=width==1081 and 660 or 338}},Layout=require('../src/shared/CurioLayout'),
      close=button(),help=button(),recoveryNotice=button(),statusMessage='',
@@ -78,7 +79,7 @@ for _, width in {565, 677, 1081} do
     luau.load(source:sub(syncStart,syncEnd-1),{environment=env})()
     local update, setStatus=luau.load(source:sub(headerStart,headerEnd-1)..'\nreturn updateHeaderNotice, function(s,p,r) statusMessage,pending,recovering=s,p,r end',{environment=env})()
     update()
-    assert(env.scrollHint.Visible and env.scrollHintText.Text=='잔액(코인)\n'..money)
+    assert(env.scrollHint.Visible and env.scrollHintText.Text=='잔액(코인)\n'..money and not fallbackShown)
     assert(not speech.Text:find('잔액 ',1,true) and not purse.Text:find('내 돈 ',1,true))
     for _, offset in {0,8,9,14,66} do
      stage.CanvasPosition.Y=offset; update()
@@ -91,12 +92,49 @@ for _, width in {565, 677, 1081} do
     setStatus('',true,false); update(); assert(env.scrollHintText.Text=='거래 처리 중')
     setStatus('',false,true); update(); assert(not env.scrollHint.Visible and env.recoveryNotice.Visible)
     setStatus('',false,false); env.TextService.GetTextSize=function() return {X=200,Y=100} end; update()
-    assert(speech.Text:find('잔액 '..money,1,true) and purse.Text:find('내 돈 '..money,1,true), 'unfitting values restore full fallback')
+    assert(fallbackShown and fallbackDigits==tostring(money) and fallbackWidth==width, 'unfitting values use the fixed scrollable fallback')
+    assert(not speech.Text:find('잔액 ',1,true) and not purse.Text:find('내 돈 ',1,true), 'fallback has only one balance')
+    setStatus('',true,false); update(); assert(not fallbackShown and env.scrollHintText.Text=='거래 처리 중')
+    setStatus('',false,true); update(); assert(not fallbackShown and env.recoveryNotice.Visible)
+    setStatus('',false,false); update(); assert(fallbackShown)
     env.viewportMeasure.AbsoluteSize.X=400; update()
+    assert(not fallbackShown)
     assert(speech.Text:find('잔액 '..money,1,true) and purse.Text:find('내 돈 '..money,1,true))
    end
   end
  end
+end
+do
+ -- Execute the real fallback widget with layout and focus doubles. The wide
+ -- text case verifies a scrollable canvas retains the entire number.
+ local first=assert(source:find('do\n\tlocal fallback = Instance.new("ScrollingFrame")',1,true))
+ local last=assert(source:find('\nrecoveryNotice = makeButton',first,true))
+ local frame, label, measured, transferred = nil, nil, {X=78,Y=28}, 0
+ local close={Visible=true,Active=true,Selectable=true}
+ local env={figma={},close=close,stage={Visible=true},GuiService={},palette={cream='cream'},
+  keyboardEntry={transfer=function(_,from,to) assert(from==frame and to==close); transferred+=1 end},
+  Instance={new=function() frame={} return frame end},
+  textLabel=function() label={Font='font'} return label end,rounded=function() end,gui={},
+  TextService={GetTextSize=function() return measured end},
+  Vector2={zero={X=0,Y=0},new=function(x,y) return {X=x,Y=y} end},
+  UDim2={new=dim,fromOffset=function(x,y) return dim(0,x,0,y) end},
+  Enum={ScrollingDirection={XY='XY'},TextXAlignment={Left='Left'},TextYAlignment={Top='Top'}}}
+ luau.load(source:sub(first,last-1),{environment=env})()
+ for _, width in {565,677,1081} do
+  env.figma.updateTradeFallback(true,'1000000000',width)
+  assert(frame.Visible and frame.Size.X.Offset==120 and frame.Size.Y.Offset==44)
+  assert(frame.Position.X.Scale==1 and frame.Position.X.Offset==-70 and label.Text=='잔액(코인)\n1000000000')
+  assert(width-70-frame.Size.X.Offset>=width*.3, 'fallback stays outside the left control rail')
+ end
+ measured.X, measured.Y=300,60
+ env.figma.updateTradeFallback(true,'1000000000',565)
+ assert(frame.Size.X.Offset==169 and frame.CanvasSize.X.Offset==312 and frame.CanvasSize.Y.Offset==68)
+ assert(frame.Active and frame.Selectable and frame.ScrollingDirection=='XY', 'overflow remains scrollable')
+ env.GuiService.SelectedObject=frame; env.figma.updateTradeFallback(false,'',565)
+ assert(not frame.Visible and env.GuiService.SelectedObject==close and transferred==1)
+ env.figma.updateTradeFallback(true,'1000000000',565); env.GuiService.SelectedObject=frame
+ env.stage.Visible=false; env.figma.updateTradeFallback(false,'',565)
+ assert(env.GuiService.SelectedObject==nil and transferred==1, 'closed stage does not focus hidden close')
 end
 do
  local maskStart=assert(source:find('do\n\tlocal mask = Instance.new("Frame")',1,true))

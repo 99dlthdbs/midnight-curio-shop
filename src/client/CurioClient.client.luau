@@ -801,6 +801,41 @@ scrollHintText.Size = UDim2.new(1, -12, 0, 0)
 scrollHintText.TextSize = 14
 scrollHintText.ZIndex = 11
 scrollHintText.TextYAlignment = Enum.TextYAlignment.Top
+-- The measured fallback has its own 44px scroll target on the right. Long
+-- numbers remain intact in the canvas rather than being shortened or clipped.
+do
+	local fallback = Instance.new("ScrollingFrame")
+	fallback.Name = "TradeBalanceFallback"
+	fallback.AnchorPoint = Vector2.new(1, 0)
+	fallback.BackgroundColor3, fallback.BorderSizePixel = palette.cream, 0
+	fallback.ScrollBarThickness = 4
+	fallback.ScrollingDirection = Enum.ScrollingDirection.XY
+	fallback.Active, fallback.Selectable, fallback.Visible = true, true, false
+	fallback.ZIndex, fallback.Parent = 10, gui
+	rounded(fallback)
+	local label = textLabel(fallback, "Text", "")
+	label.TextSize, label.TextWrapped, label.ZIndex = 14, false, 11
+	label.Position = UDim2.fromOffset(6, 2)
+	label.TextXAlignment, label.TextYAlignment = Enum.TextXAlignment.Left, Enum.TextYAlignment.Top
+	figma.updateTradeFallback = function(show, digits, availableWidth)
+		if not show and GuiService.SelectedObject == fallback then
+			local target = stage.Visible and close.Visible and close.Active and close.Selectable and close or nil
+			if target and keyboardEntry then keyboardEntry:transfer(fallback, target) end
+			GuiService.SelectedObject = target
+		end
+		if not show then fallback.Visible = false return end
+		local value = "잔액(코인)\n" .. digits
+		if not fallback.Visible or label.Text ~= value then fallback.CanvasPosition = Vector2.zero end
+		fallback.Visible = true
+		local size = TextService:GetTextSize(value, label.TextSize, label.Font, Vector2.new(10000, 10000))
+		local cap = math.clamp(math.floor(availableWidth * 0.30), 150, 190)
+		local width = math.clamp(math.ceil(size.X) + 12, 120, cap)
+		local canvasWidth, canvasHeight = math.max(width, math.ceil(size.X) + 12), math.max(44, math.ceil(size.Y) + 8)
+		fallback.Position, fallback.Size = UDim2.new(1, -70, 0, 12), UDim2.fromOffset(width, 44)
+		fallback.CanvasSize = UDim2.fromOffset(canvasWidth, canvasHeight)
+		label.Text, label.Size = value, UDim2.fromOffset(canvasWidth - 12, canvasHeight - 8)
+	end
+end
 recoveryNotice = makeButton(gui, "RecoveryNotice", "연결 안내 보기", function() end)
 recoveryNotice.Position = UDim2.fromOffset(110, 12)
 recoveryNotice.Size = UDim2.new(1, -124, 0, 44)
@@ -885,7 +920,7 @@ updateHeaderNotice = function()
 	-- when scrolling starts clipping it; the initial view already shows it.
 	local showTradePrice = tradePending and compactLeft and not pending and not recovering and statusMessage == ""
 		and stage.CanvasPosition and stage.CanvasPosition.Y > 8
-	local singleBalance, balanceText = false, nil
+	local singleBalance, fallbackBalance, balanceText = false, false, nil
 	if tradePending and compactLeft and not pending and not recovering and statusMessage == ""
 		and not (feedback and feedback.Visible) and type(state.money) == "number" then
 		local digits = tostring(state.money)
@@ -893,10 +928,13 @@ updateHeaderNotice = function()
 		balanceText = price .. "잔액(코인)\n" .. digits
 		local size = TextService:GetTextSize(balanceText, scrollHintText.TextSize, scrollHintText.Font, Vector2.new(108, 10000))
 		local digitSize = TextService:GetTextSize(digits, scrollHintText.TextSize, scrollHintText.Font, Vector2.new(10000, 10000))
-		-- Fall back to the original two scrollable labels if the full value cannot fit.
 		singleBalance = digitSize.X <= 108 and size.Y <= 52
+		fallbackBalance = not singleBalance
 	end
-	if figma and figma.syncTradeBalance and not pending and not recovering then figma.syncTradeBalance(singleBalance) end
+	if figma and figma.syncTradeBalance and not pending and not recovering then figma.syncTradeBalance(singleBalance or fallbackBalance) end
+	if figma and figma.updateTradeFallback then
+		figma.updateTradeFallback(fallbackBalance and stage.Visible, fallbackBalance and tostring(state.money) or "", viewportMeasure and viewportMeasure.AbsoluteSize.X or 0)
+	end
 	if compactLeft and (viewportMeasure.AbsoluteSize.Y > 500 or (state and (state.phase == "negotiate" or state.phase == "counter"))) then
 		recoveryNotice.Position = UDim2.new(0, compactLeft, 0, 12)
 		recoveryNotice.Size = UDim2.new(0, compactWidth, 0, 44)
@@ -1023,9 +1061,9 @@ speech.BackgroundTransparency = 0
 speech.BackgroundColor3 = palette.cream
 rounded(speech)
 speech.TextSize = 16
--- Switch the duplicate body labels only when the complete fixed value fits.
--- A resize or priority notice restores both original labels before the fixed
--- value is hidden; the underlying amount remains server-owned state.
+-- Use one fixed balance in normal and measured fallback trade states.
+-- A resize outside that layout or priority notice restores the original labels;
+-- the underlying amount remains server-owned state.
 do
 	local syncing = false
 	figma.syncTradeBalance = function(single)
