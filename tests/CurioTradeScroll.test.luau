@@ -23,11 +23,20 @@ for _, width in {565,677,1280} do
     local env={stage=stage,Instance={new=function(class) assert(class=='TextButton') return node end},
      palette={cream=1,ink=2},Enum={Font={GothamBold=1},GuiNavigationDirection={None=0}},rounded=function() end,
      Vector2={new=function(x,y) return {X=x,Y=y} end}}
-    local make=luau.load(source:sub(first,last-1)..'\nreturn makeButton',{environment=env})()
-    make(stage,'OfferUp','+ 10',function() end)
+    local make,setBusy=luau.load(source:sub(first,last-1)..[[
+     return makeButton,function(p,r) pending,recovering=p,r end
+    ]],{environment=env})()
+    local activations=0
+    make(stage,'OfferUp','+ 10',function() activations+=1 end)
+    node.Active=true
     node.SelectionGained:fire()
     assert(targetTop>=stage.CanvasPosition.Y and targetTop+44<=stage.CanvasPosition.Y+height,
      item..' keyboard selection must reveal the complete +10 target')
+    node.Activated:fire({UserInputType='Touch'})
+    assert(activations==1,'a simulated activation reaches the action after scrolling')
+    setBusy(true,false)
+    node.Activated:fire({UserInputType='Touch'})
+    assert(activations==1,'pending blocks simulated activation')
     assert(stage.CanvasPosition.Y<=canvas-height)
     local foundTop=rail.declineTop+52
     local desired=math.clamp(foundTop+50-height,0,math.max(0,canvas-height))
