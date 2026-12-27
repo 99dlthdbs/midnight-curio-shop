@@ -880,6 +880,11 @@ updateHeaderNotice = function()
 	local hintCenter = help.Visible and 21 or 48
 	local compactLeft, compactWidth
 	if compactClueHeader then compactLeft, compactWidth = compactClueHeader() end
+	local tradePending = state and (state.phase == "negotiate" or state.phase == "counter")
+	-- The first price line starts 8 pixels into the trade rail. Only replace it
+	-- when scrolling starts clipping it; the initial view already shows it.
+	local showTradePrice = tradePending and compactLeft and not pending and not recovering and statusMessage == ""
+		and stage.CanvasPosition and stage.CanvasPosition.Y > 8
 	if compactLeft and (viewportMeasure.AbsoluteSize.Y > 500 or (state and (state.phase == "negotiate" or state.phase == "counter"))) then
 		recoveryNotice.Position = UDim2.new(0, compactLeft, 0, 12)
 		recoveryNotice.Size = UDim2.new(0, compactWidth, 0, 44)
@@ -937,8 +942,10 @@ updateHeaderNotice = function()
 		customerBubble.Text = discovered and (discovered.mark or discovered.repair) and "공개 가격은\n가격·사연에서" or "이거 봐 주실래요?"
 	end
 	if compactLeft then
-		if scrollHint.Size.X.Scale ~= 0 or scrollHint.Size.X.Offset ~= compactWidth then scrollHint.Size = UDim2.new(0, compactWidth, 0, scrollHint.Size.Y.Offset) end
-		if scrollHint.Position.X.Scale ~= 0 or scrollHint.Position.X.Offset ~= compactLeft + compactWidth / 2 then scrollHint.Position = UDim2.new(0, compactLeft + compactWidth / 2, 0, 12) end
+		local hintLeft = showTradePrice and 110 or compactLeft
+		local actualWidth = showTradePrice and math.min(120, compactLeft - 118) or compactWidth
+		if scrollHint.Size.X.Scale ~= 0 or scrollHint.Size.X.Offset ~= actualWidth then scrollHint.Size = UDim2.new(0, actualWidth, 0, scrollHint.Size.Y.Offset) end
+		if scrollHint.Position.X.Scale ~= 0 or scrollHint.Position.X.Offset ~= hintLeft + actualWidth / 2 then scrollHint.Position = UDim2.new(0, hintLeft + actualWidth / 2, 0, 12) end
 		if feedback then
 			if feedback.Size.X.Scale ~= 0 or feedback.Size.X.Offset ~= compactWidth then feedback.Size = UDim2.new(0, compactWidth, 0, feedback.Size.Y.Offset) end
 			feedback.Position = UDim2.new(0, compactLeft, 0, 12)
@@ -952,8 +959,6 @@ updateHeaderNotice = function()
 	local compactGreeting = state and state.phase == "inspect" and statusMessage == "" and not pending and not recovering
 	local maxHintWidth = compactGreeting and 360 or 10000
 	if scrollHintLimit.MaxSize.X ~= maxHintWidth then scrollHintLimit.MaxSize = Vector2.new(maxHintWidth, 10000) end
-	local tradePending = state and (state.phase == "negotiate" or state.phase == "counter")
-	local showTradePrice = tradePending and compactLeft and not pending and not recovering and statusMessage == ""
 	local noticeText = pending and (tradePending and "거래 처리 중" or "처리하고 있어요. 잠시 기다려 주세요.")
 		or (statusMessage ~= "" and statusMessage or (showTradePrice and ("희망 " .. tostring(Rules.priceInfo(state).expected)) or (state and state.phase == "inspect"
 			and (compactLeft and "화면 옆을 밀어 더 봐요" or "이거 봐 주실래요?") or "옆 여백을 밀어 더 봐요")))
@@ -2291,7 +2296,7 @@ stage:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
 end)
 stage:GetPropertyChangedSignal("CanvasPosition"):Connect(function()
 	scrollRevision += 1
-	if figma and figma.mode and updateHeaderNotice then updateHeaderNotice() end
+	if updateHeaderNotice and (figma and figma.mode or state and (state.phase == "negotiate" or state.phase == "counter")) then updateHeaderNotice() end
 end)
 speech:GetPropertyChangedSignal("Text"):Connect(reflow)
 purse:GetPropertyChangedSignal("Text"):Connect(reflow)
