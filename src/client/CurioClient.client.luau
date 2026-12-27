@@ -1215,7 +1215,7 @@ do
 	figma.tradePreview.ZIndex = 2
 	figma.tradePreview.Parent = gui
 	figma.tradeCamera = Instance.new("Camera")
-	figma.tradeCamera.FieldOfView = 70
+	figma.tradeCamera.FieldOfView = 48
 	figma.tradeCamera.Parent = figma.tradePreview
 	figma.tradePreview.CurrentCamera = figma.tradeCamera
 	figma.tradeMusic = musicModel:Clone()
@@ -1232,8 +1232,17 @@ do
 		figma.tradeWatch.Parent = visible and isWatch(state) and figma.tradePreview or nil
 		if visible then
 			local selected = isWatch(state) and figma.tradeWatch or figma.tradeMusic
+			local discovered = state.discovered or {}
+			for index = 1, isWatch(state) and 5 or 3 do
+				local mark = selected:FindFirstChild((isWatch(state) and "Star" or "Mark") .. index, true)
+				if mark then mark.Transparency = discovered.mark and 0 or 1 end
+			end
+			for index = 1, 3 do
+				local mark = selected:FindFirstChild("RepairMark" .. index, true)
+				if mark then mark.Transparency = discovered.repair and 0 or 1 end
+			end
 			local box = selected:GetBoundingBox()
-			figma.tradeCamera.CFrame = CFrame.lookAt(box.Position + Vector3.new(0, 4.5, 7).Unit * 6, box.Position)
+			figma.tradeCamera.CFrame = CFrame.lookAt(box.Position + Vector3.new(0, 4.5, 7).Unit * 6.3, box.Position)
 		end
 	end
 end
