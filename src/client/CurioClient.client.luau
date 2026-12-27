@@ -856,6 +856,12 @@ end
 updateHeaderNotice = function()
 	if feedback and (not stage.Visible or pending or recovering) then feedback.Visible = false end
 	recoveryNotice.Visible = stage.Visible and recovering
+	if recovering then
+		local reconnect = type(recoveryDetail) == "string" and string.find(recoveryDetail, "다시 접속", 1, true)
+		local trade = state and (state.phase == "negotiate" or state.phase == "counter")
+		recoveryNotice.TextSize = 12
+		recoveryNotice.Text = reconnect and "다시 접속해 주세요" or (trade and "연결 확인 중\n거래 결과 확인" or "진행 확인 중")
+	end
 	help.Visible = stage.Visible and state ~= nil and (state.phase == "inspect" or (customerStory ~= nil and (state.phase == "negotiate" or state.phase == "counter"))) and not pending and not recovering
 	if help.Visible and not helpReading then
 		local trading = state.phase ~= "inspect"
@@ -946,7 +952,8 @@ updateHeaderNotice = function()
 	local compactGreeting = state and state.phase == "inspect" and statusMessage == "" and not pending and not recovering
 	local maxHintWidth = compactGreeting and 360 or 10000
 	if scrollHintLimit.MaxSize.X ~= maxHintWidth then scrollHintLimit.MaxSize = Vector2.new(maxHintWidth, 10000) end
-	local noticeText = pending and "처리하고 있어요. 잠시 기다려 주세요."
+	local tradePending = state and (state.phase == "negotiate" or state.phase == "counter")
+	local noticeText = pending and (tradePending and "거래 처리 중" or "처리하고 있어요. 잠시 기다려 주세요.")
 		or (statusMessage ~= "" and statusMessage or (state and state.phase == "inspect"
 			and (compactLeft and "화면 옆을 밀어 더 봐요" or "이거 봐 주실래요?") or "옆 여백을 밀어 더 봐요"))
 	local lastInput = UserInputService:GetLastInputType()
@@ -999,10 +1006,11 @@ rounded(speech)
 speech.TextSize = 16
 recoveryNotice.Activated:Connect(function()
 	if recovering and stage.Visible then
-		if figma and figma.mode and helpReading then if dismissHelp then dismissHelp() end return end
+		local trade = state and (state.phase == "negotiate" or state.phase == "counter")
+		if ((figma and figma.mode) or trade) and helpReading then if dismissHelp then dismissHelp() end return end
 		if dismissHelp then dismissHelp() end
 		speech.Text = recoveryDetail
-		if figma and figma.mode then
+		if (figma and figma.mode) or trade then
 			helpPanelText.Text = "아래로 밀어 더 보기\n" .. recoveryDetail
 			helpPanel.CanvasPosition = Vector2.zero
 			helpReading, helpPanel.Visible = true, true
@@ -2429,6 +2437,7 @@ setInteractive = function()
 	if (pending or recovering) and arrival:isActive() then arrival:finish(false) end
 	updateDisplay()
 	local enabled = not pending and not recovering
+	local uncertainTrade = not enabled and state and (state.phase == "negotiate" or state.phase == "counter")
 	start.Text = arrival:isActive() and "바로 도착" or "물건 살펴보기"
 	intro.Text = pending and "처리하고 있어요. 잠시 기다려 주세요." or (recovering and recoveryDetail or (arrival:isActive() and "손님이 들어오고 있어요." or (state and state.phase == "waiting" and arrivalMessage or "진행 중인 거래를 살펴보세요.")))
 	if not enabled then stopDrag() if rotationMode then rotationMode:blur() end end
@@ -2456,6 +2465,10 @@ setInteractive = function()
 		if stage.Visible and keyboardEntry then keyboardEntry:transfer(selected, close) end
 		GuiService.SelectedObject = stage.Visible and close or nil
 	end
+	-- Transfer selection before hiding the row so engine focus is not discarded.
+	if speech then speech.Visible = not uncertainTrade end
+	if purse then purse.Visible = not uncertainTrade end
+	if actions then actions.Visible = not uncertainTrade end
 	if inspectPrompt then inspectPrompt.Enabled = enabled and not stage.Visible and not arrival:isActive() end
 	updateHeaderNotice()
 	selected = GuiService.SelectedObject

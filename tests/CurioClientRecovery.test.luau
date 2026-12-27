@@ -1102,6 +1102,31 @@ do
     assert(not pane.Visible and not reading() and stage.CanvasPosition.Y == 250, "recovery detail toggles without moving the scene")
 end
 
+-- Trade recovery details remain available even while stale price text is hidden.
+for _, phase in {"negotiate", "counter"} do
+    local recoveryEnd = assert(source:find("\nlocal helpText", clickStart, true))
+    local handler, setReading
+    local notice = {Activated = {Connect = function(_, fn) handler = fn end}}
+    local pane = {Visible = false, Selectable = true}
+    local stage = {Visible = true, CanvasPosition = {Y = 17}}
+    local selected = {SelectedObject = notice}
+    local env = {state = {phase = phase}, recoveryNotice = notice, recovering = true,
+        recoveryDetail = "응답이 늦어요. 다시 접속해 주세요.", speech = {Visible = false}, stage = stage,
+        figma = {mode = false}, helpPanel = pane, helpPanelText = {}, GuiService = selected,
+        Vector2 = {zero = {X = 0, Y = 0}}, keyboardEntry = {transfer = function(_, from, to) assert(from == notice and to == pane) end},
+        dismissHelp = function() if setReading then setReading(false) end pane.Visible = false end,
+        reflow = function() end, updateHeaderNotice = function() end}
+    local reading
+    reading, setReading = luau.load(source:sub(clickStart, recoveryEnd - 1) .. [[
+        return function() return helpReading end, function(value) helpReading = value end
+    ]], {environment = env})()
+    handler()
+    assert(pane.Visible and reading() and env.helpPanelText.Text:find(env.recoveryDetail, 1, true))
+    assert(selected.SelectedObject == pane and stage.CanvasPosition.Y == 17 and not env.speech.Visible)
+    handler()
+    assert(not pane.Visible and not reading())
+end
+
 local helpStart = assert(source:find("local helpText\n", 1, true))
 local helpEnd = assert(source:find("\npreview =", helpStart, true))
 -- Integration: closing help precedes transient story removal and recovery capture.

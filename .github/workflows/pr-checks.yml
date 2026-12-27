@@ -102,6 +102,8 @@ jobs:
           lune run tests/CurioHelpControls.test.luau
           lune run tests/CurioTradeRail.test.luau
           lune run tests/CurioTradePreview.test.luau
+          lune run tests/CurioTradeRecoveryPresentation.test.luau
+          lune run tests/CurioTradeScroll.test.luau
           lune run tests/CurioHelpTip.test.luau
           lune run tests/CurioHelpFocus.test.luau
           lune run tests/CurioHelpResizeFocus.test.luau
