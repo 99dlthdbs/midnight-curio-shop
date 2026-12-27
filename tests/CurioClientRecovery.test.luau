@@ -830,7 +830,7 @@ luau.load(displayCode .. [[
     state.displayed = 1
     updateDisplay()
     assert(displayLabel.Text == "기록된 전시 수: 1\n전시품 모습은 예시예요" and displayModel.Parent == displayFolder)
-    assert(displayBillboard.Size.y == 56 and purse.Text == "내 돈 900  ·  기록된 전시 수: 1  ·  감정 100점")
+    assert(displayBillboard.Size.y == 44 and purse.Text == "내 돈 900  ·  기록된 전시 수: 1  ·  감정 100점")
     state.displayed = 2
     updateDisplay()
     assert(displayLabel.Text == "기록된 전시 수: 2\n전시품 모습은 예시예요" and displayModel.Parent == displayFolder)

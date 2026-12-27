@@ -24,6 +24,9 @@ local env = {
 	task = {defer = function(fn) table.insert(pending, fn) end},
 	updateDisplay = function() updates += 1 end,
 	CFrame = roblox.CFrame,
+	Vector3 = roblox.Vector3,
+	Instance = {new = function(className) assert(className == "Part") return {} end},
+	Enum = {Material = {Wood = "wood"}}, palette = {wood = "brown"},
 }
 local request, current, dispose = luau.load(string.sub(source, first, last - 1) .. "\n" .. [[
 return requestDisplayRefresh, function() return displayModel end, function() counterDisposed = true end

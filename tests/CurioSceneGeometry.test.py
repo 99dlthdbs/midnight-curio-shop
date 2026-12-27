@@ -118,6 +118,43 @@ class SceneGeometryTest(unittest.TestCase):
                 self.assertGreaterEqual(y, 12, (name, y))
                 self.assertLess(y, 58 + 130 * 280 / 338, (name, y))
 
+    def test_display_label_clears_representative_in_sample_views(self):
+        # Injected views and conservative box projection; not a rendered capture.
+        client = Path("src/client/CurioClient.client.luau").read_text()
+        match = re.search(r'displayAnchor\.Position = Vector3\.new\(([^)]+)\)', client)
+        self.assertIsNotNone(match)
+        anchor = tuple(float(value.strip()) for value in match.group(1).split(','))
+        self.assertIn('count and count > 0 and 44 or 36', client)
+        self.assertIn('displayBillboard.AlwaysOnTop = false', client)
+        views = (
+            ((0, 6.1928215, -19.57847), (0, 5.9340025, -18.612544)),
+            (self.eye, self.target),
+        )
+        for width, height in ((565, 338), (677, 338), (1081, 660)):
+            for eye, target in views:
+                forward = unit(subtract(target, eye))
+                right = unit(cross(forward, (0, 1, 0)))
+                up = unit(cross(right, forward))
+                tangent = math.tan(math.radians(35))
+
+                def project(point):
+                    relative = subtract(point, eye)
+                    depth = dot(relative, forward)
+                    self.assertGreater(depth, 0)
+                    return (width / 2 + height / 2 * dot(relative, right) / (depth * tangent),
+                            height / 2 - height / 2 * dot(relative, up) / (depth * tangent))
+
+                model = [project(tuple(c + sign * span / 2 for c, sign, span in zip(
+                    (-9, 3.6, 10.4), signs, (3.7, 1.6, 2.72))))
+                    for signs in itertools.product((-1, 1), repeat=3)]
+                label_x, label_y = project(anchor)
+                self.assertGreaterEqual(label_x - 80, 0)
+                self.assertLessEqual(label_x + 80, width)
+                self.assertGreaterEqual(label_y - 22, 0)
+                self.assertLessEqual(label_y + 22, height)
+                self.assertGreater(label_y - 22, max(y for _, y in model),
+                                   (width, height, eye, label_y, model))
+
 
 if __name__ == "__main__":
     unittest.main()

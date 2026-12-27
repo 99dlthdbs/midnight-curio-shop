@@ -2162,7 +2162,7 @@ displayAnchor.CanCollide = false
 displayAnchor.CanTouch = false
 displayAnchor.CanQuery = false
 displayAnchor.Transparency = 1
-displayAnchor.Position = Vector3.new(-9, 2.8, 10.8)
+displayAnchor.Position = Vector3.new(-9, 0.1, 8.8)
 displayAnchor.Parent = displayFolder
 local displayBillboard = Instance.new("BillboardGui")
 displayBillboard.Name = "DisplayCount"
@@ -2175,6 +2175,12 @@ displayLabel.Size = UDim2.fromScale(1, 1)
 displayLabel.BackgroundTransparency = 0
 displayLabel.BackgroundColor3 = palette.cream
 displayLabel.TextSize = 14
+displayLabel.TextScaled = true
+do
+	local sizeLimit = Instance.new("UITextSizeConstraint")
+	sizeLimit.MinTextSize, sizeLimit.MaxTextSize = 12, 14
+	sizeLimit.Parent = displayLabel
+end
 rounded(displayLabel)
 local displayModel
 local function displayCount()
@@ -2185,7 +2191,7 @@ local function updateDisplay()
 	local count = displayCount()
 	local countText = count and ("기록된 전시 수: " .. count) or "전시 기록 확인 안 됨"
 	displayLabel.Text = count and count > 0 and (countText .. "\n전시품 모습은 예시예요") or countText
-	displayBillboard.Size = UDim2.fromOffset(160, count and count > 0 and 56 or 36)
+	displayBillboard.Size = UDim2.fromOffset(160, count and count > 0 and 44 or 36)
 	if displayModel then displayModel.Parent = count and count > 0 and displayFolder or nil end
 	if state then
 		purse.Text = "내 돈 " .. state.money .. "  ·  " .. countText .. "  ·  감정 " .. math.max(0, 100 - (state.appraisalMistakes or 0) * 10) .. "점"
@@ -2212,7 +2218,17 @@ requestDisplayRefresh = function()
 					item:Destroy()
 				end
 			end
-			replacement:PivotTo(CFrame.new(-9, 4.3, 13) * CFrame.Angles(0, math.pi, 0))
+			replacement:PivotTo(CFrame.new(-9, 3.6, 10.4) * CFrame.Angles(0, math.pi, 0))
+			-- A local, noninteractive ledge joins the existing lower shelf and
+			-- follows the representative model's confirmed-display visibility.
+			local ledge = Instance.new("Part")
+			ledge.Name = "RepresentativeLedge"
+			ledge.Anchored = true
+			ledge.CanCollide, ledge.CanTouch, ledge.CanQuery = false, false, false
+			ledge.Size = Vector3.new(4.4, 0.4, 3)
+			ledge.CFrame = CFrame.new(-9, 2.8, 10.4)
+			ledge.Material, ledge.Color = Enum.Material.Wood, palette.wood
+			ledge.Parent = replacement
 		end
 		if displayModel then displayModel:Destroy() end
 		displayModel = replacement
