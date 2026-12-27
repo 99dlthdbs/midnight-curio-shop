@@ -2184,6 +2184,52 @@ do
 end
 rounded(displayLabel)
 local displayModel
+-- A screen-space label avoids the avatar and shop geometry cutting off long
+-- counts. The world model remains the representative example; the label is
+-- shown only while its anchor is on screen, nearby and unobstructed by the shop.
+do
+	local badge = textLabel(gui, "DisplaySummary", "")
+	badge.BackgroundTransparency = 0
+	badge.BackgroundColor3 = palette.cream
+	badge.TextSize = 14
+	badge.TextWrapped = false
+	badge.Active = false
+	badge.Selectable = false
+	badge.Visible = false
+	rounded(badge)
+	local policy = require(ReplicatedStorage:WaitForChild("CurioDisplayBadge"))
+	local rayParams = RaycastParams.new()
+	rayParams.FilterType = Enum.RaycastFilterType.Exclude
+	local elapsed = 0
+	local connection
+	local stageConnection = stage:GetPropertyChangedSignal("Visible"):Connect(function()
+		if stage.Visible then badge.Visible = false end
+	end)
+	connection = game:GetService("RunService").Heartbeat:Connect(function(dt)
+		elapsed += dt
+		if elapsed < 0.1 then return end
+		elapsed = 0
+		local count = not pending and not recovering and displayConfirmed and state and state.displayed
+		local camera = workspace.CurrentCamera
+		local ready = type(count) == "number" and count > 0 and displayModel and displayModel.Parent == displayFolder
+		if not ready or stage.Visible or not camera then badge.Visible = false return end
+		local point, onScreen = camera:WorldToViewportPoint(displayAnchor.Position)
+		local direction = displayAnchor.Position - camera.CFrame.Position
+		local distance = direction.Magnitude
+		rayParams.FilterDescendantsInstances = player.Character and {displayFolder, player.Character} or {displayFolder}
+		local blocked = workspace:Raycast(camera.CFrame.Position, direction, rayParams) ~= nil
+		local size = viewportMeasure.AbsoluteSize
+		local text = "전시 수: " .. count .. " · 예시품"
+		local measured = TextService:GetTextSize(text, badge.TextSize, badge.Font, Vector2.new(10000, 1000)).X
+		local layout = policy.layout(size.X, size.Y, measured)
+		badge.Text = text
+		badge.Position = UDim2.fromOffset(layout.x, layout.y)
+		badge.Size = UDim2.fromOffset(layout.width, layout.height)
+		badge.Visible = layout.fits and policy.visible(onScreen and point.Z > 0, distance, blocked, size.X, size.Y)
+	end)
+	gui.Destroying:Connect(function() connection:Disconnect() stageConnection:Disconnect() end)
+	script.Destroying:Connect(function() connection:Disconnect() stageConnection:Disconnect() end)
+end
 local function displayCount()
 	if pending or recovering or not displayConfirmed or not state or type(state.displayed) ~= "number" then return nil end
 	return state.displayed
@@ -2198,6 +2244,7 @@ local function updateDisplay()
 		labelWidth = math.clamp(math.ceil(textWidth) + 12, 100, 160)
 	end
 	displayBillboard.Size = UDim2.fromOffset(labelWidth, count and count > 0 and 24 or 36)
+	displayBillboard.Enabled = not (count and count > 0)
 	if displayModel then displayModel.Parent = count and count > 0 and displayFolder or nil end
 	if state then
 		purse.Text = "내 돈 " .. state.money .. "  ·  " .. countText .. "  ·  감정 " .. math.max(0, 100 - (state.appraisalMistakes or 0) * 10) .. "점"

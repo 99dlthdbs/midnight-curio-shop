@@ -822,7 +822,7 @@ local displayEnv = {
 luau.load(displayCode .. [[
     pending, recovering, displayConfirmed = false, false, false
     updateDisplay()
-    assert(displayLabel.Text == "전시 기록 확인 안 됨" and displayModel.Parent == nil)
+    assert(displayLabel.Text == "전시 기록 확인 안 됨" and displayModel.Parent == nil and displayBillboard.Enabled)
     assert(displayBillboard.Size.y == 36)
     state = {money = 900, displayed = 0}
     displayConfirmed = true
@@ -831,7 +831,7 @@ luau.load(displayCode .. [[
     assert(displayBillboard.Size.y == 36 and purse.Text == "내 돈 900  ·  기록된 전시 수: 0  ·  감정 100점")
     state.displayed = 1
     updateDisplay()
-    assert(displayLabel.Text == "전시 수: 1 · 예시품" and displayModel.Parent == displayFolder)
+    assert(displayLabel.Text == "전시 수: 1 · 예시품" and displayModel.Parent == displayFolder and not displayBillboard.Enabled)
     assert(displayBillboard.Size.x == 100 and displayBillboard.Size.y == 24 and purse.Text == "내 돈 900  ·  기록된 전시 수: 1  ·  감정 100점")
     state.displayed = 2
     updateDisplay()
@@ -842,7 +842,7 @@ luau.load(displayCode .. [[
     assert(displayBillboard.Size.x == 160 and displayBillboard.Size.y == 24)
     pending = true
     updateDisplay()
-    assert(displayLabel.Text == "전시 기록 확인 안 됨" and displayModel.Parent == nil)
+    assert(displayLabel.Text == "전시 기록 확인 안 됨" and displayModel.Parent == nil and displayBillboard.Enabled)
     assert(displayBillboard.Size.y == 36)
     pending, recovering = false, true
     updateDisplay()

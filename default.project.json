@@ -1342,6 +1342,9 @@
       },
       "CurioPromptBinding": {
         "$path": "src/shared/CurioPromptBinding.luau"
+      },
+      "CurioDisplayBadge": {
+        "$path": "src/shared/CurioDisplayBadge.luau"
       }
     },
     "ServerScriptService": {
