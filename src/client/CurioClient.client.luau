@@ -979,6 +979,7 @@ updateHeaderNotice = function()
 	scrollHint.Visible = stage.Visible and not recovering and not (feedback and feedback.Visible)
 		and (pending or statusMessage ~= "" or showTradePrice or (state and state.phase == "inspect" and not compactLeft)
 			or (not showFigma and (not compactLeft or (state and state.phase == "inspect")) and stage.CanvasSize.Y.Offset > stage.AbsoluteSize.Y))
+	if figma and figma.updateTradePriceMask then figma.updateTradePriceMask(showTradePrice and scrollHint.Visible) end
 	if resizeFeedback then resizeFeedback() end
 	if figma and figma.refreshToolHint then figma.refreshToolHint() end
 end
@@ -1010,6 +1011,34 @@ speech.BackgroundTransparency = 0
 speech.BackgroundColor3 = palette.cream
 rounded(speech)
 speech.TextSize = 16
+-- Keep the source message intact for recovery and accessibility. When the
+-- fixed header replaces the clipped price, cover only the price and separator.
+do
+	local mask = Instance.new("Frame")
+	mask.Name = "TradePriceMask"
+	mask.BackgroundColor3 = palette.cream
+	mask.BorderSizePixel = 0
+	mask.Active, mask.Selectable, mask.Visible = false, false, false
+	mask.ZIndex, mask.Parent = speech.ZIndex + 1, speech
+	local maskRequested = false
+	figma.updateTradePriceMask = function(show)
+		maskRequested = not not show
+		local firstLine = string.match(speech.Text, "^[^\n]*") or ""
+		local prefix = string.match(firstLine, "^희망 %d+ · ")
+		local width, height = speech.AbsoluteSize.X, speech.AbsoluteSize.Y
+		if not show or not prefix or width < 1 or height < 1 then mask.Visible = false return end
+		local bounds = Vector2.new(10000, 10000)
+		local firstSize = TextService:GetTextSize(firstLine, speech.TextSize, speech.Font, bounds)
+		local prefixSize = TextService:GetTextSize(prefix, speech.TextSize, speech.Font, bounds)
+		local textHeight = speech.TextBounds.Y
+		if textHeight <= 0 then textHeight = TextService:GetTextSize(speech.Text, speech.TextSize, speech.Font, Vector2.new(width, 10000)).Y end
+		local x, y, w, h = Layout.tradePriceMask(width, height, textHeight, prefixSize.Y, firstSize.X, prefixSize.X)
+		mask.Position, mask.Size, mask.Visible = UDim2.fromOffset(x, y), UDim2.fromOffset(w, h), true
+	end
+	for _, property in {"TextBounds", "AbsoluteSize"} do
+		speech:GetPropertyChangedSignal(property):Connect(function() figma.updateTradePriceMask(maskRequested) end)
+	end
+end
 recoveryNotice.Activated:Connect(function()
 	if recovering and stage.Visible then
 		local trade = state and (state.phase == "negotiate" or state.phase == "counter")
