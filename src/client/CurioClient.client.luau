@@ -435,6 +435,7 @@ help.TextSize = 12
 help.ZIndex = 10
 help.Visible = false
 compactVisual(help, "가격\n사연", false)
+
 helpPanel = Instance.new("ScrollingFrame")
 helpPanel.Name = "PriceHelpPanel"
 helpPanel.Position = UDim2.fromOffset(12, 64)
@@ -829,7 +830,14 @@ updateHeaderNotice = function()
 		local trading = state.phase ~= "inspect"
 		help.Text = trading and "손님 이야기 열기" or "가격과 손님 이야기"
 		local face = help.FindFirstChild and help:FindFirstChild("CompactFace")
-		if face then face.Text = "" end -- PR 28 supplies the story icon as native geometry.
+        if face then
+            face.Text = trading and "사연" or ""
+            local icon = face.FindFirstChild and face:FindFirstChild("NativeIcon")
+            if icon then
+                icon.Visible = true
+                icon.Position = trading and UDim2.new(0.5, -9, 0, 1) or UDim2.new(0.5, -9, 0.5, -9)
+            end
+        end
 	end
 	local hintWidth = help.Visible and -178 or -124
 	local hintCenter = help.Visible and 21 or 48
@@ -1028,7 +1036,7 @@ showHelp = function()
 		if keyboardEntry then keyboardEntry:transfer(figma.storyButton, helpPanel) end
 		GuiService.SelectedObject = helpPanel
 	end
-	help.Text = "도움말 닫기"
+	help.Text = state.phase == "inspect" and "도움말 닫기" or "손님 이야기 닫기"
 	local face = help:FindFirstChild("CompactFace")
 	if face then
 		face.Text = "닫기"
@@ -1933,8 +1941,17 @@ reflow = function()
 	local purseWidth = math.max(1, math.min(400, width - 130))
 	local purseHeight = math.max(42, TextService:GetTextSize(purse.Text, purse.TextSize, purse.Font, Vector2.new(purseWidth - 12, 10000)).Y + 12)
 	purse.Size = UDim2.fromOffset(purseWidth, purseHeight)
-	local wideInspect = width >= 900 and height > 500 and state and state.phase == "inspect" and preview.Visible and not helpReading
-	local speechWidth = math.max(1, wideInspect and math.min(320, width * 0.3) or math.min(500, width - 28))
+    local wideInspect = width >= 900 and height > 500 and state and state.phase == "inspect" and preview.Visible and not helpReading
+    local speechWidth = math.max(1, wideInspect and math.min(320, width * 0.3) or math.min(500, width - 28))
+    local speechCenter = wideInspect and width * 0.17 or width / 2
+    if helpReading and state and (state.phase == "negotiate" or state.phase == "counter") then
+        local panelWidth = helpPanel.AbsoluteSize.X
+        local panelLeft = helpPanel.AbsolutePosition.X - stage.AbsolutePosition.X
+        if panelWidth <= 0 then panelWidth, panelLeft = math.clamp(width * 0.2, 108, 160), 12 end
+        local left = math.min(width - 14, panelLeft + panelWidth + 8)
+        speechWidth = math.max(1, math.min(speechWidth, width - 14 - left))
+        speechCenter = left + speechWidth / 2
+    end
 	local speechHeight = math.max(46, TextService:GetTextSize(speech.Text, speech.TextSize, speech.Font, Vector2.new(speechWidth - 12, 10000)).Y + 16)
 	if figma and figma.reflow and figma.reflow(width, height, purseHeight, speechWidth, speechHeight) then return end
 	if figma and figma.mode then
@@ -2039,7 +2056,7 @@ reflow = function()
 		declineX, declineWidth, foundWidth, foundY, foundHeight = Layout.helpControls(width, panelRight, positions, found.Visible, clueBesideScene)
 	end
 	purse.Position = UDim2.new(1, -14, 0, positions.purseTop or 12)
-	speech.Position = UDim2.new(wideInspect and 0.17 or 0.5, 0, 0, positions.speechTop)
+	speech.Position = UDim2.new(0, speechCenter, 0, positions.speechTop)
 	speech.Size = UDim2.fromOffset(speechWidth, speechHeight)
 	decline.Position = UDim2.fromOffset(declineX, positions.controlsTop)
 	decline.Size = UDim2.fromOffset(declineWidth, 44)

@@ -14,8 +14,8 @@ for _, width in {320, 568, 772} do
         local bubbleWidth = math.min(360, width - 178)
         local hint = {AbsoluteSize = {X = bubbleWidth}, Position = dim(.5, 21, 0, 12), Size = dim(1, -178, 0, 42)}
         local stage = {Visible = true, CanvasPosition = {Y = 0}, CanvasSize = dim(0, 0, 0, 600), AbsoluteSize = {Y = 196}, Position = dim(0, 0, 0, 60), Size = dim(1, 0, 1, -60)}
-        local icon = {Visible = true}
-        local face = {Text = "", FindFirstChild = function(_, name) if name == "NativeIcon" then return icon end end}
+        local icon = {Visible = false}
+        local face = {FindFirstChild = function(_, name) if name == "NativeIcon" then return icon end end}
         local help = {FindFirstChild = function(_, name) if name == "CompactFace" then return face end end}
         local env = {stage = stage, state = {phase = "inspect"}, customerStory = {text = story}, statusMessage = "", pending = false, recovering = false,
             scrollHint = hint, scrollHintLimit = {MaxSize = {X = 360}}, scrollHintText = {TextSize = 14, Font = "font"},
@@ -47,11 +47,10 @@ for _, width in {320, 568, 772} do
         for _, phase in {"negotiate", "counter"} do
             env.state.phase = phase
             run()
-            assert(help.Visible and help.Text == "손님 이야기 열기" and face.Text == "" and icon.Visible,
-                "trade uses the native story icon and an accessible action name without an overlaid glyph")
-            setRecovery(true)
-            run()
-            assert(not help.Visible and env.recoveryNotice.Visible, "recovery takes priority over the story")
+            assert(help.Visible and help.Text == "손님 이야기 열기" and face.Text == "사연" and icon.Visible,
+                "trade action keeps its visible short name and story icon")
+            setRecovery(true) run()
+            assert(not help.Visible and env.recoveryNotice.Visible, "recovery takes precedence")
             setRecovery(false)
         end
         env.state.phase = "inspect"
