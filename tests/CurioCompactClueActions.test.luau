@@ -8,8 +8,9 @@ local captionLast = assert(source:find('\n\t\t\tbutton("Negotiate"', captionFirs
 local labels, callbacks, captions = {}, {}, {}
 local env = {
     state = {phase = "inspect", discovered = {}, disclosed = {}}, actions = {}, palette = {gold = 1, cream = 2},
+    Rules = require("../src/shared/CurioRules"),
     UDim2 = {new = function(...) return {...} end},
-    makeButton = function(_, name, text, callback) captions[name] = text callbacks[name] = callback return {} end,
+    makeButton = function(_, name, text, callback) captions[name] = text callbacks[name] = callback return {Text = text, SetAttribute = function() end} end,
     compactVisual = function(node, label) table.insert(labels, label) end,
     render = function() end, focusContent = function() end,
 }

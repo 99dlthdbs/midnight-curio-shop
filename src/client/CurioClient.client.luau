@@ -300,7 +300,13 @@ local function compactVisual(node, label, accent)
 			face.Text = ""
 			if label:find("공개", 1, true) then face.Text = "공개" icon.Position = UDim2.new(0.5, -9, 0, 2) end
 			if label:find("취소", 1, true) then face.Text = "취소" icon.Position = UDim2.new(0.5, -9, 0, 2) end
-			face.TextSize = 9
+			local effect = node:GetAttribute("PriceEffect")
+			if effect then
+				face.Text = string.format("%+d코인", effect)
+				face.Size = UDim2.fromOffset(40, 32)
+				icon.Position = UDim2.new(0.5, -9, 0, 1)
+			end
+			face.TextSize = effect and 10 or 9
 			face.TextYAlignment = Enum.TextYAlignment.Bottom
 		end
 	end
@@ -338,18 +344,26 @@ if figma then
 figma.refreshToolHint = function()
 	if figma.focusedToolHint and not figma.focusedToolHint.node.Parent then figma.focusedToolHint = nil end
 	if figma.hoveredToolHint and not figma.hoveredToolHint.node.Parent then figma.hoveredToolHint = nil end
-	local candidate = figma.focusedToolHint or figma.hoveredToolHint
+	if figma.touchedToolHint and not figma.touchedToolHint.node.Parent then figma.touchedToolHint = nil end
+	local candidate = figma.focusedToolHint or figma.touchedToolHint or figma.hoveredToolHint
 	if figma.activeToolHint then
 		if figma.activeToolHint.Parent then figma.activeToolHint.Visible = false end
 		figma.activeToolHint = nil
 	end
 	if candidate and figma.canShowToolHint and figma.canShowToolHint(candidate.node) then
+		if candidate.node.AbsolutePosition and candidate.node.AbsolutePosition.X < 76 then
+			candidate.hint.AnchorPoint = Vector2.new(0, 0.5)
+			candidate.hint.Position = UDim2.new(1, 4, 0.5, 0)
+		else
+			candidate.hint.AnchorPoint = Vector2.new(1, 0.5)
+			candidate.hint.Position = UDim2.new(0, -4, 0.5, 0)
+		end
 		candidate.hint.Visible = true
 		figma.activeToolHint = candidate.hint
 	end
 end
 figma.installToolHint = function(node)
-	local hint = textLabel(node, "ToolHint", node.Text)
+	local hint = textLabel(node, "ToolHint", node:GetAttribute("ToolHintText") or node.Text)
 	hint.AnchorPoint = Vector2.new(1, 0.5)
 	hint.Position = UDim2.new(0, -4, 0.5, 0)
 	hint.Size = UDim2.fromOffset(68, 36)
@@ -367,6 +381,14 @@ figma.installToolHint = function(node)
 	node.MouseLeave:Connect(function()
 		if figma.hoveredToolHint == candidate then figma.hoveredToolHint = nil end
 		figma.refreshToolHint()
+	end)
+	node.InputBegan:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.Touch then figma.touchedToolHint = candidate figma.refreshToolHint() end
+	end)
+	node.InputEnded:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.Touch and figma.touchedToolHint == candidate then
+			figma.touchedToolHint = nil figma.refreshToolHint()
+		end
 	end)
 end
 end
@@ -625,7 +647,7 @@ figma.repair.TextSize = 11
 figma.repair.TextXAlignment = Enum.TextXAlignment.Left
 figma.repair.ZIndex = 9
 figma.repair.TextTransparency = 1
-figma.story = textLabel(figma.board, "StoryStatus", "사연·가격\n도구 설명")
+figma.story = textLabel(figma.board, "StoryStatus", "사연·가격\n도움말")
 figma.story.Position = UDim2.fromOffset(25, 75)
 figma.story.Size = UDim2.fromOffset(66, 30)
 figma.story.TextSize = 11
@@ -649,7 +671,7 @@ figma.scrollCue.TextSize = 11
 figma.scrollCue.TextColor3 = palette.cream
 figma.scrollCue.Visible = false
 figma.scrollCue.ZIndex = 8
-figma.storyButton = makeButton(gui, "ClueStory", "사연과 가격, 도구 설명 보기", function() if showHelp then showHelp() end end)
+figma.storyButton = makeButton(gui, "ClueStory", "사연과 가격 안내 보기", function() if showHelp then showHelp() end end)
 figma.storyButton.Position = UDim2.fromOffset(14, 141)
 figma.storyButton.Size = UDim2.fromOffset(99, 44)
 figma.storyButton.BackgroundTransparency = 1
@@ -806,14 +828,20 @@ customerBubble.ZIndex = 10
 rounded(customerBubble)
 local feedback, feedbackText, syncFeedbackVisibility, resizeFeedback
 figma.canShowToolHint = function(node)
-	return figma.mode and stage.Visible and state and state.phase == "inspect" and not selectedClue
+	return stage.Visible and state and state.phase == "inspect" and not selectedClue
 		and not helpReading and not pending and not recovering and statusMessage == ""
 		and not (feedback and feedback.Visible) and node.Parent and node.Visible and node.Active and node.Selectable
 		and node:IsDescendantOf(stage) and true or false
 end
 local function compactClueHeader()
-	if not viewportMeasure or not state or state.phase ~= "inspect" or not stage.Visible then return nil end
+	if not viewportMeasure or not state or not stage.Visible then return nil end
 	local size = viewportMeasure.AbsoluteSize
+	local trade = state.phase == "negotiate" or state.phase == "counter"
+	if trade and size.X >= 565 and size.Y >= 260 then
+		local left = math.floor(size.X * 0.72)
+		return left, math.max(1, size.X - left - 70)
+	end
+	if state.phase ~= "inspect" then return nil end
 	-- On wide screens keep every notice beside the customer's central face,
 	-- including requests and recovery, while retaining its independent scroll.
 	if size.X >= 900 and size.Y > 500 then
@@ -828,6 +856,12 @@ end
 updateHeaderNotice = function()
 	if feedback and (not stage.Visible or pending or recovering) then feedback.Visible = false end
 	recoveryNotice.Visible = stage.Visible and recovering
+	if recovering then
+		local reconnect = type(recoveryDetail) == "string" and string.find(recoveryDetail, "다시 접속", 1, true)
+		local trade = state and (state.phase == "negotiate" or state.phase == "counter")
+		recoveryNotice.TextSize = 12
+		recoveryNotice.Text = reconnect and "다시 접속해 주세요" or (trade and "연결 확인 중\n거래 결과 확인" or "진행 확인 중")
+	end
 	help.Visible = stage.Visible and state ~= nil and (state.phase == "inspect" or (customerStory ~= nil and (state.phase == "negotiate" or state.phase == "counter"))) and not pending and not recovering
 	if help.Visible and not helpReading then
 		local trading = state.phase ~= "inspect"
@@ -846,7 +880,7 @@ updateHeaderNotice = function()
 	local hintCenter = help.Visible and 21 or 48
 	local compactLeft, compactWidth
 	if compactClueHeader then compactLeft, compactWidth = compactClueHeader() end
-	if compactLeft and viewportMeasure.AbsoluteSize.Y > 500 then
+	if compactLeft and (viewportMeasure.AbsoluteSize.Y > 500 or (state and (state.phase == "negotiate" or state.phase == "counter"))) then
 		recoveryNotice.Position = UDim2.new(0, compactLeft, 0, 12)
 		recoveryNotice.Size = UDim2.new(0, compactWidth, 0, 44)
 	else
@@ -918,24 +952,27 @@ updateHeaderNotice = function()
 	local compactGreeting = state and state.phase == "inspect" and statusMessage == "" and not pending and not recovering
 	local maxHintWidth = compactGreeting and 360 or 10000
 	if scrollHintLimit.MaxSize.X ~= maxHintWidth then scrollHintLimit.MaxSize = Vector2.new(maxHintWidth, 10000) end
-	local noticeText = pending and "처리하고 있어요. 잠시 기다려 주세요."
+	local tradePending = state and (state.phase == "negotiate" or state.phase == "counter")
+	local noticeText = pending and (tradePending and "거래 처리 중" or "처리하고 있어요. 잠시 기다려 주세요.")
 		or (statusMessage ~= "" and statusMessage or (state and state.phase == "inspect"
 			and (compactLeft and "화면 옆을 밀어 더 봐요" or "이거 봐 주실래요?") or "옆 여백을 밀어 더 봐요"))
-	local gamepad = isGamepadInput(UserInputService:GetLastInputType())
+	local lastInput = UserInputService:GetLastInputType()
+	local gamepad = isGamepadInput(lastInput)
+	local touchInput = tostring(lastInput):match("Touch$") ~= nil
 	local selected = GuiService.SelectedObject
 	local ownSelection = selected and (selected == close or selected == help or (figma and selected == figma.storyButton) or selected == helpPanel or selected == recoveryNotice
 		or selected == stage or selected == preview or selected:IsDescendantOf(stage))
-	keyboardGuide.Visible = stage.Visible and state ~= nil and (pending or recovering or ownSelection) and true or false
-	keyboardGuide.Text = rotationMode and rotationMode:isActive() and (gamepad and "A/B: 끝내기" or "I 위, K 아래, J 왼쪽, L 오른쪽\nEsc/Enter: 끝내기")
-		or preview and GuiService.SelectedObject == preview and (gamepad and "A: 돌리기" or "Enter: 돌리기")
-		or not GuiService.GuiNavigationEnabled and ((pending or recovering) and "선택 불가, 처리 중" or "선택 불가, 터치/마우스")
-		or (recovering and "F6: 안내/닫기 선택 시도/해제" or (pending and "F6: 닫기 선택 시도/해제" or "F6: 선택 시도/해제"))
+	keyboardGuide.Visible = stage.Visible and state ~= nil and not touchInput and not pending and not recovering
+		and GuiService.GuiNavigationEnabled and selected == preview and preview ~= nil
+	keyboardGuide.Text = rotationMode and rotationMode:isActive() and (gamepad and "A/B: 끝내기" or "IJKL · Esc")
+		or (gamepad and "A: 돌리기" or "Enter: 돌리기")
 	if scrollHintText.Text ~= noticeText then
 		scrollHintText.Text = noticeText
 		scrollHint.CanvasPosition = Vector2.zero
 	end
 	scrollHint.Visible = stage.Visible and not recovering and not (feedback and feedback.Visible)
-		and (pending or statusMessage ~= "" or (state and state.phase == "inspect" and not compactLeft) or (not showFigma and stage.CanvasSize.Y.Offset > stage.AbsoluteSize.Y))
+		and (pending or statusMessage ~= "" or (state and state.phase == "inspect" and not compactLeft)
+			or (not showFigma and (not compactLeft or (state and state.phase == "inspect")) and stage.CanvasSize.Y.Offset > stage.AbsoluteSize.Y))
 	if resizeFeedback then resizeFeedback() end
 	if figma and figma.refreshToolHint then figma.refreshToolHint() end
 end
@@ -969,10 +1006,11 @@ rounded(speech)
 speech.TextSize = 16
 recoveryNotice.Activated:Connect(function()
 	if recovering and stage.Visible then
-		if figma and figma.mode and helpReading then if dismissHelp then dismissHelp() end return end
+		local trade = state and (state.phase == "negotiate" or state.phase == "counter")
+		if ((figma and figma.mode) or trade) and helpReading then if dismissHelp then dismissHelp() end return end
 		if dismissHelp then dismissHelp() end
 		speech.Text = recoveryDetail
-		if figma and figma.mode then
+		if (figma and figma.mode) or trade then
 			helpPanelText.Text = "아래로 밀어 더 보기\n" .. recoveryDetail
 			helpPanel.CanvasPosition = Vector2.zero
 			helpReading, helpPanel.Visible = true, true
@@ -1023,14 +1061,8 @@ showHelp = function()
 	if stopDrag then stopDrag() end
 	local prices = Rules.priceInfo(state)
 	helpReading = true
-	helpText = "아래로 밀어 더 보기\n손님 희망가\n표시 공개 " .. string.format("%+d", prices.mark) .. "코인\n"
-		.. "자국 공개 " .. string.format("%+d", prices.repair) .. "코인\n"
-		.. "감정 중 다시 눌러 공개를 취소해요. 점수는 가격에 영향이 없어요.\n"
-		.. "도구: 돋보기는 물건, 이름표는 표시, 렌치는 자국, 동전은 가격이에요. 빈 원은 아직 못 찾음, 체크는 찾음이에요.\n"
-		.. "표시 " .. ((state.discovered and state.discovered.mark) and "찾음" or "아직 못 찾음")
-		.. ", 자국 " .. ((state.discovered and state.discovered.repair) and "찾음" or "아직 못 찾음") .. "\n\n"
-		.. (customerStory and ("손님 이야기\n" .. customerStory.text .. "\n\n") or "")
-		.. "F6: 선택 시작/해제. 물건 선택 후 Enter: 돌리기. I 위, K 아래, J 왼쪽, L 오른쪽. Esc 또는 Enter: 끝내기."
+	helpText = "표시 공개 " .. string.format("%+d", prices.mark) .. "코인 · 자국 공개 " .. string.format("%+d", prices.repair) .. "코인\n다시 눌러 공개를 취소해요.\n연결이 끊기면 진행을 확인해요."
+		.. (customerStory and ("\n\n손님: " .. customerStory.text) or "")
 	if state.phase ~= "inspect" then helpText = "손님: " .. customerStory.text end
 	helpPanelText.Text = helpText
 	if resizeHelpPanel then resizeHelpPanel() end
@@ -1179,6 +1211,49 @@ end
 local counterWatch = watchModel:Clone()
 counterWatch.Name = "PersonalPocketWatch"
 counterWatch:PivotTo(CFrame.new(0, 4.25, -9))
+-- A local, noninteractive trade view is independent of the rotated appraisal model.
+do
+	figma.tradePreview = Instance.new("ViewportFrame")
+	figma.tradePreview.Name = "TradeItemPreview"
+	figma.tradePreview.AnchorPoint = Vector2.new(0.5, 0.5)
+	figma.tradePreview.BackgroundTransparency = 1
+	figma.tradePreview.Active = false
+	figma.tradePreview.Selectable = false
+	figma.tradePreview.Visible = false
+	figma.tradePreview.ZIndex = 2
+	figma.tradePreview.Parent = gui
+	figma.tradeCamera = Instance.new("Camera")
+	figma.tradeCamera.FieldOfView = 48
+	figma.tradeCamera.Parent = figma.tradePreview
+	figma.tradePreview.CurrentCamera = figma.tradeCamera
+	figma.tradeMusic = musicModel:Clone()
+	figma.tradeWatch = watchModel:Clone()
+	figma.canTradePreview = function()
+		local size = viewportMeasure and viewportMeasure.AbsoluteSize
+		return size and size.X >= 565 and size.Y >= 260 or false
+	end
+	figma.updateTradePreview = function()
+		local phase = state and state.phase
+		local visible = stage.Visible and figma.canTradePreview() and (phase == "negotiate" or phase == "counter")
+		figma.tradePreview.Visible = not not visible
+		figma.tradeMusic.Parent = visible and not isWatch(state) and figma.tradePreview or nil
+		figma.tradeWatch.Parent = visible and isWatch(state) and figma.tradePreview or nil
+		if visible then
+			local selected = isWatch(state) and figma.tradeWatch or figma.tradeMusic
+			local discovered = state.discovered or {}
+			for index = 1, isWatch(state) and 5 or 3 do
+				local mark = selected:FindFirstChild((isWatch(state) and "Star" or "Mark") .. index, true)
+				if mark then mark.Transparency = discovered.mark and 0 or 1 end
+			end
+			for index = 1, 3 do
+				local mark = selected:FindFirstChild("RepairMark" .. index, true)
+				if mark then mark.Transparency = discovered.repair and 0 or 1 end
+			end
+			local box = selected:GetBoundingBox()
+			figma.tradeCamera.CFrame = CFrame.lookAt(box.Position + Vector3.new(0, 4.5, 7).Unit * 6.3, box.Position)
+		end
+	end
+end
 local requestDisplayRefresh
 local counterMusicBox, counterAdded, counterRemoving
 local counterOriginal = {}
@@ -1535,7 +1610,8 @@ local function setOpen(open)
 	if not open and GuiService.SelectedObject and (GuiService.SelectedObject == close or GuiService.SelectedObject == help or (figma and GuiService.SelectedObject == figma.storyButton) or GuiService.SelectedObject == recoveryNotice or GuiService.SelectedObject == preview or GuiService.SelectedObject == helpPanel or GuiService.SelectedObject:IsDescendantOf(helpPanel) or GuiService.SelectedObject:IsDescendantOf(stage)) then
 		GuiService.SelectedObject = nil
 	end
-	updateCounter(isWatch(state), open and state and state.phase == "inspect", state and state.phase == "closed")
+	updateCounter(isWatch(state), open and state and (state.phase == "inspect" or (figma and figma.canTradePreview and figma.canTradePreview() and (state.phase == "negotiate" or state.phase == "counter"))), state and state.phase == "closed")
+	if figma and figma.updateTradePreview then figma.updateTradePreview() end
 	if open then
 		stage.CanvasPosition = Vector2.zero
 		if helpPanel then helpPanel.CanvasPosition = Vector2.zero end
@@ -1634,6 +1710,19 @@ viewportMeasure.BackgroundTransparency = 1
 viewportMeasure.BorderSizePixel = 0
 viewportMeasure.Active = false
 viewportMeasure.Parent = gui
+figma.layoutTradePreview = function()
+	local size = viewportMeasure.AbsoluteSize
+	local x, y, width, height = Layout.tradePreview(size.X, size.Y)
+	figma.tradePreview.Position = UDim2.fromOffset(x, y)
+	figma.tradePreview.Size = UDim2.fromOffset(width, height)
+	if state then
+		local trade = state.phase == "negotiate" or state.phase == "counter"
+		updateCounter(isWatch(state), stage.Visible and (state.phase == "inspect" or (trade and figma.canTradePreview())), state.phase == "closed")
+		figma.updateTradePreview()
+	end
+end
+viewportMeasure:GetPropertyChangedSignal("AbsoluteSize"):Connect(figma.layoutTradePreview)
+figma.layoutTradePreview()
 figma.layoutEntryNotice = function()
 	local size = viewportMeasure.AbsoluteSize
 	local left = size.X >= 320 and size.X <= 800 and size.Y <= 500 and size.X > size.Y
@@ -2000,7 +2089,7 @@ reflow = function()
 				if face and not node:GetAttribute("AnswerClue") then
 					face.AnchorPoint = Vector2.new(0.5, 0.5)
 					face.Position = UDim2.fromScale(0.5, 0.5)
-					face.Size = UDim2.fromOffset(32, 32)
+					face.Size = UDim2.fromOffset(node:GetAttribute("PriceEffect") and 40 or 32, 32)
 				end
 			end
 		end
@@ -2065,6 +2154,7 @@ reflow = function()
 	speech.Size = UDim2.fromOffset(speechWidth, speechHeight)
 	decline.Position = UDim2.fromOffset(declineX, positions.controlsTop)
 	decline.Size = UDim2.fromOffset(declineWidth, 44)
+	found.AnchorPoint = Vector2.new(1, 0)
 	found.Position = UDim2.new(1, -14, 0, foundY)
 	found.Size = UDim2.fromOffset(foundWidth, foundHeight)
 	-- Keep a usable preview even when the viewport is short; the rest scrolls.
@@ -2105,6 +2195,29 @@ reflow = function()
 				end
 			end
 		end
+	end
+	local safe = viewportMeasure and viewportMeasure.AbsoluteSize
+	if safe and state and (state.phase == "negotiate" or state.phase == "counter") and safe.X >= 565 and safe.Y >= 260 then
+		local railWidth = math.clamp(math.floor(width * 0.30), 150, 190)
+		local heightForSpeech = math.max(44, math.ceil(TextService:GetTextSize(speech.Text, speech.TextSize, speech.Font,
+			Vector2.new(railWidth - 12, 10000)).Y) + 12)
+		local railPurseHeight = math.max(42, math.ceil(TextService:GetTextSize(purse.Text, purse.TextSize, purse.Font,
+			Vector2.new(railWidth - 12, 10000)).Y) + 12)
+		local count = 0
+		for _, node in actions:GetChildren() do if node:IsA("TextButton") and node.Visible ~= false then count += 1 end end
+		local rail = Layout.tradeRail(width, height, heightForSpeech, count, helpReading, railPurseHeight)
+		positions.speechTop, positions.actionsTop, positions.actionsHeight = rail.speechTop, rail.actionsTop, rail.actionsHeight
+		positions.controlsTop, positions.purseTop, positions.canvasHeight = rail.declineTop, rail.purseTop, rail.canvasHeight
+		speech.Position, speech.Size = UDim2.fromOffset(rail.left + rail.width / 2, rail.speechTop), UDim2.fromOffset(rail.width, heightForSpeech)
+		purse.Position, purse.Size = UDim2.fromOffset(width - 14, rail.purseTop), UDim2.fromOffset(rail.width, railPurseHeight)
+		decline.Position, decline.Size = UDim2.fromOffset(14, rail.declineTop), UDim2.fromOffset(88, 44)
+		found.AnchorPoint = Vector2.new(0, 0)
+		found.Position = UDim2.fromOffset(14, rail.declineTop + 52)
+		found.Size = UDim2.fromOffset(math.min(150, math.max(88, rail.left - 30)), 50)
+		positions.canvasHeight = math.max(positions.canvasHeight, rail.declineTop + 114)
+		actions.Position, actions.Size = UDim2.fromOffset(rail.left + rail.width / 2, rail.actionsTop), UDim2.fromOffset(rail.width, rail.actionsHeight)
+		layout.FillDirection = Enum.FillDirection.Vertical
+		for _, node in actions:GetChildren() do if node:IsA("TextButton") then node.Size = UDim2.new(1, 0, 0, 44) end end
 	end
 	stage.CanvasSize = UDim2.fromOffset(0, positions.canvasHeight)
 	updateHeaderNotice()
@@ -2324,6 +2437,7 @@ setInteractive = function()
 	if (pending or recovering) and arrival:isActive() then arrival:finish(false) end
 	updateDisplay()
 	local enabled = not pending and not recovering
+	local uncertainTrade = not enabled and state and (state.phase == "negotiate" or state.phase == "counter")
 	start.Text = arrival:isActive() and "바로 도착" or "물건 살펴보기"
 	intro.Text = pending and "처리하고 있어요. 잠시 기다려 주세요." or (recovering and recoveryDetail or (arrival:isActive() and "손님이 들어오고 있어요." or (state and state.phase == "waiting" and arrivalMessage or "진행 중인 거래를 살펴보세요.")))
 	if not enabled then stopDrag() if rotationMode then rotationMode:blur() end end
@@ -2351,6 +2465,10 @@ setInteractive = function()
 		if stage.Visible and keyboardEntry then keyboardEntry:transfer(selected, close) end
 		GuiService.SelectedObject = stage.Visible and close or nil
 	end
+	-- Transfer selection before hiding the row so engine focus is not discarded.
+	if speech then speech.Visible = not uncertainTrade end
+	if purse then purse.Visible = not uncertainTrade end
+	if actions then actions.Visible = not uncertainTrade end
 	if inspectPrompt then inspectPrompt.Enabled = enabled and not stage.Visible and not arrival:isActive() end
 	updateHeaderNotice()
 	selected = GuiService.SelectedObject
@@ -2626,14 +2744,15 @@ invoke = function(action, value)
 	elseif (not samePhase or changedPriceContext) and state and (state.phase == "negotiate" or state.phase == "counter") then
 		local prices = Rules.priceInfo(state)
 		local shared = (state.disclosed.mark and ("표시 " .. string.format("%+d", prices.mark)) or "") .. (state.disclosed.mark and state.disclosed.repair and ", " or "") .. (state.disclosed.repair and ("수선 " .. string.format("%+d", prices.repair)) or "")
-		speech.Text ..= "\n공개 근거: " .. (shared ~= "" and shared or "없음") .. " · 손님 희망 " .. prices.expected .. "코인. 감정 점수는 가격에 영향이 없어요."
+		speech.Text = (not result.ok and result.message and (result.message .. "\n") or "")
+			.. "희망 " .. prices.expected .. " · 잔액 " .. tostring(state.money or "확인 중") .. "코인\n공개 " .. (shared ~= "" and shared or "없음")
 		if state.phase == "negotiate" then
-			speech.Text ..= "\n내가 살 가격을 제안해요. 손님이 받아들이면 그 가격에 사요."
+			speech.Text ..= "\n제안가에 살 수 있어요."
 		else
 			if state.money < state.counter then
-				speech.Text ..= "\n역제안은 " .. state.counter .. "코인이에요. 가진 돈이 부족해 살 수 없어요."
+				speech.Text ..= "\n역제안 " .. state.counter .. "코인 · 잔액 부족"
 			else
-				speech.Text ..= "\n역제안을 받아들이면 " .. state.counter .. "코인에 살 수 있어요."
+				speech.Text ..= "\n역제안 " .. state.counter .. "코인"
 			end
 		end
 	end
@@ -2727,7 +2846,13 @@ local function button(name, text, callback, accent)
 		local label = ({MarkTool = "표시", RepairTool = "자국", Negotiate = "가격"})[name]
 		if label then
 			local key = name == "MarkTool" and "mark" or name == "RepairTool" and "repair" or nil
-			if key then label ..= "\n" .. (not state.discovered[key] and "찾기" or state.disclosed[key] and "취소" or "공개") end
+			if key then
+				label ..= "\n" .. (not state.discovered[key] and "찾기" or state.disclosed[key] and "취소" or "공개")
+				local effect = Rules.priceInfo(state)[key]
+				node:SetAttribute("PriceEffect", effect)
+				node:SetAttribute("ToolHintText", text)
+				node.Text = text .. " · " .. string.format("%+d", effect) .. "코인"
+			end
 			compactVisual(node, label, accent)
 		end
 	end
@@ -2765,7 +2890,8 @@ render = function()
 		decline.Visible = state.phase == "inspect" or state.phase == "negotiate" or state.phase == "counter"
 	decline.Text = selectedClue and "← 도구" or "안 살래요"
 	local watch = isWatch(state)
-	updateCounter(watch, stage.Visible and state.phase == "inspect", state.phase == "closed")
+	updateCounter(watch, stage.Visible and (state.phase == "inspect" or (figma and figma.canTradePreview and figma.canTradePreview() and (state.phase == "negotiate" or state.phase == "counter"))), state.phase == "closed")
+	if figma and figma.updateTradePreview then figma.updateTradePreview() end
 	model = watch and watchModel or musicModel
 	if watch then
 		musicModel.Parent = nil
@@ -2816,10 +2942,7 @@ render = function()
 				compactAnswer(choice, selectedClue == "mark" and not watch)
 			end
 		else
-			tip.Text = (watch and "오래된 회중시계" or "오르골") .. "\n밀어서 돌려봐요. 점수는 가격에 영향이 없어요."
-			local prices = Rules.priceInfo(state)
-			if state.discovered.repair then tip.Text = "자국 공개: 희망 가격 " .. string.format("%+d", prices.repair) .. "코인\n" .. tip.Text end
-			if state.discovered.mark then tip.Text = "표시 공개: 희망 가격 " .. string.format("%+d", prices.mark) .. "코인\n" .. tip.Text end
+			tip.Text = "물건을 돌려 살펴봐요."
 			local summary = discoverySummary(state)
 			if summary ~= "" then tip.Text = summary .. "\n" .. tip.Text end
 			local function clue(key, name, initial, share)

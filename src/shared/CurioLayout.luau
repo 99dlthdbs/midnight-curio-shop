@@ -1,5 +1,23 @@
 local Layout = {}
 Layout.headerHeight = 60
+
+-- Keep the center of a landscape trade visible for the customer and item.
+function Layout.tradeRail(width, height, speechHeight, buttonCount, helpOpen, purseHeight)
+	local railWidth = math.clamp(math.floor(width * 0.30), 150, 190)
+	local left = width - 14 - railWidth
+	local speechTop = 8
+	local actionsTop = speechTop + speechHeight + 8
+	local actionsHeight = buttonCount * 44 + math.max(0, buttonCount - 1) * 8
+	local purseTop = actionsTop + actionsHeight + 8
+	local declineTop = helpOpen and 132 or 8
+	return {left = left, width = railWidth, speechTop = speechTop, actionsTop = actionsTop,
+		actionsHeight = actionsHeight, purseTop = purseTop, declineTop = declineTop,
+		canvasHeight = math.max(height, purseTop + purseHeight + 12, declineTop + 56)}
+end
+
+function Layout.tradePreview(width, height)
+	return width / 2, height * 0.725, math.min(300, width * 0.32), math.min(220, height * 0.45)
+end
 -- At 560px, each of three 0.31-wide answer targets in the 44% column
 -- remains at least 70px wide, including the music-box symbol pattern.
 Layout.landscapeMinWidth = 560

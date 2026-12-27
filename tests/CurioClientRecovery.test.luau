@@ -573,18 +573,17 @@ scenario(function(action)
     return {ok = false, state = {phase = "counter", counter = 333, money = 320, disclosed = {mark = false, repair = false}}, message = "가진 돈이 부족해요."}
 end, [[
     invoke("get")
-    assert(string.find(speech.Text, "손님의 역제안을 살펴보세요", 1, true))
-    assert(string.find(speech.Text, "역제안은 333코인이에요. 가진 돈이 부족해 살 수 없어요", 1, true))
+    assert(string.find(speech.Text, "역제안 333코인 · 잔액 부족", 1, true))
     invoke("counterAccept")
     assert(statusMessage == "가진 돈이 부족해요.")
-    assert(string.find(speech.Text, "가진 돈이 부족해 살 수 없어요", 1, true))
+    assert(string.find(speech.Text, "잔액 부족", 1, true))
 ]])
 scenario(function()
     return {ok = true, state = negotiating, message = "손님의 오르골을 살펴보세요."}
 end, [[
     invoke("get")
-    assert(string.find(speech.Text, "손님에게 가격을 제안해 보세요", 1, true))
-    assert(string.find(speech.Text, "손님 희망 350코인", 1, true))
+    assert(string.find(speech.Text, "제안가에 살 수 있어요", 1, true))
+    assert(string.find(speech.Text, "희망 350", 1, true))
     assert(not string.find(speech.Text, "오르골을 살펴보세요", 1, true))
 ]])
 scenario(function(action, count)
@@ -596,11 +595,11 @@ end, [[
     invoke("get")
     invoke("offer", 320)
     assert(string.find(speech.Text, "상태가 변경되어", 1, true))
-    assert(string.find(speech.Text, "역제안을 받아들이면 333코인에 살 수 있어요", 1, true))
+    assert(string.find(speech.Text, "역제안 333코인", 1, true))
     invoke("counterAccept")
     advance(2)
-    assert(not recovering and string.find(speech.Text, "손님 희망 370코인", 1, true))
-    assert(string.find(speech.Text, "역제안을 받아들이면 352코인에 살 수 있어요", 1, true))
+    assert(not recovering and string.find(speech.Text, "희망 370", 1, true))
+    assert(string.find(speech.Text, "역제안 352코인", 1, true))
     assert(not string.find(speech.Text, "333코인", 1, true))
 ]])
 scenario(function(action)
@@ -612,10 +611,10 @@ end, [[
     invoke("get")
     assert(string.find(speech.Text, "찾은 단서를 손님에게 알려주면", 1, true))
     invoke("negotiate")
-    assert(string.find(speech.Text, "손님 희망 350코인", 1, true))
-    assert(string.find(speech.Text, "내가 살 가격을 제안해요", 1, true))
+    assert(string.find(speech.Text, "희망 350", 1, true))
+    assert(string.find(speech.Text, "제안가에 살 수 있어요", 1, true))
     invoke("offer", 320)
-    assert(string.find(speech.Text, "역제안을 받아들이면 333코인에 살 수 있어요", 1, true))
+    assert(string.find(speech.Text, "역제안 333코인", 1, true))
     invoke("counterAccept")
     assert(speech.Text == "333코인에 오르골을 샀어요!")
 ]])
@@ -971,13 +970,16 @@ luau.load(noticeCode .. [[
     end
     assert(feedback.Size.X.Offset == -178 and scrollHint.Size.X.Offset == -178)
     assert(110 + 320 + feedback.Size.X.Offset <= 320 - 58, "discovery feedback must not overlap help")
-    assert(not keyboardGuide.Visible and keyboardGuide.Text == "F6: 선택 시도/해제")
+    assert(not keyboardGuide.Visible)
     preview = {} GuiService.SelectedObject = preview
     updateHeaderNotice()
     assert(keyboardGuide.Visible and keyboardGuide.Text == "Enter: 돌리기")
     rotationMode = {isActive = function() return true end}
     updateHeaderNotice()
-    assert(keyboardGuide.Text:find("I 위, K 아래, J 왼쪽, L 오른쪽", 1, true))
+    assert(keyboardGuide.Text == "IJKL · Esc")
+    UserInputService.GetLastInputType = function() return "Touch" end
+    updateHeaderNotice()
+    assert(not keyboardGuide.Visible, "touch does not show PC key guidance")
     UserInputService.GetLastInputType = function() return "Gamepad1" end
     updateHeaderNotice()
     assert(keyboardGuide.Text == "A/B: 끝내기")
@@ -988,17 +990,17 @@ luau.load(noticeCode .. [[
     UserInputService.GetLastInputType = function() return "Keyboard" end
     GuiService.GuiNavigationEnabled = false
     updateHeaderNotice()
-    assert(keyboardGuide.Text == "선택 불가, 터치/마우스")
+    assert(not keyboardGuide.Visible)
     GuiService.GuiNavigationEnabled = true
     pending = true
     feedback.Visible = true
     updateHeaderNotice()
     assert(not feedback.Visible and scrollHint.Visible and string.find(scrollHintText.Text, "처리하고 있어요", 1, true))
     assert(not help.Visible and feedback.Size.X.Offset == -124)
-    assert(keyboardGuide.Visible and keyboardGuide.Text == "F6: 닫기 선택 시도/해제")
+    assert(not keyboardGuide.Visible)
     GuiService.GuiNavigationEnabled = false
     updateHeaderNotice()
-    assert(keyboardGuide.Text == "선택 불가, 처리 중" and string.find(scrollHintText.Text, "처리하고 있어요", 1, true))
+    assert(not keyboardGuide.Visible and string.find(scrollHintText.Text, "처리하고 있어요", 1, true))
     GuiService.GuiNavigationEnabled = true
     pending = false
     statusMessage = "다시 제안해 봐요."
@@ -1012,7 +1014,7 @@ luau.load(noticeCode .. [[
     assert(scrollHintText.Text == statusMessage and scrollHint.CanvasPosition == 0)
     feedback.Visible = true
     updateHeaderNotice()
-    assert(feedback.Visible and not scrollHint.Visible and not keyboardGuide.Visible and keyboardGuide.Text == "F6: 선택 시도/해제")
+    assert(feedback.Visible and not scrollHint.Visible and not keyboardGuide.Visible)
     assert(scrollHintLimit.MaxSize.X == 10000, "status messages must not be width limited")
     -- A short stage can show the disclosure row with the tip above the viewport.
     -- The fixed price help remains available even while discovery feedback is shown.
@@ -1043,15 +1045,15 @@ luau.load(noticeCode .. [[
     updateHeaderNotice()
     GuiService.GuiNavigationEnabled = false
     updateHeaderNotice()
-    assert(feedback.Visible and keyboardGuide.Text == "선택 불가, 터치/마우스")
+    assert(feedback.Visible and not keyboardGuide.Visible)
     recovering = true
     feedback.Visible = true
     updateHeaderNotice()
     assert(not feedback.Visible and recoveryNotice.Visible and not scrollHint.Visible)
-    assert(keyboardGuide.Visible and keyboardGuide.Text == "선택 불가, 처리 중")
+    assert(not keyboardGuide.Visible)
     GuiService.GuiNavigationEnabled = true
     updateHeaderNotice()
-    assert(keyboardGuide.Visible and keyboardGuide.Text == "F6: 안내/닫기 선택 시도/해제")
+    assert(not keyboardGuide.Visible)
     stage.Visible = false
     updateHeaderNotice()
     assert(not recoveryNotice.Visible and not scrollHint.Visible and not keyboardGuide.Visible)
@@ -1098,6 +1100,31 @@ do
     assert(stage.CanvasPosition.Y == 250 and selected.SelectedObject == pane and transfers == 1)
     handler()
     assert(not pane.Visible and not reading() and stage.CanvasPosition.Y == 250, "recovery detail toggles without moving the scene")
+end
+
+-- Trade recovery details remain available even while stale price text is hidden.
+for _, phase in {"negotiate", "counter"} do
+    local recoveryEnd = assert(source:find("\nlocal helpText", clickStart, true))
+    local handler, setReading
+    local notice = {Activated = {Connect = function(_, fn) handler = fn end}}
+    local pane = {Visible = false, Selectable = true}
+    local stage = {Visible = true, CanvasPosition = {Y = 17}}
+    local selected = {SelectedObject = notice}
+    local env = {state = {phase = phase}, recoveryNotice = notice, recovering = true,
+        recoveryDetail = "응답이 늦어요. 다시 접속해 주세요.", speech = {Visible = false}, stage = stage,
+        figma = {mode = false}, helpPanel = pane, helpPanelText = {}, GuiService = selected,
+        Vector2 = {zero = {X = 0, Y = 0}}, keyboardEntry = {transfer = function(_, from, to) assert(from == notice and to == pane) end},
+        dismissHelp = function() if setReading then setReading(false) end pane.Visible = false end,
+        reflow = function() end, updateHeaderNotice = function() end}
+    local reading
+    reading, setReading = luau.load(source:sub(clickStart, recoveryEnd - 1) .. [[
+        return function() return helpReading end, function(value) helpReading = value end
+    ]], {environment = env})()
+    handler()
+    assert(pane.Visible and reading() and env.helpPanelText.Text:find(env.recoveryDetail, 1, true))
+    assert(selected.SelectedObject == pane and stage.CanvasPosition.Y == 17 and not env.speech.Visible)
+    handler()
+    assert(not pane.Visible and not reading())
 end
 
 local helpStart = assert(source:find("local helpText\n", 1, true))
@@ -1395,8 +1422,8 @@ showHelp()
 assert(helpEnv.speech.Text == "원래 대사" and helpEnv.helpPanel.Visible)
 assert(helpEnv.helpPanelText.Text:find("표시 공개 +20코인", 1, true))
 assert(helpEnv.helpPanelText.Text:find("자국 공개 -20코인", 1, true))
-assert(helpEnv.helpPanelText.Text:find("취소", 1, true) and helpEnv.helpPanelText.Text:find("점수는 가격에 영향이 없어요", 1, true))
-assert(helpEnv.helpPanelText.Text:find("I 위, K 아래, J 왼쪽, L 오른쪽", 1, true))
+assert(helpEnv.helpPanelText.Text:find("취소", 1, true) and helpEnv.helpPanelText.Text:find("진행을 확인", 1, true))
+assert(not helpEnv.helpPanelText.Text:find("F6", 1, true))
 assert(helpFocus == 0)
 assert(helpFace.Text == "닫기")
 assert(not helpIcon.Visible and helpCloseIcon.Visible, "close uses a distinct icon")
