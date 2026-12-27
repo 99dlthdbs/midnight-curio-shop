@@ -47,4 +47,19 @@ for _, width in {565,677} do
  local headerLeft=math.floor(width*0.72)
  assert(headerLeft>=width*0.65 and width-70<width-58,'status and recovery notices stay beside the face and help button')
 end
+do
+ local width=1280
+ local stage={AbsoluteSize={X=width,Y=600},AbsolutePosition={X=0},CanvasPosition={Y=0}}
+ local buttons={{Text='가격 선택',Visible=true,TextSize=14,Font='font',IsA=function(_,k) return k=='TextButton' end,GetAttribute=function() return nil end}}
+ local env={stage=stage,viewportMeasure={AbsoluteSize={X=width,Y=660}},Layout=Layout,helpReading=false,
+  state={phase='counter',itemId='musicBox',discovered={mark=false,repair=false}},
+  helpPanel={AbsoluteSize={X=160},AbsolutePosition={X=12}},purse=node('잔액'),speech=node('희망 350'),
+  tip=node(),decline=node(),found=node(),preview=node(),actions={GetChildren=function() return buttons end},layout={},
+  updateHeaderNotice=function() end,TextService={GetTextSize=function() return {Y=18} end},
+  Vector2={new=function(x,y) return {X=x,Y=y} end},UDim2={new=dim,fromOffset=function(x,y) return dim(0,x,0,y) end},
+  Enum={FillDirection={Vertical='vertical',Horizontal='horizontal'}}}
+ env.preview.Visible=false
+ luau.load(source:sub(first,last-1)..'\nreturn reflow',{environment=env})()()
+ assert(env.speech.Size.X.Offset==500 and env.layout.FillDirection=='horizontal','PC retains its existing layout')
+end
 print('CurioTradeRail: 565 and 677 trade geometry and 44px actions passed with doubles')
