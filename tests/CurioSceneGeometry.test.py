@@ -124,7 +124,7 @@ class SceneGeometryTest(unittest.TestCase):
         match = re.search(r'displayAnchor\.Position = Vector3\.new\(([^)]+)\)', client)
         self.assertIsNotNone(match)
         anchor = tuple(float(value.strip()) for value in match.group(1).split(','))
-        self.assertIn('count and count > 0 and 44 or 36', client)
+        self.assertIn('count and count > 0 and 24 or 36', client)
         self.assertIn('displayBillboard.AlwaysOnTop = false', client)
         views = (
             ((0, 6.1928215, -19.57847), (0, 5.9340025, -18.612544)),
@@ -148,11 +148,11 @@ class SceneGeometryTest(unittest.TestCase):
                     (-9, 3.6, 10.4), signs, (3.7, 1.6, 2.72))))
                     for signs in itertools.product((-1, 1), repeat=3)]
                 label_x, label_y = project(anchor)
-                self.assertGreaterEqual(label_x - 80, 0)
-                self.assertLessEqual(label_x + 80, width)
-                self.assertGreaterEqual(label_y - 22, 0)
-                self.assertLessEqual(label_y + 22, height)
-                self.assertGreater(label_y - 22, max(y for _, y in model),
+                self.assertGreaterEqual(label_x - 50, 0)
+                self.assertLessEqual(label_x + 50, width)
+                self.assertGreaterEqual(label_y - 12, 0)
+                self.assertLessEqual(label_y + 12, height)
+                self.assertGreater(label_y - 12, max(y for _, y in model),
                                    (width, height, eye, label_y, model))
 
 

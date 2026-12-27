@@ -814,8 +814,10 @@ local displayStart = assert(string.find(source, "local function displayCount()",
 local displayEnd = assert(string.find(source, "\nlocal displayRefreshQueued =", displayStart, true))
 local displayCode = string.sub(source, displayStart, displayEnd - 1)
 local displayEnv = {
-    displayLabel = {}, displayBillboard = {}, displayModel = {}, displayFolder = {}, purse = {},
+    displayLabel = {Font = "font"}, displayBillboard = {}, displayModel = {}, displayFolder = {}, purse = {},
     UDim2 = {fromOffset = function(x, y) return {x = x, y = y} end},
+    Vector2 = {new = function(x, y) return {X = x, Y = y} end},
+    TextService = {GetTextSize = function(_, text) return {X = string.find(text, "1000000000", 1, true) and 152 or 79} end},
 }
 luau.load(displayCode .. [[
     pending, recovering, displayConfirmed = false, false, false
@@ -829,11 +831,15 @@ luau.load(displayCode .. [[
     assert(displayBillboard.Size.y == 36 and purse.Text == "내 돈 900  ·  기록된 전시 수: 0  ·  감정 100점")
     state.displayed = 1
     updateDisplay()
-    assert(displayLabel.Text == "기록된 전시 수: 1\n전시품 모습은 예시예요" and displayModel.Parent == displayFolder)
-    assert(displayBillboard.Size.y == 44 and purse.Text == "내 돈 900  ·  기록된 전시 수: 1  ·  감정 100점")
+    assert(displayLabel.Text == "전시 수: 1 · 예시품" and displayModel.Parent == displayFolder)
+    assert(displayBillboard.Size.x == 100 and displayBillboard.Size.y == 24 and purse.Text == "내 돈 900  ·  기록된 전시 수: 1  ·  감정 100점")
     state.displayed = 2
     updateDisplay()
-    assert(displayLabel.Text == "기록된 전시 수: 2\n전시품 모습은 예시예요" and displayModel.Parent == displayFolder)
+    assert(displayLabel.Text == "전시 수: 2 · 예시품" and displayModel.Parent == displayFolder)
+    state.displayed = 1000000000
+    updateDisplay()
+    assert(displayLabel.Text == "전시 수: 1000000000 · 예시품" and displayModel.Parent == displayFolder)
+    assert(displayBillboard.Size.x == 160 and displayBillboard.Size.y == 24)
     pending = true
     updateDisplay()
     assert(displayLabel.Text == "전시 기록 확인 안 됨" and displayModel.Parent == nil)

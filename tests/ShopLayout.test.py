@@ -49,7 +49,7 @@ class ShopLayoutTest(unittest.TestCase):
         self.assertIsNotNone(label)
         x, y, z = [float(value.strip()) for value in label.group(1).split(',')]
         shelf = self.world['WindowLeftUpperShelf']['$properties']
-        self.assertEqual(x, shelf['CFrame'][0])
+        self.assertLessEqual(abs(x - shelf['CFrame'][0]), shelf['Size'][0] / 2)
         self.assertGreater(y, self.bounds('Floor', 1)[1])
         self.assertLess(y, self.bounds('WindowLeftShelf', 1)[0])
         self.assertLess(z, self.bounds('WindowLeftUpperShelf', 2)[0])

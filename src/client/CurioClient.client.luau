@@ -2162,7 +2162,7 @@ displayAnchor.CanCollide = false
 displayAnchor.CanTouch = false
 displayAnchor.CanQuery = false
 displayAnchor.Transparency = 1
-displayAnchor.Position = Vector3.new(-9, 0.1, 8.8)
+displayAnchor.Position = Vector3.new(-10, 1.6, 4.6)
 displayAnchor.Parent = displayFolder
 local displayBillboard = Instance.new("BillboardGui")
 displayBillboard.Name = "DisplayCount"
@@ -2176,9 +2176,10 @@ displayLabel.BackgroundTransparency = 0
 displayLabel.BackgroundColor3 = palette.cream
 displayLabel.TextSize = 14
 displayLabel.TextScaled = true
+displayLabel.TextWrapped = false
 do
 	local sizeLimit = Instance.new("UITextSizeConstraint")
-	sizeLimit.MinTextSize, sizeLimit.MaxTextSize = 12, 14
+	sizeLimit.MinTextSize, sizeLimit.MaxTextSize = 10, 14
 	sizeLimit.Parent = displayLabel
 end
 rounded(displayLabel)
@@ -2190,8 +2191,13 @@ end
 local function updateDisplay()
 	local count = displayCount()
 	local countText = count and ("기록된 전시 수: " .. count) or "전시 기록 확인 안 됨"
-	displayLabel.Text = count and count > 0 and (countText .. "\n전시품 모습은 예시예요") or countText
-	displayBillboard.Size = UDim2.fromOffset(160, count and count > 0 and 44 or 36)
+	displayLabel.Text = count and count > 0 and ("전시 수: " .. count .. " · 예시품") or countText
+	local labelWidth = 160
+	if count and count > 0 then
+		local textWidth = TextService:GetTextSize(displayLabel.Text, 14, displayLabel.Font, Vector2.new(10000, 1000)).X
+		labelWidth = math.clamp(math.ceil(textWidth) + 12, 100, 160)
+	end
+	displayBillboard.Size = UDim2.fromOffset(labelWidth, count and count > 0 and 24 or 36)
 	if displayModel then displayModel.Parent = count and count > 0 and displayFolder or nil end
 	if state then
 		purse.Text = "내 돈 " .. state.money .. "  ·  " .. countText .. "  ·  감정 " .. math.max(0, 100 - (state.appraisalMistakes or 0) * 10) .. "점"
