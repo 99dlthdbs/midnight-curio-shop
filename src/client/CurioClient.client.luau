@@ -42,7 +42,7 @@ local queueHelpFocus
 local displayConfirmed = false
 local arrivalMessage = "손님: 안녕하세요! 이 물건 좀 봐 주실래요?"
 local statusMessage, recoveryDetail, retainedSpeech = "", "", nil
--- Transient only: a confirmed customer story belongs to this inspect session.
+-- Transient only: a confirmed customer story belongs to this trade session.
 local customerStory
 local function recordSelectionScroll(node, retainPrior, guardScroll)
 	baselineGeneration = (baselineGeneration or 0) + 1
@@ -824,7 +824,13 @@ end
 updateHeaderNotice = function()
 	if feedback and (not stage.Visible or pending or recovering) then feedback.Visible = false end
 	recoveryNotice.Visible = stage.Visible and recovering
-	help.Visible = stage.Visible and state ~= nil and state.phase == "inspect" and not pending and not recovering
+	help.Visible = stage.Visible and state ~= nil and (state.phase == "inspect" or (customerStory ~= nil and (state.phase == "negotiate" or state.phase == "counter"))) and not pending and not recovering
+	if help.Visible and not helpReading then
+		local trading = state.phase ~= "inspect"
+		help.Text = trading and "손님 이야기 열기" or "가격과 손님 이야기"
+		local face = help.FindFirstChild and help:FindFirstChild("CompactFace")
+		if face then face.Text = "" end -- PR 28 supplies the story icon as native geometry.
+	end
 	local hintWidth = help.Visible and -178 or -124
 	local hintCenter = help.Visible and 21 or 48
 	local compactLeft, compactWidth
@@ -997,7 +1003,8 @@ dismissHelp = function(refocusSelection)
 	if queueHelpFocus then queueHelpFocus(focusTicket, false) end
 end
 showHelp = function()
-	if not stage.Visible or not state or state.phase ~= "inspect" or pending or recovering then return end
+	if not stage.Visible or not state or pending or recovering then return end
+	if state.phase ~= "inspect" and not (customerStory and (state.phase == "negotiate" or state.phase == "counter")) then return end
 	if helpReading then dismissHelp(true) return end
 	local focusTicket = captureHelpFocus and captureHelpFocus() or nil
 	if rotationMode then rotationMode:exit() end
@@ -1012,6 +1019,7 @@ showHelp = function()
 		.. ", 자국 " .. ((state.discovered and state.discovered.repair) and "찾음" or "아직 못 찾음") .. "\n\n"
 		.. (customerStory and ("손님 이야기\n" .. customerStory.text .. "\n\n") or "")
 		.. "F6: 선택 시작/해제. 물건 선택 후 Enter: 돌리기. I 위, K 아래, J 왼쪽, L 오른쪽. Esc 또는 Enter: 끝내기."
+	if state.phase ~= "inspect" then helpText = "손님 이야기\n" .. customerStory.text end
 	helpPanelText.Text = helpText
 	if not (figma and figma.mode) then helpPanel.CanvasPosition = Vector2.zero end
 	helpPanel.Visible = true
@@ -2426,7 +2434,7 @@ invoke = function(action, value)
 	if waitingExpired or pending or (recovering and action ~= "get") then return end
 	if figma then figma.hintNumber = (figma.hintNumber or 0) + 1 end
 	if dismissHelp then dismissHelp() end
-	if action == "get" or action == "decline" or action == "negotiate" or action == "next" then customerStory = nil end
+	if action == "get" or action == "decline" or action == "next" then customerStory = nil end
 	if storySuffix then
 		if string.sub(speech.Text, -#storySuffix) == storySuffix then
 			speech.Text = string.sub(speech.Text, 1, #speech.Text - #storySuffix)
@@ -2522,7 +2530,7 @@ invoke = function(action, value)
 	displayConfirmed = result.ok == true and type(result.state) == "table"
 	if result.state then state = result.state end
 	-- A rejected, missing or discontinuous revision cannot confirm continuity.
-	if customerStory and (not result.ok or not state or state.phase ~= "inspect"
+	if customerStory and (not result.ok or not state or (state.phase ~= "inspect" and state.phase ~= "negotiate" and state.phase ~= "counter")
 		or (state.itemId or "musicBox") ~= customerStory.itemId or state.day ~= customerStory.day
 		or type(previousVersion) ~= "number" or type(state.version) ~= "number" or state.version ~= previousVersion + 1) then
 		customerStory = nil
@@ -2530,7 +2538,7 @@ invoke = function(action, value)
 	if action == "get" and result.ok and recoveryStory then
 		local saved = recoveryStory
 		recoveryStory = nil
-		if state and state.phase == "inspect" and type(result.storyToken) == "string"
+		if state and (state.phase == "inspect" or state.phase == "negotiate" or state.phase == "counter") and type(result.storyToken) == "string"
 			and result.storyToken == saved.story.token and (state.itemId or "musicBox") == saved.story.itemId
 			and state.day == saved.story.day and type(state.version) == "number"
 			and type(saved.version) == "number" and state.version >= saved.version then

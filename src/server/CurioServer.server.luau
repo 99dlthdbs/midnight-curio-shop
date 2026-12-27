@@ -162,7 +162,7 @@ remote.OnServerInvoke = function(player, action, value, expectedVersion)
 	if action == "start" and nextState.phase == "inspect" then
 		local issued, token = pcall(function() return HttpService:GenerateGUID(false) end)
 		session.storyToken = issued and type(token) == "string" and token ~= "" and token or nil
-	elseif nextState.phase ~= "inspect" then
+	elseif nextState.phase ~= "inspect" and nextState.phase ~= "negotiate" and nextState.phase ~= "counter" then
 		session.storyToken = nil
 	end
 	session.busy = false
