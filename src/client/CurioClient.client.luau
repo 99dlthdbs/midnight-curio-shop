@@ -490,6 +490,9 @@ local function resizeHelpPanel()
 		end
 	end
 	helpPanel.CanvasSize = UDim2.fromOffset(0, bottom)
+    local tradeStory = helpReading and state and (state.phase == "negotiate" or state.phase == "counter")
+    local limit = helpPanel.FindFirstChildOfClass and helpPanel:FindFirstChildOfClass("UISizeConstraint")
+    if limit then limit.MaxSize = Vector2.new(160, tradeStory and math.clamp(bottom, 44, 120) or 220) end
 end
 helpPanel:GetPropertyChangedSignal("AbsoluteSize"):Connect(resizeHelpPanel)
 local function reflowHelpPanel()
@@ -987,6 +990,7 @@ dismissHelp = function(refocusSelection)
 	if not helpReading then return end
 	local focusTicket = refocusSelection and captureHelpFocus and captureHelpFocus() or nil
 	helpReading = false
+	if resizeHelpPanel then resizeHelpPanel() end
 	local panelSelection = GuiService.SelectedObject
 	local panelOwnedSelection = panelSelection == helpPanel or (panelSelection and panelSelection.IsDescendantOf and panelSelection:IsDescendantOf(helpPanel))
 	if panelOwnedSelection then
@@ -1027,8 +1031,9 @@ showHelp = function()
 		.. ", 자국 " .. ((state.discovered and state.discovered.repair) and "찾음" or "아직 못 찾음") .. "\n\n"
 		.. (customerStory and ("손님 이야기\n" .. customerStory.text .. "\n\n") or "")
 		.. "F6: 선택 시작/해제. 물건 선택 후 Enter: 돌리기. I 위, K 아래, J 왼쪽, L 오른쪽. Esc 또는 Enter: 끝내기."
-	if state.phase ~= "inspect" then helpText = "손님 이야기\n" .. customerStory.text end
+	if state.phase ~= "inspect" then helpText = "손님: " .. customerStory.text end
 	helpPanelText.Text = helpText
+	if resizeHelpPanel then resizeHelpPanel() end
 	if not (figma and figma.mode) then helpPanel.CanvasPosition = Vector2.zero end
 	helpPanel.Visible = true
 	if figma and figma.setAnswerNavigation then figma.setAnswerNavigation() end
