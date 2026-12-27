@@ -158,6 +158,6 @@ three.gui.AncestryChanged:fire()
 assert(thirdPart.LocalTransparencyModifier == 0.35 and three.watch.destroyed)
 assert(three.workspace.ChildAdded:count() == 0 and three.workspace.ChildRemoved:count() == 0)
 
-assert(string.find(source, 'updateCounter(isWatch(state), open and state and state.phase == "inspect", state and state.phase == "closed")', 1, true))
-assert(string.find(source, 'updateCounter(watch, stage.Visible and state.phase == "inspect", state.phase == "closed")', 1, true))
+assert(string.find(source, 'updateCounter(isWatch(state), open and state and (state.phase == "inspect" or (figma and figma.canTradePreview', 1, true))
+assert(string.find(source, 'updateCounter(watch, stage.Visible and (state.phase == "inspect" or (figma and figma.canTradePreview', 1, true))
 print("CurioCounter: restore, late creation, replacement, local isolation and cleanup passed")

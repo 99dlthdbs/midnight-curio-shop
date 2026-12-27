@@ -12,7 +12,7 @@ local testedRestoreAction = luau.load(source:sub(restoreStart, restoreEnd - 1) .
 
 local function scenario(mode, checks, prelude)
     local now, queue, count = 0, {}, 0
-    local initialFocusCount, contentFocusCount, messageFocusCount, arrivalCount = 0, 0, 0, 0
+    local initialFocusCount, contentFocusCount, previewFocusCount, messageFocusCount, arrivalCount = 0, 0, 0, 0, 0
     local env = {
         task = { delay = function(delay, fn) table.insert(queue, { at = now + delay, fn = fn }) end },
         speech = { Text = "" }, stage = {}, Vector2 = { zero = 0 }, GuiService = {}, testedRestoreAction = testedRestoreAction,
@@ -20,11 +20,13 @@ local function scenario(mode, checks, prelude)
         updateHeaderNotice = function() end, os = { clock = function() return now end },
         focusInitial = function() initialFocusCount += 1 end,
         focusContent = function() contentFocusCount += 1 end,
+        focusPreview = function() previewFocusCount += 1 end,
         focusMessage = function() messageFocusCount += 1 end,
         initialFocusCalls = function() return initialFocusCount end,
         contentFocusCalls = function() return contentFocusCount end,
+        previewFocusCalls = function() return previewFocusCount end,
         messageFocusCalls = function() return messageFocusCount end,
-        pending = false, recovering = false, scrollRevision = 0, viewEpoch = 0,
+        pending = false, recovering = false, scrollRevision = 0, selectionRevision = 0, viewEpoch = 0,
         arrival = {start = function() arrivalCount += 1 end},
         arrivalCalls = function() return arrivalCount end,
         statusMessage = "", recoveryDetail = "", retainedSpeech = nil,
@@ -86,7 +88,7 @@ for _, item in {"musicBox", "pocketWatch"} do
         local item = ]] .. string.format("%q", item) .. [[
         local instruction = item == "musicBox" and "손님의 오르골을 살펴보세요." or "손님의 오래된 회중시계를 살펴보세요."
         local disclosure = "찾은 단서를 손님에게 알려주면 원하는 가격이 달라질 수 있어요."
-        local story = item == "musicBox" and "이 오르골 소리를 들으며 잠들곤 했어요." or "이 시계는 소중한 약속을 떠올리게 해요."
+        local story = item == "musicBox" and "이 오르골 소리를 들으며 잠들곤 했어요." or "소중한 약속이 떠올라요."
         assert(speech.Text == instruction .. "\n" .. disclosure .. "\n" .. story)
     ]])
 end
@@ -104,7 +106,7 @@ for _, item in {"musicBox", "pocketWatch", "legacy", "unknown"} do
         invoke("start")
         local item = ]] .. string.format("%q", item) .. [[
         local music = "이 오르골 소리를 들으며 잠들곤 했어요."
-        local watch = "이 시계는 소중한 약속을 떠올리게 해요."
+        local watch = "소중한 약속이 떠올라요."
         assert((string.find(speech.Text, music, 1, true) ~= nil) == (item == "musicBox" or item == "legacy"))
         assert((string.find(speech.Text, watch, 1, true) ~= nil) == (item == "pocketWatch"))
         assert(string.find(speech.Text, "손님의 물건을 살펴보세요.", 1, true))
@@ -175,7 +177,7 @@ for _, outcome in {"rejected", "lost", "late"} do
             if outcome == "lost" then advance(2) end
         end
         assert(not string.find(speech.Text, "잠들곤 했어요.", 1, true))
-        assert(not string.find(speech.Text, "약속을 떠올리게 해요.", 1, true))
+        assert(not string.find(speech.Text, "소중한 약속이 떠올라요.", 1, true))
     ]])
 end
 
@@ -219,11 +221,11 @@ end, [[
     invoke("decline")
     local nextRequest = coroutine.create(function() invoke("next") end)
     assert(coroutine.resume(nextRequest) and pending)
-    assert(state.itemId == "musicBox" and not string.find(speech.Text, "약속을 떠올리게 해요.", 1, true))
+    assert(state.itemId == "musicBox" and not string.find(speech.Text, "소중한 약속이 떠올라요.", 1, true))
     assert(coroutine.resume(nextRequest))
-    assert(state.itemId == "pocketWatch" and not string.find(speech.Text, "약속을 떠올리게 해요.", 1, true))
+    assert(state.itemId == "pocketWatch" and not string.find(speech.Text, "소중한 약속이 떠올라요.", 1, true))
     invoke("start")
-    assert(string.find(speech.Text, "이 시계는 소중한 약속을 떠올리게 해요.", 1, true))
+    assert(string.find(speech.Text, "소중한 약속이 떠올라요.", 1, true))
     assert(not string.find(speech.Text, "잠들곤 했어요.", 1, true))
 ]])
 scenario(function(action, count)
@@ -278,14 +280,18 @@ for _, change in {"none", "moved", "moved-back", "scroll", "reopen", "phase", "i
         local replacement = {Name = "Answer2", Active = true, Selectable = changed ~= "disabled", GetAttribute = function() return false end}
         actions = {FindFirstChild = function(_, name) return name == "Answer2" and replacement or nil end}
         close = {}
-        GuiService = {SelectedObject = original, GetPropertyChangedSignal = function()
+        GuiService = {SelectedObject = original, GuiNavigationEnabled = true, MenuIsOpen = false, GetPropertyChangedSignal = function()
             return {Connect = function(_, fn) listener = fn connected = true return {Disconnect = function() connected = false end} end}
         end}
         local transfers = 0
-        keyboardEntry = {transfer = function(_, from, to) assert(from == close and to == replacement) transfers += 1 end}
+        preview = {Visible = true, Active = true, Selectable = true, Parent = stage}
+        windowFocused = true
+        UserInputService = {GetFocusedTextBox = function() return nil end}
+        keyboardEntry = {transfer = function(_, from, to) assert(from == close and to == (changed == "resolved" and preview or replacement)) transfers += 1 end}
         restoredAction = testedRestoreAction
         render = function() end
         setInteractive = function() if pending then GuiService.SelectedObject = close end end
+        if changed == "resolved" then focusPreview = function() scrollRevision += 1 end end
         local request = coroutine.create(function() invoke("answer", {clue = "mark", answer = "diamond"}) end)
         assert(coroutine.resume(request) and pending and GuiService.SelectedObject == close and connected)
         if changed == "moved" or changed == "moved-back" then
@@ -299,9 +305,86 @@ for _, change in {"none", "moved", "moved-back", "scroll", "reopen", "phase", "i
         assert(coroutine.resume(request))
         assert(not connected)
         if changed == "none" then assert(GuiService.SelectedObject == replacement and transfers == 1)
+        elseif changed == "resolved" then assert(GuiService.SelectedObject == preview and transfers == 1, "confirmed answer restores the preview even after automatic scrolling")
         else assert(GuiService.SelectedObject ~= replacement and transfers == 0) end
     ]])
 end
+-- Confirmed answers restore the app-owned target only while the request context survives.
+for _, item in {"musicBox", "pocketWatch"} do
+    for _, clue in {"mark", "repair"} do
+        for _, change in {"none", "autoscroll", "moved", "moved-back", "scroll", "reopen", "item", "day", "phase", "reject", "lost", "timeout", "menu", "textbox", "nav", "window", "window-back", "disabled", "unparented"} do
+            scenario(function(action, count)
+                if count == 1 then return {ok = true, state = {phase = "inspect", itemId = item, day = 1, discovered = {mark = false, repair = false}}} end
+                coroutine.yield()
+                if change == "lost" then error("response lost") end
+                local found = {mark = false, repair = false}
+                found[clue] = change ~= "reject"
+                return {ok = change ~= "reject", state = {phase = change == "phase" and "closed" or "inspect",
+                    itemId = change == "item" and (item == "musicBox" and "pocketWatch" or "musicBox") or item,
+                    day = change == "day" and 2 or 1, discovered = found}}
+            end, [[
+                invoke("get")
+                stage.Visible = true
+                selectedClue = ]] .. string.format("%q", clue) .. [[
+                local change = ]] .. string.format("%q", change) .. [[
+                local listener, connected
+                local original = {Name = "Answer2", Active = true, Selectable = true,
+                    IsDescendantOf = function() return true end, GetAttribute = function() return selectedClue end}
+                local external = {}
+                actions = {FindFirstChild = function() return nil end}
+                close = {}
+                preview = {Visible = true, Active = true, Selectable = true, Parent = stage}
+                GuiService = {SelectedObject = original, GuiNavigationEnabled = true, MenuIsOpen = false,
+                    GetPropertyChangedSignal = function() return {Connect = function(_, fn)
+                        listener = fn connected = true return {Disconnect = function() connected = false end}
+                    end} end}
+                local textFocus
+                UserInputService = {GetFocusedTextBox = function() return textFocus end}
+                windowFocused = true windowFocusRevision = 0
+                local transfers = 0
+                keyboardEntry = {transfer = function(_, from, to) assert(from == close and to == preview) transfers += 1 end}
+                render = function() end
+                setInteractive = function() if pending then GuiService.SelectedObject = close end end
+                if change == "autoscroll" then focusPreview = function() scrollRevision += 1 end end
+                local request = coroutine.create(function() invoke("answer", {clue = selectedClue}) end)
+                assert(coroutine.resume(request) and pending and GuiService.SelectedObject == close and connected)
+                if change == "moved" or change == "moved-back" then
+                    GuiService.SelectedObject = external listener()
+                    if change == "moved-back" then GuiService.SelectedObject = close listener() end
+                elseif change == "scroll" then scrollRevision += 1
+                elseif change == "reopen" then viewEpoch += 1
+                elseif change == "menu" then GuiService.MenuIsOpen = true
+                elseif change == "textbox" then textFocus = external
+                elseif change == "nav" then GuiService.GuiNavigationEnabled = false
+                elseif change == "window" then windowFocused = false
+                elseif change == "window-back" then windowFocusRevision += 1
+                elseif change == "disabled" then preview.Selectable = false
+                elseif change == "unparented" then preview.Parent = nil
+                elseif change == "timeout" then advance(15) end
+                assert(coroutine.resume(request))
+                if change == "none" or change == "autoscroll" then
+                    assert(GuiService.SelectedObject == preview and transfers == 1, "confirmed answer returns to preview")
+                else
+                    assert(GuiService.SelectedObject ~= preview and transfers == 0, "a changed context must not be taken over")
+                end
+            ]])
+        end
+    end
+end
+scenario(function(action, count)
+    return {ok = true, state = {phase = "inspect", itemId = "musicBox", day = 1,
+        discovered = {mark = count > 1, repair = false}}}
+end, [[
+    invoke("get")
+    stage.Visible = true
+    selectedClue = "mark"
+    gui = {}
+    local external = {IsDescendantOf = function() return false end}
+    GuiService.SelectedObject = external
+    invoke("answer", {clue = "mark"})
+    assert(GuiService.SelectedObject == external and previewFocusCalls() == 0,
+        "an existing external selection must not be displaced or auto-scrolled")
+]])
 scenario(function(action)
     return {ok = true, state = action == "start" and inspectState or waitingState}
 end, [[
@@ -410,7 +493,7 @@ local longMessage = string.rep("손님이 바라는 가격을 살펴보세요. "
 local negotiating = { phase = "negotiate", disclosed = {mark = false, repair = false}, version = 3 }
 for _, clue in { "mark", "repair" } do
     for _, committed in { false, true } do
-        for _, scrolled in { false, true } do
+        for _, changed in { "none", "scroll", "focus" } do
             scenario(function(action, count)
                 if count == 1 then return {ok = true, state = {phase = "inspect", discovered = {mark = false, repair = false}}, message = "살펴보세요."} end
                 if count == 2 then error("response lost") end
@@ -422,11 +505,11 @@ for _, clue in { "mark", "repair" } do
                 stage.Visible = true
                 selectedClue = "]] .. clue .. [["
                 invoke("answer", {clue = "]] .. clue .. [["})
-            ]] .. (scrolled and "scrollRevision += 1\n" or "") .. [[
+            ]] .. (changed == "scroll" and "scrollRevision += 1\n" or changed == "focus" and "selectionRevision += 1\n" or "") .. [[
                 advance(2)
                 assert(state.discovered["]] .. clue .. [["] == ]] .. tostring(committed) .. [[)
                 assert(selectedClue == ]] .. (committed and "nil" or ('"' .. clue .. '"')) .. [[)
-                assert(contentFocusCalls() == ]] .. (committed and not scrolled and "1" or "0") .. [[)
+                assert(previewFocusCalls() == ]] .. (committed and changed == "none" and "1" or "0") .. [[)
                 assert(not feedback.Visible)
             ]])
         end
@@ -490,18 +573,17 @@ scenario(function(action)
     return {ok = false, state = {phase = "counter", counter = 333, money = 320, disclosed = {mark = false, repair = false}}, message = "가진 돈이 부족해요."}
 end, [[
     invoke("get")
-    assert(string.find(speech.Text, "손님의 역제안을 살펴보세요", 1, true))
-    assert(string.find(speech.Text, "역제안은 333코인이에요. 가진 돈이 부족해 살 수 없어요", 1, true))
+    assert(string.find(speech.Text, "역제안 333코인 · 잔액 부족", 1, true))
     invoke("counterAccept")
     assert(statusMessage == "가진 돈이 부족해요.")
-    assert(string.find(speech.Text, "가진 돈이 부족해 살 수 없어요", 1, true))
+    assert(string.find(speech.Text, "잔액 부족", 1, true))
 ]])
 scenario(function()
     return {ok = true, state = negotiating, message = "손님의 오르골을 살펴보세요."}
 end, [[
     invoke("get")
-    assert(string.find(speech.Text, "손님에게 가격을 제안해 보세요", 1, true))
-    assert(string.find(speech.Text, "손님 희망 350코인", 1, true))
+    assert(string.find(speech.Text, "제안가에 살 수 있어요", 1, true))
+    assert(string.find(speech.Text, "희망 350", 1, true))
     assert(not string.find(speech.Text, "오르골을 살펴보세요", 1, true))
 ]])
 scenario(function(action, count)
@@ -513,11 +595,11 @@ end, [[
     invoke("get")
     invoke("offer", 320)
     assert(string.find(speech.Text, "상태가 변경되어", 1, true))
-    assert(string.find(speech.Text, "역제안을 받아들이면 333코인에 살 수 있어요", 1, true))
+    assert(string.find(speech.Text, "역제안 333코인", 1, true))
     invoke("counterAccept")
     advance(2)
-    assert(not recovering and string.find(speech.Text, "손님 희망 370코인", 1, true))
-    assert(string.find(speech.Text, "역제안을 받아들이면 352코인에 살 수 있어요", 1, true))
+    assert(not recovering and string.find(speech.Text, "희망 370", 1, true))
+    assert(string.find(speech.Text, "역제안 352코인", 1, true))
     assert(not string.find(speech.Text, "333코인", 1, true))
 ]])
 scenario(function(action)
@@ -529,10 +611,10 @@ end, [[
     invoke("get")
     assert(string.find(speech.Text, "찾은 단서를 손님에게 알려주면", 1, true))
     invoke("negotiate")
-    assert(string.find(speech.Text, "손님 희망 350코인", 1, true))
-    assert(string.find(speech.Text, "내가 살 가격을 제안해요", 1, true))
+    assert(string.find(speech.Text, "희망 350", 1, true))
+    assert(string.find(speech.Text, "제안가에 살 수 있어요", 1, true))
     invoke("offer", 320)
-    assert(string.find(speech.Text, "역제안을 받아들이면 333코인에 살 수 있어요", 1, true))
+    assert(string.find(speech.Text, "역제안 333코인", 1, true))
     invoke("counterAccept")
     assert(speech.Text == "333코인에 오르골을 샀어요!")
 ]])
@@ -665,8 +747,33 @@ for _, scrolled in { false, true } do
         assert(coroutine.resume(request))
     ]] .. (scrolled and 'scrollRevision += 1\n' or '') .. [[
         assert(coroutine.resume(request))
-        assert(contentFocusCalls() == ]] .. (scrolled and '0' or '1') .. [[)
+        assert(previewFocusCalls() == ]] .. (scrolled and '0' or '1') .. [[)
     ]])
+end
+-- A late confirmed answer must not move a newly chosen focus or reading position.
+for _, item in {"musicBox", "pocketWatch"} do
+    for _, clue in {"mark", "repair"} do
+        for _, changed in {"none", "scroll", "focus"} do
+            scenario(function(action, count)
+                if count == 1 then return {ok = true, state = {phase = "inspect", itemId = item, discovered = {mark = false, repair = false}}} end
+                coroutine.yield()
+                local found = {mark = false, repair = false}
+                found[clue] = true
+                return {ok = true, state = {phase = "inspect", itemId = item, discovered = found}}
+            end, [[
+                invoke("get")
+                stage.Visible = true
+                selectedClue = "]] .. clue .. [["
+                local request = coroutine.create(function() invoke("answer", {clue = "]] .. clue .. [["}) end)
+                assert(coroutine.resume(request))
+            ]] .. (changed == "scroll" and 'scrollRevision += 1\n' or changed == "focus" and 'selectionRevision += 1\ndeferredResize = {view = viewEpoch, revision = scrollRevision}\n' or '') .. [[
+                assert(coroutine.resume(request))
+                assert(state.discovered["]] .. clue .. [["] and selectedClue == nil)
+                assert(previewFocusCalls() == ]] .. (changed == "none" and '1' or '0') .. [[)
+                assert(contentFocusCalls() == 0, "a deferred resize must not override a new focus")
+            ]])
+        end
+    end
 end
 -- Only a successful server snapshot may make the display count definite.
 scenario(function(action, count)
@@ -706,13 +813,15 @@ local displayStart = assert(string.find(source, "local function displayCount()",
 local displayEnd = assert(string.find(source, "\nlocal displayRefreshQueued =", displayStart, true))
 local displayCode = string.sub(source, displayStart, displayEnd - 1)
 local displayEnv = {
-    displayLabel = {}, displayBillboard = {}, displayModel = {}, displayFolder = {}, purse = {},
+    displayLabel = {Font = "font"}, displayBillboard = {}, displayModel = {}, displayFolder = {}, purse = {}, stage = {Visible = false},
     UDim2 = {fromOffset = function(x, y) return {x = x, y = y} end},
+    Vector2 = {new = function(x, y) return {X = x, Y = y} end},
+    TextService = {GetTextSize = function(_, text) return {X = string.find(text, "1000000000", 1, true) and 152 or 79} end},
 }
 luau.load(displayCode .. [[
     pending, recovering, displayConfirmed = false, false, false
     updateDisplay()
-    assert(displayLabel.Text == "전시 기록 확인 안 됨" and displayModel.Parent == nil)
+    assert(displayLabel.Text == "전시 기록 확인 안 됨" and displayModel.Parent == nil and displayBillboard.Enabled)
     assert(displayBillboard.Size.y == 36)
     state = {money = 900, displayed = 0}
     displayConfirmed = true
@@ -721,14 +830,18 @@ luau.load(displayCode .. [[
     assert(displayBillboard.Size.y == 36 and purse.Text == "내 돈 900  ·  기록된 전시 수: 0  ·  감정 100점")
     state.displayed = 1
     updateDisplay()
-    assert(displayLabel.Text == "기록된 전시 수: 1\n전시품 모습은 예시예요" and displayModel.Parent == displayFolder)
-    assert(displayBillboard.Size.y == 56 and purse.Text == "내 돈 900  ·  기록된 전시 수: 1  ·  감정 100점")
+    assert(displayLabel.Text == "전시 수: 1 · 예시품" and displayModel.Parent == displayFolder and not displayBillboard.Enabled)
+    assert(displayBillboard.Size.x == 100 and displayBillboard.Size.y == 24 and purse.Text == "내 돈 900  ·  기록된 전시 수: 1  ·  감정 100점")
     state.displayed = 2
     updateDisplay()
-    assert(displayLabel.Text == "기록된 전시 수: 2\n전시품 모습은 예시예요" and displayModel.Parent == displayFolder)
+    assert(displayLabel.Text == "전시 수: 2 · 예시품" and displayModel.Parent == displayFolder)
+    state.displayed = 1000000000
+    updateDisplay()
+    assert(displayLabel.Text == "전시 수: 1000000000 · 예시품" and displayModel.Parent == displayFolder)
+    assert(displayBillboard.Size.x == 160 and displayBillboard.Size.y == 24)
     pending = true
     updateDisplay()
-    assert(displayLabel.Text == "전시 기록 확인 안 됨" and displayModel.Parent == nil)
+    assert(displayLabel.Text == "전시 기록 확인 안 됨" and displayModel.Parent == nil and displayBillboard.Enabled)
     assert(displayBillboard.Size.y == 36)
     pending, recovering = false, true
     updateDisplay()
@@ -740,6 +853,37 @@ luau.load(displayCode .. [[
     state.phase, state.result = "closed", "display"
     updateDisplay()
     assert(displayLabel.Text == "전시 기록 확인 안 됨" and displayModel.Parent == nil)
+    -- The world label must not project into trade controls, regardless of item,
+    -- customer, viewport, count, or the current pending/recovery state.
+    for _, item in {"musicBox", "pocketWatch"} do
+      for _, width in {565, 677, 1081} do
+       for _, customer in {1, 2} do
+        for _, phase in {"negotiate", "counter"} do
+         for _, count in {-1, 0, 1, 1000000000} do
+          for _, status in {"ready", "pending", "recovering"} do
+            local recorded = count
+            if count == -1 then recorded = nil end
+            state = {money = 900, itemId = item, day = customer, phase = phase, displayed = recorded}
+            local uncertain = status ~= "ready"
+            pending, recovering, displayConfirmed = status == "pending", status == "recovering", true
+            stage.Visible = true
+            updateDisplay()
+            assert(not displayBillboard.Enabled, "trade must hide the world label")
+            assert((displayModel.Parent == displayFolder) == (not uncertain and count > 0))
+            if uncertain or count == -1 then assert(displayLabel.Text == "전시 기록 확인 안 됨")
+            elseif count == 0 then assert(displayLabel.Text == "기록된 전시 수: 0")
+            else assert(displayLabel.Text == "전시 수: " .. count .. " · 예시품") end
+            stage.Visible = false
+            updateDisplay()
+            assert(displayBillboard.Enabled == (uncertain or count <= 0), "shop visibility must be restored")
+            assert((displayModel.Parent == displayFolder) == (not uncertain and count > 0))
+            assert(width >= 565)
+          end
+         end
+        end
+       end
+      end
+    end
 ]], { environment = displayEnv })()
 
 local interactiveStart = assert(string.find(source, "setInteractive = function()", 1, true))
@@ -747,7 +891,7 @@ local interactiveEnd = assert(string.find(source, "\nlocal offer = 320", interac
 local unavailable = {IsA = function() return true end, GetAttribute = function(_, name) return name == "Unavailable" end}
 local available = {IsA = function() return true end, GetAttribute = function() return false end}
 local interactiveEnv = {
-    pending = false, recovering = false, intro = {}, preview = {}, stage = {}, start = {}, GuiService = {},
+    pending = false, recovering = false, intro = {}, preview = {}, stage = {}, start = {}, close = {}, GuiService = {},
     arrival = {isActive = function() return false end},
     gui = {GetDescendants = function() return {unavailable, available} end},
     updateHeaderNotice = function() end, updateDisplay = function() end,
@@ -796,7 +940,7 @@ local activeArrival = true
 local startButton = {IsA = function(_, name) return name == "TextButton" end, GetAttribute = function() return false end}
 local arrivalEnv = {
     pending = false, recovering = false, state = {phase = "waiting"}, arrivalMessage = "도착 인사", GuiService = {},
-    recoveryDetail = "연결 복구", intro = {}, preview = {}, stage = {Visible = false}, start = startButton,
+    recoveryDetail = "연결 복구", intro = {}, preview = {}, stage = {Visible = false}, start = startButton, close = {},
     inspectPrompt = {}, gui = {GetDescendants = function() return {startButton} end},
     arrival = {isActive = function() return activeArrival end, finish = function() activeArrival = false end},
     stopDrag = function() end, updateHeaderNotice = function() end, updateDisplay = function() end,
@@ -821,7 +965,7 @@ local noticeEnd = assert(string.find(source, "local purse =", noticeStart, true)
 local noticeCode = string.sub(source, noticeStart, noticeEnd - 1)
 local noticeEnv = {
     stage = { Visible = true, CanvasSize = { Y = { Offset = 600 } }, AbsoluteSize = { Y = 260 } },
-    recovering = false, pending = false, statusMessage = "", recoveryNotice = {}, help = {}, scrollHint = {Position = {X = {Scale = 0.5, Offset = 48}}, Size = {X = {Scale = 1, Offset = -124}, Y = {Offset = 42}}}, scrollHintLimit = {MaxSize = {X = 10000}}, scrollHintText = {}, feedback = {Size = {X = {Offset = -124}, Y = {Offset = 42}}}, keyboardGuide = {}, GuiService = {GuiNavigationEnabled = true},
+    recovering = false, pending = false, statusMessage = "", recoveryNotice = {}, help = {FindFirstChild = function() return nil end}, scrollHint = {Position = {X = {Scale = 0.5, Offset = 48}}, Size = {X = {Scale = 1, Offset = -124}, Y = {Offset = 42}}}, scrollHintLimit = {MaxSize = {X = 10000}}, scrollHintText = {}, feedback = {Size = {X = {Offset = -124}, Y = {Offset = 42}}}, keyboardGuide = {}, GuiService = {GuiNavigationEnabled = true},
     UDim2 = {new = function(xs, x, ys, y) return {X = {Scale = xs, Offset = x}, Y = {Scale = ys, Offset = y}} end},
     Vector2 = {zero = 0, new = function(x, y) return {X = x, Y = y} end},
     UserInputService = {GetLastInputType = function() return "Keyboard" end},
@@ -834,14 +978,14 @@ luau.load(noticeCode .. [[
     state = {phase = "inspect"}
     updateHeaderNotice()
     assert(scrollHintText.Text == "이거 봐 주실래요?" and help.Visible)
-    -- Confirmed stories occupy the fixed header before any tool is selected.
-    for _, story in {"이 오르골 소리를 들으며 잠들곤 했어요.", "이 시계는 소중한 약속을 떠올리게 해요."} do
+    -- The short greeting leaves the confirmed story accessible in information.
+    for _, story in {"이 오르골 소리를 들으며 잠들곤 했어요.", "소중한 약속이 떠올라요."} do
         customerStory = {text = story}
         updateHeaderNotice()
-        assert(scrollHint.Visible and scrollHintText.Text == "손님: " .. story)
+        assert(scrollHint.Visible and scrollHintText.Text == "이거 봐 주실래요?")
         statusMessage = "다시 살펴봐요."
         updateHeaderNotice()
-        assert(scrollHintText.Text == statusMessage .. "\n손님: " .. story)
+        assert(scrollHintText.Text == statusMessage)
         pending = true updateHeaderNotice()
         assert(not scrollHintText.Text:find(story, 1, true))
         pending = false statusMessage = ""
@@ -857,13 +1001,16 @@ luau.load(noticeCode .. [[
     end
     assert(feedback.Size.X.Offset == -178 and scrollHint.Size.X.Offset == -178)
     assert(110 + 320 + feedback.Size.X.Offset <= 320 - 58, "discovery feedback must not overlap help")
-    assert(not keyboardGuide.Visible and keyboardGuide.Text == "F6: 선택 시도/해제")
+    assert(not keyboardGuide.Visible)
     preview = {} GuiService.SelectedObject = preview
     updateHeaderNotice()
     assert(keyboardGuide.Visible and keyboardGuide.Text == "Enter: 돌리기")
     rotationMode = {isActive = function() return true end}
     updateHeaderNotice()
-    assert(keyboardGuide.Text:find("I 위, K 아래, J 왼쪽, L 오른쪽", 1, true))
+    assert(keyboardGuide.Text == "IJKL · Esc")
+    UserInputService.GetLastInputType = function() return "Touch" end
+    updateHeaderNotice()
+    assert(not keyboardGuide.Visible, "touch does not show PC key guidance")
     UserInputService.GetLastInputType = function() return "Gamepad1" end
     updateHeaderNotice()
     assert(keyboardGuide.Text == "A/B: 끝내기")
@@ -874,17 +1021,17 @@ luau.load(noticeCode .. [[
     UserInputService.GetLastInputType = function() return "Keyboard" end
     GuiService.GuiNavigationEnabled = false
     updateHeaderNotice()
-    assert(keyboardGuide.Text == "선택 불가, 터치/마우스")
+    assert(not keyboardGuide.Visible)
     GuiService.GuiNavigationEnabled = true
     pending = true
     feedback.Visible = true
     updateHeaderNotice()
     assert(not feedback.Visible and scrollHint.Visible and string.find(scrollHintText.Text, "처리하고 있어요", 1, true))
     assert(not help.Visible and feedback.Size.X.Offset == -124)
-    assert(keyboardGuide.Visible and keyboardGuide.Text == "F6: 닫기 선택 시도/해제")
+    assert(not keyboardGuide.Visible)
     GuiService.GuiNavigationEnabled = false
     updateHeaderNotice()
-    assert(keyboardGuide.Text == "선택 불가, 처리 중" and string.find(scrollHintText.Text, "처리하고 있어요", 1, true))
+    assert(not keyboardGuide.Visible and string.find(scrollHintText.Text, "처리하고 있어요", 1, true))
     GuiService.GuiNavigationEnabled = true
     pending = false
     statusMessage = "다시 제안해 봐요."
@@ -898,7 +1045,7 @@ luau.load(noticeCode .. [[
     assert(scrollHintText.Text == statusMessage and scrollHint.CanvasPosition == 0)
     feedback.Visible = true
     updateHeaderNotice()
-    assert(feedback.Visible and not scrollHint.Visible and not keyboardGuide.Visible and keyboardGuide.Text == "F6: 선택 시도/해제")
+    assert(feedback.Visible and not scrollHint.Visible and not keyboardGuide.Visible)
     assert(scrollHintLimit.MaxSize.X == 10000, "status messages must not be width limited")
     -- A short stage can show the disclosure row with the tip above the viewport.
     -- The fixed price help remains available even while discovery feedback is shown.
@@ -929,15 +1076,15 @@ luau.load(noticeCode .. [[
     updateHeaderNotice()
     GuiService.GuiNavigationEnabled = false
     updateHeaderNotice()
-    assert(feedback.Visible and keyboardGuide.Text == "선택 불가, 터치/마우스")
+    assert(feedback.Visible and not keyboardGuide.Visible)
     recovering = true
     feedback.Visible = true
     updateHeaderNotice()
     assert(not feedback.Visible and recoveryNotice.Visible and not scrollHint.Visible)
-    assert(keyboardGuide.Visible and keyboardGuide.Text == "선택 불가, 처리 중")
+    assert(not keyboardGuide.Visible)
     GuiService.GuiNavigationEnabled = true
     updateHeaderNotice()
-    assert(keyboardGuide.Visible and keyboardGuide.Text == "F6: 안내/닫기 선택 시도/해제")
+    assert(not keyboardGuide.Visible)
     stage.Visible = false
     updateHeaderNotice()
     assert(not recoveryNotice.Visible and not scrollHint.Visible and not keyboardGuide.Visible)
@@ -960,6 +1107,56 @@ setClickRecovering(false)
 clickEnv.stage.CanvasPosition = 100
 clickHandler()
 assert(clickEnv.stage.CanvasPosition == 100)
+do
+    local recoveryEnd = assert(source:find("\nlocal helpText", clickStart, true))
+    local handler, setReading
+    local notice = {Activated = {Connect = function(_, fn) handler = fn end}}
+    local pane = {Visible = false, Selectable = true, CanvasPosition = {Y = 80}}
+    local stage = {Visible = true, CanvasPosition = {Y = 250}}
+    local selected = {SelectedObject = notice}
+    local transfers = 0
+    local env = {recoveryNotice = notice, recovering = true, recoveryDetail = "연결을 확인해 주세요.",
+        speech = {Text = "기존 사연"}, stage = stage, figma = {mode = true}, helpPanel = pane, helpPanelText = {},
+        GuiService = selected, Vector2 = {zero = {X = 0, Y = 0}},
+        keyboardEntry = {transfer = function(_, from, to) assert(from == notice and to == pane) transfers += 1 end},
+        dismissHelp = function() if setReading then setReading(false) end pane.Visible = false end,
+        reflow = function() end, updateHeaderNotice = function() end}
+    local reading
+    reading, setReading = luau.load(source:sub(clickStart, recoveryEnd - 1) .. [[
+        return function() return helpReading end, function(value) helpReading = value end
+    ]], {environment = env})()
+    handler()
+    assert(pane.Visible and reading() and env.helpPanelText.Text:find(env.recoveryDetail, 1, true)
+        and env.helpPanelText.Text:find("아래로 밀어 더 보기", 1, true))
+    assert(stage.CanvasPosition.Y == 250 and selected.SelectedObject == pane and transfers == 1)
+    handler()
+    assert(not pane.Visible and not reading() and stage.CanvasPosition.Y == 250, "recovery detail toggles without moving the scene")
+end
+
+-- Trade recovery details remain available even while stale price text is hidden.
+for _, phase in {"negotiate", "counter"} do
+    local recoveryEnd = assert(source:find("\nlocal helpText", clickStart, true))
+    local handler, setReading
+    local notice = {Activated = {Connect = function(_, fn) handler = fn end}}
+    local pane = {Visible = false, Selectable = true}
+    local stage = {Visible = true, CanvasPosition = {Y = 17}}
+    local selected = {SelectedObject = notice}
+    local env = {state = {phase = phase}, recoveryNotice = notice, recovering = true,
+        recoveryDetail = "응답이 늦어요. 다시 접속해 주세요.", speech = {Visible = false}, stage = stage,
+        figma = {mode = false}, helpPanel = pane, helpPanelText = {}, GuiService = selected,
+        Vector2 = {zero = {X = 0, Y = 0}}, keyboardEntry = {transfer = function(_, from, to) assert(from == notice and to == pane) end},
+        dismissHelp = function() if setReading then setReading(false) end pane.Visible = false end,
+        reflow = function() end, updateHeaderNotice = function() end}
+    local reading
+    reading, setReading = luau.load(source:sub(clickStart, recoveryEnd - 1) .. [[
+        return function() return helpReading end, function(value) helpReading = value end
+    ]], {environment = env})()
+    handler()
+    assert(pane.Visible and reading() and env.helpPanelText.Text:find(env.recoveryDetail, 1, true))
+    assert(selected.SelectedObject == pane and stage.CanvasPosition.Y == 17 and not env.speech.Visible)
+    handler()
+    assert(not pane.Visible and not reading())
+end
 
 local helpStart = assert(source:find("local helpText\n", 1, true))
 local helpEnd = assert(source:find("\npreview =", helpStart, true))
@@ -975,7 +1172,7 @@ for _, item in {"musicBox", "pocketWatch"} do
     end, [[
         invoke("get")
         invoke("start")
-        local story = ]] .. string.format("%q", item == "musicBox" and "이 오르골 소리를 들으며 잠들곤 했어요." or "이 시계는 소중한 약속을 떠올리게 해요.") .. [[
+        local story = ]] .. string.format("%q", item == "musicBox" and "이 오르골 소리를 들으며 잠들곤 했어요." or "소중한 약속이 떠올라요.") .. [[
         assert(speech.Text:find(story, 1, true))
         stage.CanvasPosition = {X = 0, Y = 123}
         showHelp()
@@ -1187,12 +1384,68 @@ end, [[
     advance(2)
     assert(not recovering and speech.Text == "거래 대사")
 ]], source:sub(helpStart, helpEnd - 1))
+
+-- The confirmed story follows only the same live trade through negotiation.
+for _, item in {"musicBox", "pocketWatch"} do
+    for _, recoveryToken in {"same", "different", "missing"} do
+        local current = rules.newState(true)
+        current.itemId = item
+        scenario(function(action)
+            if action == "get" then return {ok = true, state = table.clone(current), storyToken = recoveryToken == "same" and "session-A" or recoveryToken == "different" and "session-B" or nil} end
+            if action == "offer" then error("lost response") end
+            local ok, message = rules.apply(current, action)
+            if ok then current.version += 1 end
+            return {ok = ok, state = table.clone(current), message = message, storyToken = action == "start" and "session-A" or nil}
+        end, [[
+            invoke("get") invoke("start")
+            local story = customerStory.text
+            invoke("negotiate")
+            assert(state.phase == "negotiate" and customerStory.text == story)
+            local before = calls()
+            showHelp()
+            assert(helpPanel.Visible and helpPanelText.Text == "손님: " .. story and calls() == before)
+            showHelp() assert(not helpPanel.Visible)
+            invoke("offer", 310)
+            assert(recovering and customerStory == nil and not helpPanel.Visible)
+            advance(2)
+            if ]] .. string.format("%q", recoveryToken) .. [[ == "same" then
+                assert(customerStory and customerStory.text == story)
+            else assert(customerStory == nil) end
+            invoke("decline")
+            assert(customerStory == nil and state.phase == "closed")
+        ]], source:sub(helpStart, helpEnd - 1))
+    end
+end
+
+
+for _, item in {"musicBox", "pocketWatch"} do
+    local current = rules.newState(true)
+    current.itemId = item
+    scenario(function(action)
+        if action == "get" then return {ok = true, state = table.clone(current)} end
+        local ok, message = rules.apply(current, action, action == "offer" and 310 or nil)
+        if ok then current.version += 1 end
+        return {ok = ok, state = table.clone(current), message = message, storyToken = action == "start" and "token" or nil}
+    end, [[
+        invoke("get") invoke("start") invoke("negotiate") invoke("offer", 310)
+        assert(state.phase == "counter" and customerStory)
+        local story = customerStory.text
+        showHelp() assert(helpPanel.Visible and helpPanelText.Text:find(story, 1, true))
+        showHelp() invoke("counterReject")
+        assert(state.phase == "negotiate" and customerStory.text == story)
+        invoke("decline") assert(not customerStory and state.phase == "closed")
+    ]], source:sub(helpStart, helpEnd - 1))
+end
+
 local helpFocus = 0
-local helpFace = {}
+local helpIcon = {}
+local helpCloseIcon = {}
+local helpFace = {FindFirstChild = function(_, name) if name == "NativeIcon" then return helpIcon elseif name == "CloseIcon" then return helpCloseIcon end end}
 local signal = function() return {Connect = function() return {Disconnect = function() end} end} end
 local helpEnv = {stage = {Visible = true, CanvasPosition = {X = 0, Y = 0}, AbsoluteSize = {X = 320, Y = 200}, CanvasSize = {Y = {Offset = 500}}, GetPropertyChangedSignal = signal}, state = {phase = "inspect", disclosed = {mark = false, repair = false}}, speech = {Text = "원래 대사"}, Rules = rules,
     help = {FindFirstChild = function() return helpFace end}, helpPanel = {}, helpPanelText = {},
     GuiService = {GetPropertyChangedSignal = signal}, Vector2 = {new = function(x, y) return {X = x, Y = y} end},
+    UDim2 = {new = function(xs, xo, ys, yo) return {xs=xs, xo=xo, ys=ys, yo=yo} end},
     focusMessage = function() helpFocus += 1 end}
 local showHelp, dismissHelp, setHelpBusy = luau.load(source:sub(helpStart, helpEnd - 1)
     .. "\nreturn showHelp, dismissHelp, function(value) pending = value end", {environment = helpEnv})()
@@ -1200,12 +1453,15 @@ showHelp()
 assert(helpEnv.speech.Text == "원래 대사" and helpEnv.helpPanel.Visible)
 assert(helpEnv.helpPanelText.Text:find("표시 공개 +20코인", 1, true))
 assert(helpEnv.helpPanelText.Text:find("자국 공개 -20코인", 1, true))
-assert(helpEnv.helpPanelText.Text:find("취소", 1, true) and helpEnv.helpPanelText.Text:find("점수는 가격에 영향이 없어요", 1, true))
-assert(helpEnv.helpPanelText.Text:find("I 위, K 아래, J 왼쪽, L 오른쪽", 1, true))
+assert(helpEnv.helpPanelText.Text:find("취소", 1, true) and helpEnv.helpPanelText.Text:find("진행을 확인", 1, true))
+assert(not helpEnv.helpPanelText.Text:find("F6", 1, true))
 assert(helpFocus == 0)
 assert(helpFace.Text == "닫기")
+assert(not helpIcon.Visible and helpCloseIcon.Visible, "close uses a distinct icon")
 showHelp()
-assert(helpEnv.speech.Text == "원래 대사" and helpFace.Text == "가격\n사연" and helpEnv.help.Text == "가격과 손님 이야기")
+assert(helpEnv.speech.Text == "원래 대사" and helpFace.Text == "" and helpEnv.help.Text == "가격과 손님 이야기")
+assert(helpIcon.Position.ys == 0.5 and helpIcon.Position.yo == -9, "the help icon is centered when closed")
+assert(helpIcon.Visible and not helpCloseIcon.Visible, "book icon returns after closing")
 showHelp()
 helpEnv.speech.Text = "새 오류 안내"
 dismissHelp()
@@ -1228,7 +1484,7 @@ end, [[
     selectedClue = "mark"
     invoke("answer", {clue = "mark", answer = "star"})
     assert(feedback.Visible and feedbackText.Text == "★ 별 표시 발견!\n손님: 별 모양을 찾았네요!")
-    assert(contentFocusCalls() == 1 and stage.CanvasPosition == 225)
+    assert(previewFocusCalls() == 1 and stage.CanvasPosition == 225)
     advance(2.5)
     assert(feedback.Visible)
     advance(2.5)
@@ -1489,16 +1745,63 @@ end, [[
     invoke("answer", {clue = "repair", answer = "1"})
     assert(feedback.Visible and feedback.CanvasPosition == 0 and stage.CanvasPosition == 488)
     assert(contentFocusCalls() == focusBefore)
-    assert(feedbackText.Text == "자국, 다시 살펴봐요!\n★ 별 표시 발견!\n손님: 별 모양을 찾았네요!")
+    assert(feedbackText.Text == "자국, 다시 살펴보고 골라요!\n★ 별 표시 발견!\n손님: 별 모양을 찾았네요!")
     assert(feedback.BackgroundColor3 == palette.gold)
     feedback.CanvasPosition = 23
     invoke("answer", {clue = "repair", answer = "3"})
     assert(feedback.Visible and feedback.CanvasPosition == 0 and state.discovered.repair)
-    assert(feedbackText.Text == "자국 발견!\n★ 별 표시 발견!\n손님: 별 모양을 찾았네요!")
+    assert(feedbackText.Text == "★ 자국 발견!\n★ 별 표시 발견!\n손님: 별 모양을 찾았네요!")
     assert(feedback.BackgroundColor3 == palette.teal)
     invoke("answer", {clue = "repair", answer = "3"})
     assert(not feedback.Visible and statusMessage == "이미 찾은 단서예요.")
 ]])
+-- Both items and clues keep the answer choices after repeated misses and show
+-- a distinct discovery only after the server confirms the correct retry.
+for _, newer in {false, true} do
+    scenario(function(action, count)
+        local discovered = {mark = count > 1, repair = false}
+        return {ok = true, state = {phase = "inspect", itemId = "musicBox", discovered = discovered},
+            message = count > 1 and "표시를 찾았어요." or "살펴보세요."}
+    end, [[
+        figma = {mode = true}
+        invoke("get")
+        stage.Visible = true
+        selectedClue = "mark"
+        invoke("answer", {clue = "mark"})
+        assert(feedback.Visible and statusMessage == "표시를 찾았어요.")
+    ]] .. (newer and 'statusMessage = "새 오류 안내"\n' or '') .. [[
+        advance(5)
+        assert(not feedback.Visible and statusMessage == ]] .. (newer and '"새 오류 안내"' or '""') .. [[)
+    ]])
+end
+for _, item in {"musicBox", "pocketWatch"} do
+    for _, clue in {"mark", "repair"} do
+        local before = {phase = "inspect", itemId = item, discovered = {mark = false, repair = false}}
+        local after = {phase = "inspect", itemId = item, discovered = {mark = clue == "mark", repair = clue == "repair"}}
+        scenario(function(_, count)
+            return {ok = true, state = count < 4 and before or after}
+        end, [[
+            invoke("get")
+            stage.Visible = true
+            selectedClue = ]] .. string.format("%q", clue) .. [[
+            invoke("answer", {clue = selectedClue, answer = "wrong"})
+            assert(selectedClue and feedback.Visible and feedbackText.Text == "다시 살펴보고 골라요!")
+            advance(4.9)
+            assert(feedback.Visible)
+            invoke("answer", {clue = selectedClue, answer = "wrong"})
+            advance(4.9)
+            assert(feedback.Visible and selectedClue)
+            invoke("answer", {clue = selectedClue, answer = "correct"})
+            assert(selectedClue == nil and state.discovered[]] .. string.format("%q", clue) .. [[])
+            assert(feedback.Visible and string.find(feedbackText.Text, "발견!", 1, true))
+            assert(not string.find(feedbackText.Text, "다시", 1, true))
+            advance(4.9)
+            assert(feedback.Visible)
+            advance(0.1)
+            assert(not feedback.Visible and state.discovered[]] .. string.format("%q", clue) .. [[])
+        ]])
+    end
+end
 -- Other items keep their ordinary clue feedback.
 scenario(function(action, count)
     local before = {phase = "inspect", itemId = "musicBox", discovered = {mark = false, repair = false}}
@@ -1528,7 +1831,7 @@ end, [[
     advance(10)
     stage.Visible = true
     syncFeedbackVisibility()
-    assert(feedback.Visible and string.find(feedbackText.Text, "자국, 다시 살펴봐요!", 1, true))
+    assert(feedback.Visible and string.find(feedbackText.Text, "자국, 다시 살펴보고 골라요!", 1, true))
 ]])
 scenario(function(action, count)
     if count == 1 then return {ok = true, state = watchBefore} end
@@ -1572,7 +1875,7 @@ end, [[
     advance(4.9)
     invoke("answer", {clue = "repair", answer = "1"})
     advance(4.9)
-    assert(feedback.Visible and string.find(feedbackText.Text, "자국, 다시 살펴봐요!", 1, true))
+    assert(feedback.Visible and string.find(feedbackText.Text, "자국, 다시 살펴보고 골라요!", 1, true))
     advance(0.1)
     assert(not feedback.Visible)
 ]])
