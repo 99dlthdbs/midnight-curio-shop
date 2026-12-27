@@ -302,10 +302,11 @@ local function compactVisual(node, label, accent)
 			if label:find("취소", 1, true) then face.Text = "취소" icon.Position = UDim2.new(0.5, -9, 0, 2) end
 			local effect = node:GetAttribute("PriceEffect")
 			if effect then
-				face.Text = string.format("%+d", effect)
+				face.Text = string.format("%+d코인", effect)
+				face.Size = UDim2.fromOffset(40, 32)
 				icon.Position = UDim2.new(0.5, -9, 0, 1)
 			end
-			face.TextSize = 9
+			face.TextSize = effect and 10 or 9
 			face.TextYAlignment = Enum.TextYAlignment.Bottom
 		end
 	end
@@ -1986,7 +1987,7 @@ reflow = function()
 				if face and not node:GetAttribute("AnswerClue") then
 					face.AnchorPoint = Vector2.new(0.5, 0.5)
 					face.Position = UDim2.fromScale(0.5, 0.5)
-					face.Size = UDim2.fromOffset(32, 32)
+					face.Size = UDim2.fromOffset(node:GetAttribute("PriceEffect") and 40 or 32, 32)
 				end
 			end
 		end
