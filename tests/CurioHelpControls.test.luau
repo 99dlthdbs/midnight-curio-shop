@@ -77,4 +77,50 @@ for _, dimensions in {{320, 196}, {568, 196}, {360, 500}, {240, 196}, {772, 196}
         end
     end
 end
+
+-- Trade speech is measured after reserving the open story pane, even for long text.
+for _, width in {565, 677, 1280} do
+    for _, phase in {"negotiate", "counter"} do
+        for _, item in {"musicBox", "pocketWatch"} do
+            local panelRight = 12 + math.clamp(width * 0.2, 108, 160)
+            local buttons = {}
+            for _ = 1, phase == "negotiate" and 3 or 2 do
+                table.insert(buttons, {Text = "가격 조작", TextSize = 16, Font = "font",
+                    IsA = function(_, kind) return kind == "TextButton" end, GetAttribute = function() return nil end})
+            end
+            local stage = {AbsoluteSize = {X = width, Y = 196}, AbsolutePosition = {X = 0}, CanvasPosition = {Y = 0}}
+            local speech = node()
+            speech.Text = string.rep("긴 가격 안내 ", 80)
+            local env = {stage = stage, Layout = layoutModule, helpReading = true,
+                state = {phase = phase, itemId = item, discovered = {mark = true, repair = true}},
+                helpPanel = {AbsoluteSize = {X = panelRight - 12}, AbsolutePosition = {X = 12}},
+                purse = node(), speech = speech, tip = node(), decline = node(), found = node(), preview = node(),
+                actions = {GetChildren = function() return buttons end}, layout = {},
+                updateHeaderNotice = function() end,
+                TextService = {GetTextSize = function(_, text, _, _, bounds)
+                    return {Y = math.ceil(utf8.len(text) * 10 / math.max(1, bounds.X)) * 18}
+                end},
+                Vector2 = {new = function(x, y) return {X = x, Y = y} end},
+                UDim2 = {new = dim, fromOffset = function(x, y) return dim(0, x, 0, y) end},
+                Enum = {FillDirection = {Vertical = "vertical", Horizontal = "horizontal"}}}
+            env.preview.Visible = false
+            local api = luau.load(source:sub(first, last - 1) .. [[
+                return {run = reflow, setHelp = function(v) helpReading = v end}
+            ]], {environment = env})()
+            api.run()
+            assert(speech.Position.X.Offset - speech.Size.X.Offset / 2 >= panelRight + 8 - 0.001,
+                "trade speech must stay right of the story pane")
+            assert(speech.Position.X.Offset + speech.Size.X.Offset / 2 <= width - 14 + 0.001)
+            assert(speech.Size.Y.Offset > 46, "long price guidance must expand and remain scrollable")
+            for _, button in buttons do
+                local actualWidth = button.Size.X.Scale * env.actions.Size.X.Scale * width + button.Size.X.Offset
+                local actualHeight = button.Size.Y.Scale * env.actions.Size.Y.Offset + button.Size.Y.Offset
+                assert(actualWidth >= 44 and actualHeight >= 44, "trade actions retain touch targets")
+            end
+            api.setHelp(false) api.run()
+            assert(speech.Position.X.Offset == width / 2 and speech.Size.X.Offset == math.min(500, width - 28))
+        end
+    end
+end
+
 print("CurioHelpControls: actual reflow separates the back button for both items and clues")
