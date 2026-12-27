@@ -880,6 +880,23 @@ updateHeaderNotice = function()
 	local hintCenter = help.Visible and 21 or 48
 	local compactLeft, compactWidth
 	if compactClueHeader then compactLeft, compactWidth = compactClueHeader() end
+	local tradePending = state and (state.phase == "negotiate" or state.phase == "counter")
+	-- The first price line starts 8 pixels into the trade rail. Only replace it
+	-- when scrolling starts clipping it; the initial view already shows it.
+	local showTradePrice = tradePending and compactLeft and not pending and not recovering and statusMessage == ""
+		and stage.CanvasPosition and stage.CanvasPosition.Y > 8
+	local singleBalance, balanceText = false, nil
+	if tradePending and compactLeft and not pending and not recovering and statusMessage == ""
+		and not (feedback and feedback.Visible) and type(state.money) == "number" then
+		local digits = tostring(state.money)
+		local price = showTradePrice and ("희망 " .. tostring(Rules.priceInfo(state).expected) .. "\n") or ""
+		balanceText = price .. "잔액(코인)\n" .. digits
+		local size = TextService:GetTextSize(balanceText, scrollHintText.TextSize, scrollHintText.Font, Vector2.new(108, 10000))
+		local digitSize = TextService:GetTextSize(digits, scrollHintText.TextSize, scrollHintText.Font, Vector2.new(10000, 10000))
+		-- Fall back to the original two scrollable labels if the full value cannot fit.
+		singleBalance = digitSize.X <= 108 and size.Y <= 52
+	end
+	if figma and figma.syncTradeBalance and not pending and not recovering then figma.syncTradeBalance(singleBalance) end
 	if compactLeft and (viewportMeasure.AbsoluteSize.Y > 500 or (state and (state.phase == "negotiate" or state.phase == "counter"))) then
 		recoveryNotice.Position = UDim2.new(0, compactLeft, 0, 12)
 		recoveryNotice.Size = UDim2.new(0, compactWidth, 0, 44)
@@ -937,8 +954,10 @@ updateHeaderNotice = function()
 		customerBubble.Text = discovered and (discovered.mark or discovered.repair) and "공개 가격은\n가격·사연에서" or "이거 봐 주실래요?"
 	end
 	if compactLeft then
-		if scrollHint.Size.X.Scale ~= 0 or scrollHint.Size.X.Offset ~= compactWidth then scrollHint.Size = UDim2.new(0, compactWidth, 0, scrollHint.Size.Y.Offset) end
-		if scrollHint.Position.X.Scale ~= 0 or scrollHint.Position.X.Offset ~= compactLeft + compactWidth / 2 then scrollHint.Position = UDim2.new(0, compactLeft + compactWidth / 2, 0, 12) end
+		local hintLeft = (showTradePrice or singleBalance) and 110 or compactLeft
+		local actualWidth = (showTradePrice or singleBalance) and math.min(120, compactLeft - 118) or compactWidth
+		if scrollHint.Size.X.Scale ~= 0 or scrollHint.Size.X.Offset ~= actualWidth then scrollHint.Size = UDim2.new(0, actualWidth, 0, scrollHint.Size.Y.Offset) end
+		if scrollHint.Position.X.Scale ~= 0 or scrollHint.Position.X.Offset ~= hintLeft + actualWidth / 2 then scrollHint.Position = UDim2.new(0, hintLeft + actualWidth / 2, 0, 12) end
 		if feedback then
 			if feedback.Size.X.Scale ~= 0 or feedback.Size.X.Offset ~= compactWidth then feedback.Size = UDim2.new(0, compactWidth, 0, feedback.Size.Y.Offset) end
 			feedback.Position = UDim2.new(0, compactLeft, 0, 12)
@@ -952,10 +971,9 @@ updateHeaderNotice = function()
 	local compactGreeting = state and state.phase == "inspect" and statusMessage == "" and not pending and not recovering
 	local maxHintWidth = compactGreeting and 360 or 10000
 	if scrollHintLimit.MaxSize.X ~= maxHintWidth then scrollHintLimit.MaxSize = Vector2.new(maxHintWidth, 10000) end
-	local tradePending = state and (state.phase == "negotiate" or state.phase == "counter")
 	local noticeText = pending and (tradePending and "거래 처리 중" or "처리하고 있어요. 잠시 기다려 주세요.")
-		or (statusMessage ~= "" and statusMessage or (state and state.phase == "inspect"
-			and (compactLeft and "화면 옆을 밀어 더 봐요" or "이거 봐 주실래요?") or "옆 여백을 밀어 더 봐요"))
+		or (statusMessage ~= "" and statusMessage or (singleBalance and balanceText or (showTradePrice and ("희망 " .. tostring(Rules.priceInfo(state).expected)) or (state and state.phase == "inspect"
+			and (compactLeft and "화면 옆을 밀어 더 봐요" or "이거 봐 주실래요?") or "옆 여백을 밀어 더 봐요"))))
 	local lastInput = UserInputService:GetLastInputType()
 	local gamepad = isGamepadInput(lastInput)
 	local touchInput = tostring(lastInput):match("Touch$") ~= nil
@@ -971,8 +989,9 @@ updateHeaderNotice = function()
 		scrollHint.CanvasPosition = Vector2.zero
 	end
 	scrollHint.Visible = stage.Visible and not recovering and not (feedback and feedback.Visible)
-		and (pending or statusMessage ~= "" or (state and state.phase == "inspect" and not compactLeft)
+		and (pending or statusMessage ~= "" or singleBalance or showTradePrice or (state and state.phase == "inspect" and not compactLeft)
 			or (not showFigma and (not compactLeft or (state and state.phase == "inspect")) and stage.CanvasSize.Y.Offset > stage.AbsoluteSize.Y))
+	if figma and figma.updateTradePriceMask then figma.updateTradePriceMask(showTradePrice and scrollHint.Visible) end
 	if resizeFeedback then resizeFeedback() end
 	if figma and figma.refreshToolHint then figma.refreshToolHint() end
 end
@@ -1004,6 +1023,55 @@ speech.BackgroundTransparency = 0
 speech.BackgroundColor3 = palette.cream
 rounded(speech)
 speech.TextSize = 16
+-- Switch the duplicate body labels only when the complete fixed value fits.
+-- A resize or priority notice restores both original labels before the fixed
+-- value is hidden; the underlying amount remains server-owned state.
+do
+	local syncing = false
+	figma.syncTradeBalance = function(single)
+		if syncing or not state or (state.phase ~= "negotiate" and state.phase ~= "counter") or type(state.money) ~= "number" then return end
+		syncing = true
+		local body, summary = speech.Text, purse.Text
+		if single then
+			body = string.gsub(body, " · 잔액 %d+코인", "", 1)
+			summary = string.gsub(summary, "^내 돈 %d+  ·  ", "", 1)
+		else
+			body = string.gsub(body, "(희망 %d+)\n", "%1 · 잔액 " .. tostring(state.money) .. "코인\n", 1)
+			if not string.match(summary, "^내 돈 ") and summary ~= "" then summary = "내 돈 " .. tostring(state.money) .. "  ·  " .. summary end
+		end
+		if speech.Text ~= body then speech.Text = body end
+		if purse.Text ~= summary then purse.Text = summary end
+		syncing = false
+	end
+end
+-- Keep the source message intact for recovery and accessibility. When the
+-- fixed header replaces the clipped price, cover only the price and separator.
+do
+	local mask = Instance.new("Frame")
+	mask.Name = "TradePriceMask"
+	mask.BackgroundColor3 = palette.cream
+	mask.BorderSizePixel = 0
+	mask.Active, mask.Selectable, mask.Visible = false, false, false
+	mask.ZIndex, mask.Parent = speech.ZIndex + 1, speech
+	local maskRequested = false
+	figma.updateTradePriceMask = function(show)
+		maskRequested = not not show
+		local firstLine = string.match(speech.Text, "^[^\n]*") or ""
+		local prefix = string.match(firstLine, "^희망 %d+ · ") or string.match(firstLine, "^희망 %d+$")
+		local width, height = speech.AbsoluteSize.X, speech.AbsoluteSize.Y
+		if not show or not prefix or width < 1 or height < 1 then mask.Visible = false return end
+		local bounds = Vector2.new(10000, 10000)
+		local firstSize = TextService:GetTextSize(firstLine, speech.TextSize, speech.Font, bounds)
+		local prefixSize = TextService:GetTextSize(prefix, speech.TextSize, speech.Font, bounds)
+		local textHeight = speech.TextBounds.Y
+		if textHeight <= 0 then textHeight = TextService:GetTextSize(speech.Text, speech.TextSize, speech.Font, Vector2.new(width, 10000)).Y end
+		local x, y, w, h = Layout.tradePriceMask(width, height, textHeight, prefixSize.Y, firstSize.X, prefixSize.X)
+		mask.Position, mask.Size, mask.Visible = UDim2.fromOffset(x, y), UDim2.fromOffset(w, h), true
+	end
+	for _, property in {"TextBounds", "AbsoluteSize"} do
+		speech:GetPropertyChangedSignal(property):Connect(function() figma.updateTradePriceMask(maskRequested) end)
+	end
+end
 recoveryNotice.Activated:Connect(function()
 	if recovering and stage.Visible then
 		local trade = state and (state.phase == "negotiate" or state.phase == "counter")
@@ -2290,7 +2358,7 @@ stage:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
 end)
 stage:GetPropertyChangedSignal("CanvasPosition"):Connect(function()
 	scrollRevision += 1
-	if figma and figma.mode and updateHeaderNotice then updateHeaderNotice() end
+	if updateHeaderNotice and (figma and figma.mode or state and (state.phase == "negotiate" or state.phase == "counter")) then updateHeaderNotice() end
 end)
 speech:GetPropertyChangedSignal("Text"):Connect(reflow)
 purse:GetPropertyChangedSignal("Text"):Connect(reflow)
@@ -2387,7 +2455,11 @@ local function updateDisplay()
 		labelWidth = math.clamp(math.ceil(textWidth) + 12, 100, 160)
 	end
 	displayBillboard.Size = UDim2.fromOffset(labelWidth, count and count > 0 and 24 or 36)
-	displayBillboard.Enabled = not (count and count > 0)
+	-- The world-space zero/unknown label can project behind trade controls.
+	-- Trade already carries the count in its own status; restore the world label
+	-- when leaving the trade view without changing the representative model.
+	local tradeOpen = stage.Visible and state and (state.phase == "negotiate" or state.phase == "counter")
+	displayBillboard.Enabled = not tradeOpen and not (count and count > 0)
 	if displayModel then displayModel.Parent = count and count > 0 and displayFolder or nil end
 	if state then
 		purse.Text = "내 돈 " .. state.money .. "  ·  " .. countText .. "  ·  감정 " .. math.max(0, 100 - (state.appraisalMistakes or 0) * 10) .. "점"
@@ -2758,7 +2830,7 @@ invoke = function(action, value)
 	end
 	if action == "start" and result.ok and previousPhase == "waiting" and state and state.phase == "inspect" then
 		local story = (state.itemId == nil or state.itemId == "musicBox") and "이 오르골 소리를 들으며 잠들곤 했어요."
-			or (state.itemId == "pocketWatch" and "이 시계는 소중한 약속을 떠올리게 해요." or nil)
+			or (state.itemId == "pocketWatch" and "소중한 약속이 떠올라요." or nil)
 		if story then
 			customerStory = {text = story, itemId = state.itemId or "musicBox", day = state.day, token = type(result.storyToken) == "string" and result.storyToken ~= "" and result.storyToken or nil}
 			storySuffix = "\n" .. story

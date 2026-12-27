@@ -9,7 +9,7 @@ local c = assert(source:find("resizeFeedback = function()", 1, true))
 local d = assert(source:find("\nfeedback:GetPropertyChangedSignal(\"AbsoluteSize\")", c, true))
 local function dim(xs, xo, ys, yo) return {X = {Scale = xs, Offset = xo}, Y = {Scale = ys, Offset = yo}} end
 for _, width in {320, 568, 772} do
-    for _, story in {"이 오르골 소리를 들으며 잠들곤 했어요.", "이 시계는 소중한 약속을 떠올리게 해요."} do
+    for _, story in {"이 오르골 소리를 들으며 잠들곤 했어요.", "소중한 약속이 떠올라요."} do
         local screenHeight = 256
         local bubbleWidth = math.min(360, width - 178)
         local hint = {AbsoluteSize = {X = bubbleWidth}, Position = dim(.5, 21, 0, 12), Size = dim(1, -178, 0, 42)}

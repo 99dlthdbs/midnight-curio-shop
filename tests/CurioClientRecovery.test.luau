@@ -88,7 +88,7 @@ for _, item in {"musicBox", "pocketWatch"} do
         local item = ]] .. string.format("%q", item) .. [[
         local instruction = item == "musicBox" and "손님의 오르골을 살펴보세요." or "손님의 오래된 회중시계를 살펴보세요."
         local disclosure = "찾은 단서를 손님에게 알려주면 원하는 가격이 달라질 수 있어요."
-        local story = item == "musicBox" and "이 오르골 소리를 들으며 잠들곤 했어요." or "이 시계는 소중한 약속을 떠올리게 해요."
+        local story = item == "musicBox" and "이 오르골 소리를 들으며 잠들곤 했어요." or "소중한 약속이 떠올라요."
         assert(speech.Text == instruction .. "\n" .. disclosure .. "\n" .. story)
     ]])
 end
@@ -106,7 +106,7 @@ for _, item in {"musicBox", "pocketWatch", "legacy", "unknown"} do
         invoke("start")
         local item = ]] .. string.format("%q", item) .. [[
         local music = "이 오르골 소리를 들으며 잠들곤 했어요."
-        local watch = "이 시계는 소중한 약속을 떠올리게 해요."
+        local watch = "소중한 약속이 떠올라요."
         assert((string.find(speech.Text, music, 1, true) ~= nil) == (item == "musicBox" or item == "legacy"))
         assert((string.find(speech.Text, watch, 1, true) ~= nil) == (item == "pocketWatch"))
         assert(string.find(speech.Text, "손님의 물건을 살펴보세요.", 1, true))
@@ -177,7 +177,7 @@ for _, outcome in {"rejected", "lost", "late"} do
             if outcome == "lost" then advance(2) end
         end
         assert(not string.find(speech.Text, "잠들곤 했어요.", 1, true))
-        assert(not string.find(speech.Text, "약속을 떠올리게 해요.", 1, true))
+        assert(not string.find(speech.Text, "소중한 약속이 떠올라요.", 1, true))
     ]])
 end
 
@@ -221,11 +221,11 @@ end, [[
     invoke("decline")
     local nextRequest = coroutine.create(function() invoke("next") end)
     assert(coroutine.resume(nextRequest) and pending)
-    assert(state.itemId == "musicBox" and not string.find(speech.Text, "약속을 떠올리게 해요.", 1, true))
+    assert(state.itemId == "musicBox" and not string.find(speech.Text, "소중한 약속이 떠올라요.", 1, true))
     assert(coroutine.resume(nextRequest))
-    assert(state.itemId == "pocketWatch" and not string.find(speech.Text, "약속을 떠올리게 해요.", 1, true))
+    assert(state.itemId == "pocketWatch" and not string.find(speech.Text, "소중한 약속이 떠올라요.", 1, true))
     invoke("start")
-    assert(string.find(speech.Text, "이 시계는 소중한 약속을 떠올리게 해요.", 1, true))
+    assert(string.find(speech.Text, "소중한 약속이 떠올라요.", 1, true))
     assert(not string.find(speech.Text, "잠들곤 했어요.", 1, true))
 ]])
 scenario(function(action, count)
@@ -813,7 +813,7 @@ local displayStart = assert(string.find(source, "local function displayCount()",
 local displayEnd = assert(string.find(source, "\nlocal displayRefreshQueued =", displayStart, true))
 local displayCode = string.sub(source, displayStart, displayEnd - 1)
 local displayEnv = {
-    displayLabel = {Font = "font"}, displayBillboard = {}, displayModel = {}, displayFolder = {}, purse = {},
+    displayLabel = {Font = "font"}, displayBillboard = {}, displayModel = {}, displayFolder = {}, purse = {}, stage = {Visible = false},
     UDim2 = {fromOffset = function(x, y) return {x = x, y = y} end},
     Vector2 = {new = function(x, y) return {X = x, Y = y} end},
     TextService = {GetTextSize = function(_, text) return {X = string.find(text, "1000000000", 1, true) and 152 or 79} end},
@@ -853,6 +853,37 @@ luau.load(displayCode .. [[
     state.phase, state.result = "closed", "display"
     updateDisplay()
     assert(displayLabel.Text == "전시 기록 확인 안 됨" and displayModel.Parent == nil)
+    -- The world label must not project into trade controls, regardless of item,
+    -- customer, viewport, count, or the current pending/recovery state.
+    for _, item in {"musicBox", "pocketWatch"} do
+      for _, width in {565, 677, 1081} do
+       for _, customer in {1, 2} do
+        for _, phase in {"negotiate", "counter"} do
+         for _, count in {-1, 0, 1, 1000000000} do
+          for _, status in {"ready", "pending", "recovering"} do
+            local recorded = count
+            if count == -1 then recorded = nil end
+            state = {money = 900, itemId = item, day = customer, phase = phase, displayed = recorded}
+            local uncertain = status ~= "ready"
+            pending, recovering, displayConfirmed = status == "pending", status == "recovering", true
+            stage.Visible = true
+            updateDisplay()
+            assert(not displayBillboard.Enabled, "trade must hide the world label")
+            assert((displayModel.Parent == displayFolder) == (not uncertain and count > 0))
+            if uncertain or count == -1 then assert(displayLabel.Text == "전시 기록 확인 안 됨")
+            elseif count == 0 then assert(displayLabel.Text == "기록된 전시 수: 0")
+            else assert(displayLabel.Text == "전시 수: " .. count .. " · 예시품") end
+            stage.Visible = false
+            updateDisplay()
+            assert(displayBillboard.Enabled == (uncertain or count <= 0), "shop visibility must be restored")
+            assert((displayModel.Parent == displayFolder) == (not uncertain and count > 0))
+            assert(width >= 565)
+          end
+         end
+        end
+       end
+      end
+    end
 ]], { environment = displayEnv })()
 
 local interactiveStart = assert(string.find(source, "setInteractive = function()", 1, true))
@@ -948,7 +979,7 @@ luau.load(noticeCode .. [[
     updateHeaderNotice()
     assert(scrollHintText.Text == "이거 봐 주실래요?" and help.Visible)
     -- The short greeting leaves the confirmed story accessible in information.
-    for _, story in {"이 오르골 소리를 들으며 잠들곤 했어요.", "이 시계는 소중한 약속을 떠올리게 해요."} do
+    for _, story in {"이 오르골 소리를 들으며 잠들곤 했어요.", "소중한 약속이 떠올라요."} do
         customerStory = {text = story}
         updateHeaderNotice()
         assert(scrollHint.Visible and scrollHintText.Text == "이거 봐 주실래요?")
@@ -1141,7 +1172,7 @@ for _, item in {"musicBox", "pocketWatch"} do
     end, [[
         invoke("get")
         invoke("start")
-        local story = ]] .. string.format("%q", item == "musicBox" and "이 오르골 소리를 들으며 잠들곤 했어요." or "이 시계는 소중한 약속을 떠올리게 해요.") .. [[
+        local story = ]] .. string.format("%q", item == "musicBox" and "이 오르골 소리를 들으며 잠들곤 했어요." or "소중한 약속이 떠올라요.") .. [[
         assert(speech.Text:find(story, 1, true))
         stage.CanvasPosition = {X = 0, Y = 123}
         showHelp()

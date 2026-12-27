@@ -1,6 +1,17 @@
 local Layout = {}
 Layout.headerHeight = 60
 
+-- Geometry for covering only the price prefix of the centered first message
+-- line while its replacement is in the fixed header. A wrapped first line is
+-- conservatively covered across its width; later lines remain available.
+function Layout.tradePriceMask(width, height, textHeight, lineHeight, firstLineWidth, prefixWidth)
+	local y = math.max(0, (height - textHeight) / 2)
+	local wrapped = firstLineWidth > width
+	local x = wrapped and 0 or math.max(0, (width - firstLineWidth) / 2 - 1)
+	local maskWidth = wrapped and width or math.min(width - x, prefixWidth + 2)
+	return x, y, math.max(0, maskWidth), math.min(lineHeight, math.max(0, height - y))
+end
+
 -- Keep the center of a landscape trade visible for the customer and item.
 function Layout.tradeRail(width, height, speechHeight, buttonCount, helpOpen, purseHeight)
 	local railWidth = math.clamp(math.floor(width * 0.30), 150, 190)
