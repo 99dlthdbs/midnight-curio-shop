@@ -2393,7 +2393,11 @@ local function updateDisplay()
 		labelWidth = math.clamp(math.ceil(textWidth) + 12, 100, 160)
 	end
 	displayBillboard.Size = UDim2.fromOffset(labelWidth, count and count > 0 and 24 or 36)
-	displayBillboard.Enabled = not (count and count > 0)
+	-- The world-space zero/unknown label can project behind trade controls.
+	-- Trade already carries the count in its own status; restore the world label
+	-- when leaving the trade view without changing the representative model.
+	local tradeOpen = stage.Visible and state and (state.phase == "negotiate" or state.phase == "counter")
+	displayBillboard.Enabled = not tradeOpen and not (count and count > 0)
 	if displayModel then displayModel.Parent = count and count > 0 and displayFolder or nil end
 	if state then
 		purse.Text = "내 돈 " .. state.money .. "  ·  " .. countText .. "  ·  감정 " .. math.max(0, 100 - (state.appraisalMistakes or 0) * 10) .. "점"

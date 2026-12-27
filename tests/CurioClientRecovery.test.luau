@@ -813,7 +813,7 @@ local displayStart = assert(string.find(source, "local function displayCount()",
 local displayEnd = assert(string.find(source, "\nlocal displayRefreshQueued =", displayStart, true))
 local displayCode = string.sub(source, displayStart, displayEnd - 1)
 local displayEnv = {
-    displayLabel = {Font = "font"}, displayBillboard = {}, displayModel = {}, displayFolder = {}, purse = {},
+    displayLabel = {Font = "font"}, displayBillboard = {}, displayModel = {}, displayFolder = {}, purse = {}, stage = {Visible = false},
     UDim2 = {fromOffset = function(x, y) return {x = x, y = y} end},
     Vector2 = {new = function(x, y) return {X = x, Y = y} end},
     TextService = {GetTextSize = function(_, text) return {X = string.find(text, "1000000000", 1, true) and 152 or 79} end},
@@ -853,6 +853,37 @@ luau.load(displayCode .. [[
     state.phase, state.result = "closed", "display"
     updateDisplay()
     assert(displayLabel.Text == "전시 기록 확인 안 됨" and displayModel.Parent == nil)
+    -- The world label must not project into trade controls, regardless of item,
+    -- customer, viewport, count, or the current pending/recovery state.
+    for _, item in {"musicBox", "pocketWatch"} do
+      for _, width in {565, 677, 1081} do
+       for _, customer in {1, 2} do
+        for _, phase in {"negotiate", "counter"} do
+         for _, count in {-1, 0, 1, 1000000000} do
+          for _, status in {"ready", "pending", "recovering"} do
+            local recorded = count
+            if count == -1 then recorded = nil end
+            state = {money = 900, itemId = item, day = customer, phase = phase, displayed = recorded}
+            local uncertain = status ~= "ready"
+            pending, recovering, displayConfirmed = status == "pending", status == "recovering", true
+            stage.Visible = true
+            updateDisplay()
+            assert(not displayBillboard.Enabled, "trade must hide the world label")
+            assert((displayModel.Parent == displayFolder) == (not uncertain and count > 0))
+            if uncertain or count == -1 then assert(displayLabel.Text == "전시 기록 확인 안 됨")
+            elseif count == 0 then assert(displayLabel.Text == "기록된 전시 수: 0")
+            else assert(displayLabel.Text == "전시 수: " .. count .. " · 예시품") end
+            stage.Visible = false
+            updateDisplay()
+            assert(displayBillboard.Enabled == (uncertain or count <= 0), "shop visibility must be restored")
+            assert((displayModel.Parent == displayFolder) == (not uncertain and count > 0))
+            assert(width >= 565)
+          end
+         end
+        end
+       end
+      end
+    end
 ]], { environment = displayEnv })()
 
 local interactiveStart = assert(string.find(source, "setInteractive = function()", 1, true))
