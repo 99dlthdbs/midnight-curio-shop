@@ -44,6 +44,12 @@ local arrivalMessage = "손님: 안녕하세요! 이 물건 좀 봐 주실래요
 local statusMessage, recoveryDetail, retainedSpeech = "", "", nil
 -- Transient only: a confirmed customer story belongs to this trade session.
 local customerStory
+local trial
+local function trialText()
+	if not trial then return "" end
+	if trial.complete then return "3일 체험 끝 · 재접속하면 초기화" end
+	return trial.day .. "일 · 손님 " .. trial.customers .. "/3 · 판매 기회 " .. trial.sales .. " (목표 2)\n체험 기록은 재접속하면 초기화"
+end
 local function recordSelectionScroll(node, retainPrior, guardScroll)
 	baselineGeneration = (baselineGeneration or 0) + 1
 	local generation = baselineGeneration
@@ -2552,6 +2558,7 @@ setInteractive = function()
 	local uncertainTrade = not enabled and state and (state.phase == "negotiate" or state.phase == "counter")
 	start.Text = arrival:isActive() and "바로 도착" or "물건 살펴보기"
 	intro.Text = pending and "처리하고 있어요. 잠시 기다려 주세요." or (recovering and recoveryDetail or (arrival:isActive() and "손님이 들어오고 있어요." or (state and state.phase == "waiting" and arrivalMessage or "진행 중인 거래를 살펴보세요.")))
+	if enabled and trial then intro.Text ..= "\n" .. trialText() end
 	if not enabled then stopDrag() if rotationMode then rotationMode:blur() end end
 	for _, node in gui:GetDescendants() do
 		if node:IsA("TextButton") then
@@ -2781,6 +2788,7 @@ invoke = function(action, value)
 	local wasFound = action == "answer" and state and state.discovered[value.clue]
 	displayConfirmed = result.ok == true and type(result.state) == "table"
 	if result.state then state = result.state end
+	trial = result.ok and type(result.trial) == "table" and result.trial or nil
 	-- A rejected, missing or discontinuous revision cannot confirm continuity.
 	if customerStory and (not result.ok or not state or (state.phase ~= "inspect" and state.phase ~= "negotiate" and state.phase ~= "counter")
 		or (state.itemId or "musicBox") ~= customerStory.itemId or state.day ~= customerStory.day
@@ -2841,6 +2849,9 @@ invoke = function(action, value)
 	if result.ok and state then
 		local summary = Rules.saleSummary(state)
 		if summary then speech.Text = (state.itemId == "pocketWatch" and "오래된 회중시계를" or "오르골을") .. " 팔았어요!\n" .. summary end
+	end
+	if result.ok and state and state.phase == "closed" and trial and (not samePhase or Rules.saleSummary(state)) then
+		speech.Text ..= "\n" .. trialText()
 	end
 	if changedNightContext and action ~= "get" then
 		local item = state.itemId == "pocketWatch" and "오래된 회중시계를" or "오르골을"
