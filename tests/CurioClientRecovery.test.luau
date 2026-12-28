@@ -858,7 +858,7 @@ luau.load(displayCode .. [[
     for _, item in {"musicBox", "pocketWatch"} do
       for _, width in {565, 677, 1081} do
        for _, customer in {1, 2} do
-        for _, phase in {"negotiate", "counter"} do
+        for _, phase in {"inspect", "negotiate", "counter"} do
          for _, count in {-1, 0, 1, 1000000000} do
           for _, status in {"ready", "pending", "recovering"} do
             local recorded = count
@@ -868,11 +868,11 @@ luau.load(displayCode .. [[
             pending, recovering, displayConfirmed = status == "pending", status == "recovering", true
             stage.Visible = true
             updateDisplay()
-            assert(not displayBillboard.Enabled, "trade must hide the world label")
+            assert(not displayBillboard.Enabled, "appraisal must hide the world label")
             assert((displayModel.Parent == displayFolder) == (not uncertain and count > 0))
-            if uncertain or count == -1 then assert(displayLabel.Text == "전시 기록 확인 안 됨")
-            elseif count == 0 then assert(displayLabel.Text == "기록된 전시 수: 0")
-            else assert(displayLabel.Text == "전시 수: " .. count .. " · 예시품") end
+            if uncertain or count == -1 then assert(displayLabel.Text == "전시 기록 확인 안 됨" and purse.Text:find("전시 기록 확인 안 됨", 1, true))
+            elseif count == 0 then assert(displayLabel.Text == "기록된 전시 수: 0" and purse.Text:find("기록된 전시 수: 0", 1, true))
+            else assert(displayLabel.Text == "전시 수: " .. count .. " · 예시품" and purse.Text:find("기록된 전시 수: " .. count, 1, true)) end
             stage.Visible = false
             updateDisplay()
             assert(displayBillboard.Enabled == (uncertain or count <= 0), "shop visibility must be restored")

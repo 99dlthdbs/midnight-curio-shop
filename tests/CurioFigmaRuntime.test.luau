@@ -158,19 +158,34 @@ do
 	local node = function() return {Size = dim(1, -178, 0, 42), Position = dim(0.5, 21, 0, 12)} end
 	local figma = {mode = true, detailsTop = 232, board = {}, title = {}, storyButton = {}, scrollCue = {}, mark = {}, repair = {}, decor = {root = {}},
 		markMissing = {}, markFound = {}, repairMissing = {}, repairFound = {}, balance = {TextSize = 12, Font = "font"}}
-	local e = {stage = stage, viewportMeasure = {AbsoluteSize = {Y = 338}}, figma = figma, state = {phase = "inspect", money = 617, discovered = {mark = false, repair = false}},
+	local e = {stage = stage, viewportMeasure = {AbsoluteSize = {Y = 338}}, figma = figma, state = {phase = "inspect", money = 617, displayed = 0, discovered = {mark = false, repair = false}}, displayConfirmed = true,
 		pending = false, recovering = false, helpReading = false, statusMessage = "", recoveryNotice = {}, help = {},
 		scrollHint = node(), scrollHintText = {}, scrollHintLimit = {MaxSize = {X = 360}}, feedback = {Visible = false, Size = dim(1, -178, 0, 42)},
 		keyboardGuide = {}, customerBubble = {}, GuiService = {GuiNavigationEnabled = true},
 		UserInputService = {GetLastInputType = function() return "Mouse" end}, isGamepadInput = function() return false end,
 		compactClueHeader = function() return 406, 89 end,
-		TextService = {GetTextSize = function(_, text) return {X = #text * 6, Y = 14} end},
+		TextService = {GetTextSize = function(_, text, size)
+			local longest, lines = 0, 0
+			for line in (text .. "\n"):gmatch("(.-)\n") do longest = math.max(longest, utf8.len(line) or 0); lines += 1 end
+			return {X = longest * (size or 12), Y = lines * (size or 12)}
+		end},
 		Vector2 = {zero = {X = 0, Y = 0}, new = function(x, y) return {X = x, Y = y} end},
 		UDim = {new = function(scale, offset) return {Scale = scale, Offset = offset} end}, UDim2 = {new = dim, fromOffset = function(x, y) return dim(0, x, 0, y) end}}
-	local update, setBusy, setHelp = luau.load(source:sub(a, b - 1)
-		.. "\nreturn updateHeaderNotice, function(p,r) pending,recovering=p,r end, function(h) helpReading=h end", {environment = e})()
+	local update, setBusy, setHelp, setConfirmed = luau.load(source:sub(a, b - 1)
+		.. "\nreturn updateHeaderNotice, function(p,r) pending,recovering=p,r end, function(h) helpReading=h end, function(v) displayConfirmed=v end", {environment = e})()
 	update()
-	assert(figma.board.Visible and figma.storyButton.Visible and figma.balance.Visible and figma.balance.Text == "617코인" and figma.decor.root.Visible)
+	assert(figma.board.Visible and figma.storyButton.Visible and figma.balance.Visible and figma.balance.Text == "617코인\n전시 0" and figma.decor.root.Visible)
+	e.state.displayed = nil update()
+	assert(figma.balance.Text == "617코인\n전시 확인 안 됨")
+	e.state.displayed = 0 setConfirmed(false) update()
+	assert(figma.balance.Text == "617코인\n전시 확인 안 됨")
+	setConfirmed(true)
+	e.state.displayed = 1000000000 e.state.money = 1000000000 update()
+	assert(figma.balance.Text == "1000000000코인\n전시 1000000000")
+	assert(figma.balance.Size.X.Offset <= 145 and figma.balance.Size.Y.Offset <= 44)
+	local maxSize = e.TextService:GetTextSize(figma.balance.Text, figma.balance.TextSize)
+	assert(maxSize.X <= figma.balance.Size.X.Offset - 12 and maxSize.Y <= figma.balance.Size.Y.Offset - 8)
+	e.state.displayed, e.state.money = 0, 617 update()
 	assert(figma.mark.Text:find("아직 못 찾음", 1, true) and figma.repair.Text:find("아직 못 찾음", 1, true))
 	assert(figma.markMissing.Visible and not figma.markFound.Visible and figma.repairMissing.Visible and not figma.repairFound.Visible)
 	assert(e.customerBubble.Visible and figma.scrollCue.Visible and not e.help.Visible)

@@ -19,7 +19,7 @@ def replace_once(source, old, new):
     return source.replace(old, new, 1)
 
 
-def prepare_server(source, scenario):
+def prepare_server(source, scenario, displayed="zero"):
     source = replace_once(source, 'local DataStoreService = game:GetService("DataStoreService")\n',
                           'local RunService = game:GetService("RunService")\nif not RunService:IsStudio() then return end\n')
     source = replace_once(source, 'local RunService = game:GetService("RunService")\n\nlocal Rules', '\nlocal Rules')
@@ -28,9 +28,12 @@ def prepare_server(source, scenario):
     stop = source.index('Players.PlayerAdded:Connect(loadPlayer)', start)
     item = 'pocketWatch' if scenario.endswith('watch') else 'musicBox'
     sales = '"unknown"' if scenario.startswith('unknown') else '2'
+    display_values = {"zero": "0", "one": "1", "unknown": "nil", "max": "1000000000"}
+    display = display_values[displayed]
     fixture = f'''local function loadPlayer(player)
     local state = Rules.newState(false)
     state.itemId = "{item}"
+    state.displayed = {display}
     sessions[player] = {{busy = false, state = state, error = nil, tokens = 5,
         lastRequest = os.clock(), trial = {{status = "active", day = 1, customers = 2, sales = {sales}}}}}
 end
@@ -83,6 +86,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("output", type=Path)
     parser.add_argument("scenario", choices=SCENARIOS)
+    parser.add_argument("--displayed", choices=("zero", "one", "unknown", "max"), default="zero")
     args = parser.parse_args()
     output = args.output.resolve()
     if output.suffix != ".rbxlx" or output.exists():
@@ -91,7 +95,7 @@ def main():
         tmp = Path(tmp)
         server = tmp / "CurioServer.server.luau"
         client = tmp / "CurioClient.client.luau"
-        server.write_text(prepare_server((ROOT / "src/server/CurioThreeDayServer.server.luau").read_text(), args.scenario))
+        server.write_text(prepare_server((ROOT / "src/server/CurioThreeDayServer.server.luau").read_text(), args.scenario, args.displayed))
         client.write_text('local RunService = game:GetService("RunService")\nif not RunService:IsStudio() then return end\n' + (ROOT / "src/client/CurioClient.client.luau").read_text())
         project = copy.deepcopy(json.loads((ROOT / "default.project.json").read_text()))
         absolute_paths(project)
@@ -100,7 +104,7 @@ def main():
         project_path = tmp / "guard.project.json"
         project_path.write_text(json.dumps(project, ensure_ascii=False, indent=2))
         subprocess.run(["python3", str(ROOT / "scripts/check-lighting-project.py"), str(project_path)], check=True)
-        subprocess.run(["lune", "run", str(ROOT / "tests/StudioGuardSource.luau"), str(server), str(client), args.scenario], cwd=ROOT, check=True)
+        subprocess.run(["lune", "run", str(ROOT / "tests/StudioGuardSource.luau"), str(server), str(client), args.scenario, args.displayed], cwd=ROOT, check=True)
         built = tmp / "guard.rbxlx"
         subprocess.run(["rojo", "build", str(project_path), "-o", str(built)], check=True)
         subprocess.run(["python3", str(ROOT / "tests/LightingXml.test.py"), str(built)], check=True)

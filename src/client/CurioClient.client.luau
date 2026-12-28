@@ -986,9 +986,18 @@ updateHeaderNotice = function()
 			figma.repairMissing.Visible, figma.repairFound.Visible = not discovered.repair, discovered.repair == true
 		end
 		local money = state and state.money
-		figma.balance.Text = type(money) == "number" and (tostring(money) .. "코인") or "잔액 확인 중"
-		local moneyWidth = TextService:GetTextSize(figma.balance.Text, figma.balance.TextSize, figma.balance.Font, Vector2.new(1000, 1000)).X
-		figma.balance.Size = UDim2.fromOffset(math.clamp(math.ceil(moneyWidth) + 12, 65, 100), 27)
+		local balance = type(money) == "number" and (tostring(money) .. "코인") or "잔액 확인 중"
+		local count = displayConfirmed and state and state.displayed
+		local display = type(count) == "number" and ("전시 " .. count) or "전시 확인 안 됨"
+		figma.balance.Text = balance .. "\n" .. display
+		local fontSize, bounds = 12, nil
+		repeat
+			bounds = TextService:GetTextSize(figma.balance.Text, fontSize, figma.balance.Font, Vector2.new(10000, 10000))
+			if (bounds.X <= 133 and bounds.Y <= 36) or fontSize == 8 then break end
+			fontSize -= 1
+		until false
+		figma.balance.TextSize = fontSize
+		figma.balance.Size = UDim2.fromOffset(math.clamp(math.ceil(bounds.X) + 12, 65, 145), math.clamp(math.ceil(bounds.Y) + 8, 40, 44))
 		local noticeActive = (feedback and feedback.Visible) or statusMessage ~= ""
 		figma.balance.Visible = showFigma and not noticeActive and boardVisible
 		if showFigma then
@@ -2537,10 +2546,9 @@ local function updateDisplay()
 	end
 	displayBillboard.Size = UDim2.fromOffset(labelWidth, count and count > 0 and 24 or 36)
 	-- The world-space zero/unknown label can project behind trade controls.
-	-- Trade already carries the count in its own status; restore the world label
-	-- when leaving the trade view without changing the representative model.
-	local tradeOpen = stage.Visible and state and (state.phase == "negotiate" or state.phase == "counter")
-	displayBillboard.Enabled = not tradeOpen and not (count and count > 0)
+	-- The on-screen status carries the count while the appraisal is open.
+	-- Hide the projected label so it cannot overlap status controls.
+	displayBillboard.Enabled = not stage.Visible and not (count and count > 0)
 	if displayModel then displayModel.Parent = count and count > 0 and displayFolder or nil end
 	if state then
 		purse.Text = "내 돈 " .. state.money .. "  ·  " .. countText .. "  ·  감정 " .. math.max(0, 100 - (state.appraisalMistakes or 0) * 10) .. "점"
@@ -2872,6 +2880,7 @@ invoke = function(action, value)
 	if samePhase then
 		if action == "get" and retainedSpeech then speech.Text = retainedSpeech end
 		statusMessage = action == "get" and "진행을 확인했어요." or (result.message or "")
+		if quotaBlocked() and statusMessage == quotaReason() then statusMessage = "" end
 		if figma and figma.mode and action == "answer" and result.ok and statusMessage ~= "" then figma.answerStatus = statusMessage end
 	else
 		statusMessage = ""
@@ -2898,7 +2907,7 @@ invoke = function(action, value)
 		elseif state.phase == "counter" then speech.Text = "손님의 역제안을 살펴보세요." end
 	end
 	if (not samePhase or changedPriceContext) and state and state.phase == "inspect" then
-		speech.Text ..= quotaBlocked() and ("\n" .. quotaReason()) or "\n찾은 단서를 손님에게 알려주면 원하는 가격이 달라질 수 있어요."
+		if not quotaBlocked() then speech.Text ..= "\n찾은 단서를 손님에게 알려주면 원하는 가격이 달라질 수 있어요." end
 	elseif (not samePhase or changedPriceContext) and state and (state.phase == "negotiate" or state.phase == "counter") then
 		local prices = Rules.priceInfo(state)
 		local shared = (state.disclosed.mark and ("표시 " .. string.format("%+d", prices.mark)) or "") .. (state.disclosed.mark and state.disclosed.repair and ", " or "") .. (state.disclosed.repair and ("수선 " .. string.format("%+d", prices.repair)) or "")
@@ -3103,7 +3112,6 @@ render = function()
 			end
 		else
 			tip.Text = "물건을 돌려 살펴봐요."
-			if quotaBlocked() then tip.Text = quotaReason() end
 			local summary = discoverySummary(state)
 			if summary ~= "" then tip.Text = summary .. "\n" .. tip.Text end
 			local function clue(key, name, initial, share)

@@ -7,6 +7,7 @@ local Envelope = require("../src/server/CurioProgressEnvelope")
 local serverSource = fs.readFile(assert(process.args[1]))
 local clientSource = fs.readFile(assert(process.args[2]))
 local scenario = assert(process.args[3])
+local displayed = process.args[4] or "zero"
 for _, source in {serverSource, clientSource} do
     local calls = {}
     local env = {game = {GetService = function(_, name)
@@ -30,6 +31,11 @@ local p = {UserId = 123}
 added(p)
 local result = remote.OnServerInvoke(p, "get")
 assert(result.ok and result.state.phase == "inspect" and result.state.itemId == (scenario:find("watch", 1, true) and "pocketWatch" or "musicBox"))
+if displayed == "unknown" then
+    assert(result.state.displayed == nil)
+else
+    assert(result.state.displayed == (displayed == "one" and 1 or (displayed == "max" and 1000000000 or 0)))
+end
 assert(result.trial.sales == (scenario:find("unknown", 1, true) and "unknown" or 2))
 assert(not remote.OnServerInvoke(p, "negotiate", nil, result.state.version).ok)
 assert(remote.OnServerInvoke(p, "decline", nil, result.state.version).ok)

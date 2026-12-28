@@ -90,6 +90,8 @@ jobs:
           for scenario in cap-music cap-watch unknown-music unknown-watch; do
             python3 scripts/build-studio-guard.py "$RUNNER_TEMP/guard-$scenario.rbxlx" "$scenario"
           done
+          python3 scripts/build-studio-guard.py "$RUNNER_TEMP/guard-display-unknown.rbxlx" unknown-watch --displayed unknown
+          python3 scripts/build-studio-guard.py "$RUNNER_TEMP/guard-display-max.rbxlx" cap-music --displayed max
       - name: Verify serialized and decoded lighting
         run: |
           python3 tests/LightingXml.test.py "$RUNNER_TEMP/midnight-curio.rbxlx"
