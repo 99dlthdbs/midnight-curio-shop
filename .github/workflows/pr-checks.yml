@@ -96,6 +96,7 @@ jobs:
           lune run tests/CurioArrival.test.luau
           lune run tests/CurioPromptBinding.test.luau
           lune run tests/CurioClientCompile.test.luau
+          lune run tests/CurioExhibitionLayout.test.luau
           lune run tests/CurioExhibition.test.luau
           lune run tests/CurioServer.mock.test.luau
           lune run tests/CurioMixedVersion.test.luau
