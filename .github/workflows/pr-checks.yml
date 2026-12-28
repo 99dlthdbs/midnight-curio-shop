@@ -93,6 +93,7 @@ jobs:
           lune run tests/CurioRules.test.luau
           lune run tests/CurioProgressEnvelope.test.luau
           lune run tests/CurioThreeDayServer.test.luau
+          lune run tests/CurioThreeDayRecovery.test.luau
           lune run tests/CurioArrival.test.luau
           lune run tests/CurioPromptBinding.test.luau
           lune run tests/CurioServer.mock.test.luau
