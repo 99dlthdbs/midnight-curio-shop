@@ -5,15 +5,31 @@ local Drag = require("../src/shared/CurioPreviewDrag")
 local V, C = roblox.Vector3, roblox.CFrame
 local camera = {CFrame = C.new(0, 0, 10), FieldOfView = 50}
 local size = {X = 320, Y = 200}
-for _, offset in {0, 0.65} do
-	local marks = {{Position = V.new(-offset, 0, 0)}, {Position = V.new(offset, 0, 0)}}
-	assert(Drag.contains(camera, size, marks, V.new(0, 0, 1), 160, 100))
-	assert(not Drag.contains(camera, size, marks, V.new(0, 0, -1), 160, 100))
-	assert(not Drag.contains(camera, size, marks, V.new(0, 0, 1), 10, 10))
-	local rotated = C.Angles(0, math.rad(35), 0)
-	for _, mark in marks do mark.Position = rotated:PointToWorldSpace(mark.Position) end
-	assert(Drag.contains(camera, size, marks, rotated:VectorToWorldSpace(V.new(0, 0, 1)), 160, 100))
+local target = {Position = V.new(0, 0, 0)}
+local surface, occluder = {}, {}
+local firstHit, secondHit = target, surface
+local calls = 0
+local world = {Raycast = function(_, origin, direction)
+    calls += 1
+    if calls % 2 == 1 then return firstHit and {Instance = firstHit} or nil end
+    return secondHit and {Instance = secondHit} or nil
+end}
+local function hit(x, y, normal)
+    calls = 0
+    return Drag.contains(camera, size, world, target, surface, normal or V.new(0, 0, 1), x, y)
 end
+assert(hit(160, 100))
+assert(hit(182, 100))
+assert(not hit(183, 100))
+assert(not Drag.contains(camera, size, world, target, surface, V.new(0, 0, 1), 160, 100,
+	{left = 161, right = 320, top = 0, bottom = 200}), "clipped target must not activate")
+assert(not hit(160, 100, V.new(0, 0, -1)))
+firstHit = occluder assert(not hit(160, 100))
+firstHit, secondHit = target, occluder assert(not hit(160, 100))
+secondHit = nil assert(not hit(160, 100))
+secondHit = target assert(hit(160, 100))
+local rotated = C.Angles(0, math.rad(35), 0)
+assert(hit(160, 100, rotated:VectorToWorldSpace(V.new(0, 0, 1))))
 
 local source = fs.readFile("src/client/CurioClient.client.luau")
 local first = assert(source:find("local drag = PreviewDrag.new()", 1, true))
@@ -53,10 +69,11 @@ assert(count == 2 and stage.ScrollingEnabled)
 local callbackStart = assert(source:find("figma.openMarkFromPreview = function(position)", 1, true))
 local callbackEnd = assert(source:find("\nend", callbackStart, true))
 local marked = {Position = V.new(0, 0, 0), CFrame = C.new()}
+firstHit, secondHit = marked, surface
 local selected = {phase = "inspect", discovered = {mark = false}}
 local renders, focuses = 0, 0
-local cbEnv = {figma = {}, stage = stage, preview = preview, state = selected, isWatch = function(s) return s.itemId == "pocketWatch" end,
-	visualMarks = {music = {marked}, watch = {marked}}, previewCamera = camera, PreviewDrag = Drag,
+local cbEnv = {stage = stage, preview = preview, state = selected, isWatch = function(s) return s.itemId == "pocketWatch" end,
+	figma = {musicMarkTarget = marked, watchMarkTarget = marked, previewWorld = world}, model = {FindFirstChild = function() return surface end}, previewCamera = camera, PreviewDrag = Drag,
 	render = function() renders += 1 end, focusContent = function() focuses += 1 end}
 local open, set = luau.load(source:sub(callbackStart, callbackEnd + 3) .. "\nreturn figma.openMarkFromPreview, function(p, r, h, c) pending, recovering, helpReading, selectedClue = p, r, h, c end", {environment = cbEnv})()
 for _, item in {"musicBox", "pocketWatch"} do

@@ -339,7 +339,7 @@ local renderStart = assert(source:find("render = function()", 1, true))
 local modelStart = assert(source:find("local watch = isWatch(state)", renderStart, true))
 local modelEnd = assert(source:find("\n\tfor _, mark in watch and watchRepairMarks", modelStart, true))
 local musicModel, watchModel, itemViewport = {}, {}, {}
-local modelEnv = {musicModel = musicModel, watchModel = watchModel, preview = itemViewport, stage = {Visible = true}, updateCounter = function() end,
+local modelEnv = {musicModel = musicModel, watchModel = watchModel, preview = itemViewport, figma = {previewWorld = itemViewport}, stage = {Visible = true}, updateCounter = function() end,
 	isWatch = function(s) return s.itemId == "pocketWatch" end, fitPreviewCamera = function() end}
 local selectModel = luau.load("return function(state) " .. source:sub(modelStart, modelEnd - 1)
 	.. "\nreturn model end", {environment = modelEnv})()
@@ -359,7 +359,7 @@ for _, item in {"musicBox", "pocketWatch"} do
 		for _, discovered in {{mark = false, repair = false}, {mark = true, repair = true}} do
 			local musicMarks, watchMarks = {{}, {}, {}}, {{}, {}, {}, {}, {}}
 			local musicRepairs, watchRepairs = {{}, {}, {}}, {{}, {}, {}}
-			local env = {watch = item == "pocketWatch", state = {discovered = discovered}, selectedClue = selected,
+			local env = {watch = item == "pocketWatch", state = {phase = "inspect", discovered = discovered}, selectedClue = selected, figma = {watchMarkTarget = {}, musicMarkTarget = {}},
 				visualMarks = {music = musicMarks, watch = watchMarks}, musicRepairMarks = musicRepairs, watchRepairMarks = watchRepairs}
 			luau.load(source:sub(clueFirst, clueLast - 1), {environment = env})()
 			local marks, repairs = env.watch and watchMarks or musicMarks, env.watch and watchRepairs or musicRepairs

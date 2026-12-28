@@ -6,7 +6,7 @@ local source = fs.readFile("src/client/CurioClient.client.luau")
 local first = assert(source:find("local model = Instance.new(\"Model\")", 1, true))
 local last = assert(source:find("\nlocal function isWatch", first, true))
 local parts = {}
-local env = {preview = {}, Vector3 = roblox.Vector3,
+local env = {preview = {}, figma = {previewWorld = {}}, Vector3 = roblox.Vector3,
     Color3 = {fromRGB = function(r,g,b) return {r = r, g = g, b = b} end},
     Enum = {Material = {Wood = 1, Metal = 2, Neon = 3, SmoothPlastic = 4}, PartType = {Ball = 1, Cylinder = 2}},
     Instance = {new = function(class)
@@ -23,6 +23,9 @@ do
         return 0.2126 * linear(color.r) + 0.7152 * linear(color.g) + 0.0722 * linear(color.b)
     end
     local bed, cylinder = assert(named.MusicBed), assert(named.MusicCylinder)
+    local target = assert(named.MarkTarget)
+    assert(target.Shape == env.Enum.PartType.Ball and target.CanQuery ~= false and not target.CanCollide)
+    assert(math.abs((target.Position.Y - target.Size.Y / 2) - (bed.Position.Y + bed.Size.Y / 2)) < 0.0001)
     local before
     for index = 1, 3 do
         local mark = assert(named["Mark" .. index])
@@ -39,13 +42,13 @@ do
     assert(cylinder.Shape == env.Enum.PartType.Cylinder and named.MusicComb, "mechanism must retain its cylinder and comb")
     for _, name in {"MusicTurntable", "MusicFigureStand", "MusicFigure"} do
         local decoration = assert(named[name])
-        assert(not decoration.CanCollide and not decoration.CanTouch and not decoration.CanQuery, "figure must not block input")
+        assert(not decoration.CanCollide and not decoration.CanTouch and decoration.CanQuery, "figure must not block input")
         assert(decoration.Position.Z + decoration.Size.Z / 2 < named.Mark1.Position.Z - named.Mark1.Size.Z / 2,
             "turntable and figure must remain away from clue marks")
     end
     for index = 1, 8 do
         local tooth = assert(named["MusicTooth" .. index])
-        assert(not tooth.CanCollide and not tooth.CanTouch and not tooth.CanQuery, "mechanism must not block input or physics")
+        assert(not tooth.CanCollide and not tooth.CanTouch and tooth.CanQuery, "mechanism must not block input or physics")
         assert(tooth.Position.Z + tooth.Size.Z / 2 < named.Mark1.Position.Z - named.Mark1.Size.Z / 2,
             "mechanism must not overlap the clue marks")
     end

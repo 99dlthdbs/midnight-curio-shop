@@ -82,6 +82,10 @@ jobs:
           echo "$RUNNER_TEMP/curio-tools" >> "$GITHUB_PATH"
       - name: Build Roblox place
         run: sh scripts/build-place.sh "$RUNNER_TEMP/midnight-curio.rbxlx"
+      - name: Build isolated mark inspection fixtures
+        run: |
+          python3 scripts/build-mark-studio-guard.py "$RUNNER_TEMP/mark-music.rbxlx" music
+          python3 scripts/build-mark-studio-guard.py "$RUNNER_TEMP/mark-watch.rbxlx" watch
       - name: Verify serialized and decoded lighting
         run: |
           python3 tests/LightingXml.test.py "$RUNNER_TEMP/midnight-curio.rbxlx"

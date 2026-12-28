@@ -8,6 +8,7 @@ local last = assert(source:find('\nlocal requestDisplayRefresh',first,true))
 local function model(name)
  return {Clone=function()
   local marks={}
+  marks.MarkTarget={Destroy=function() marks.MarkTarget=nil end}
   for i=1,5 do marks[(name=='watch' and 'Star' or 'Mark')..i]={Transparency=1} end
   for i=1,3 do marks['RepairMark'..i]={Transparency=1} end
   return {Name=name,marks=marks,FindFirstChild=function(_,key) return marks[key] end,GetBoundingBox=function() return rbx.CFrame.new() end}
