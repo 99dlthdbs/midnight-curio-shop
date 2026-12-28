@@ -94,7 +94,7 @@ remote.OnServerInvoke = function(player, action, value, expectedVersion)
 		elseif not message and session.state.phase == "sell" then
 			message = object .. " 팔거나 가게에 전시할지 골라보세요."
 		end
-		return { ok = true, state = copy(session.state), trial = copy(session.trial), message = message or ("손님의 " .. object .. " 살펴보세요."), storyToken = session.storyToken, trial = copy(session.trial) }
+		return { ok = true, state = copy(session.state), message = message or ("손님의 " .. object .. " 살펴보세요."), storyToken = session.storyToken, trial = copy(session.trial) }
 	end
 	if expectedVersion ~= session.state.version then
 		return { ok = false, state = copy(session.state), trial = copy(session.trial), message = "상태가 변경되어 화면을 새로 고쳤습니다." }
@@ -116,6 +116,14 @@ remote.OnServerInvoke = function(player, action, value, expectedVersion)
 		end
 	end
 
+	-- After the two confirmed sales, this customer can inspect and decline.
+	local quota = session.trial
+	local blocked = quota.status == "active" and (quota.sales == "unknown" or quota.sales >= 2)
+	if blocked and (action == "negotiate" or action == "offer" or action == "counterAccept" or action == "counterReject") then
+		local reason = quota.sales == "unknown" and "오늘 판매 기록을 확인할 수 없어요. 살펴보고 안 살래요를 눌러요."
+			or "오늘 판매 기회를 다 썼어요. 살펴보고 안 살래요를 눌러요."
+		return {ok = false, state = copy(session.state), trial = copy(quota), message = reason}
+	end
 	if session.trial.status == "complete" and action ~= "restart" then
 		return {ok = false, state = copy(session.state), trial = copy(session.trial), message = "3일 결과를 확인하고 다시 시작해요."}
 	end

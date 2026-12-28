@@ -26,7 +26,8 @@ for _, dimensions in {{565, 338, 60}, {677, 338, 60}, {565, 280, 60}, {677, 280,
 			local stage = {Visible = true, AbsoluteSize = {X = width, Y = safeHeight - stageTop}, AbsolutePosition = {X = 0, Y = stageTop}, CanvasPosition = {Y = 37}}
 			local figma = {layout = FigmaLayout, inspectTool = inspect, answerPanel = {}, price = button("FigmaPrice"),
 				decor = {root = {}, window = {}, shelf = {}, lamp = {}, side = {}}}
-			local e = {stage = stage, gui = {}, helpPanel = {}, viewportMeasure = {AbsoluteSize = {X = width, Y = safeHeight}, AbsolutePosition = {Y = 0}},
+			local quotaFull = false
+			local e = {quotaBlocked = function() return quotaFull end, stage = stage, gui = {}, helpPanel = {}, viewportMeasure = {AbsoluteSize = {X = width, Y = safeHeight}, AbsolutePosition = {Y = 0}},
 				Layout = Layout, figma = figma, selectedClue = nil, helpReading = false,
 				state = {phase = "inspect", itemId = item, discovered = {mark = false, repair = false}},
 				purse = textNode("잔액"), speech = textNode("사연"), tip = textNode("안내"), decline = textNode(), found = textNode(), preview = textNode(),
@@ -66,6 +67,10 @@ for _, dimensions in {{565, 338, 60}, {677, 338, 60}, {565, 280, 60}, {677, 280,
 			children = {inspect, a, b, c}
 			run()
 			assert(figma.mode and not figma.layoutPending and not inspect.Visible and figma.answerPanel.Visible and figma.price.Visible and stage.CanvasPosition.Y == 37)
+			quotaFull = true run()
+			assert(not figma.price.Visible, "price control must disappear when sales are exhausted")
+			quotaFull = false run()
+			assert(figma.price.Visible)
 			setHelp(true)
 			run()
 			assert(figma.decor.window.Visible and not figma.decor.side.Visible and stage.CanvasPosition.Y == 37,

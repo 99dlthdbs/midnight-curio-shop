@@ -4,6 +4,8 @@ local luau = require("@lune/luau")
 local ActiveRules = require("../src/shared/CurioRules")
 local ActiveEnvelope = require("../src/server/CurioProgressEnvelope")
 local RecoveryProgress = require("../src/server/CurioRecoveryProgress")
+local OldEnvelope = require("./fixtures/ThreeDayRecoveryEnvelope")
+local OldRules = require("./fixtures/ThreeDayRecoveryRules")
 local function copy(v)
     if type(v) ~= "table" then return v end
     local out = {} for k, x in pairs(v) do out[k] = copy(x) end return out
@@ -167,4 +169,161 @@ saved = ActiveEnvelope.encode(ActiveRules.newState(), ActiveEnvelope.fresh(), Ac
 
 saved.progress.status = "future-format"
 recovery.join() assert(not recovery.call("get").ok) recovery.leave()
+-- Confirmed sales consume opportunities; the third customer can inspect and decline.
+for _, first in {active, recovery} do
+    local second = first == active and recovery or active
+    saved = nil first.join()
+    assert(first.call("start", nil, 0).state.itemId == "musicBox")
+    assert(first.call("negotiate", nil, 1).ok)
+    assert(first.call("offer", 350, 2).ok)
+    assert(first.call("observe", nil, 3).ok)
+    assert(first.call("store", nil, 4).ok)
+    local sold1 = first.call("sell", "collector", 5)
+    assert(sold1.ok and sold1.trial.sales == 1 and sold1.trial.customers == 1)
+    assert(not first.call("sell", "collector", 5).ok)
+    assert(first.call("next", nil, 6).ok)
+    first.leave() second.join()
+    assert(second.call("start", nil, 7).state.itemId == "pocketWatch")
+    assert(second.call("negotiate", nil, 8).ok)
+    assert(second.call("offer", 320, 9).state.phase == "counter")
+    assert(second.call("counterAccept", nil, 10).ok)
+    assert(second.call("observe", nil, 11).ok)
+    assert(second.call("store", nil, 12).ok)
+    mode = "after"
+    assert(not second.call("sell", "general", 13).ok)
+    mode = "normal" second.leave() first.join()
+    local restored = first.call("get")
+    assert(restored.state.version == 14 and restored.state.phase == "closed" and restored.trial.sales == 2 and restored.trial.customers == 2)
+    assert(not first.call("sell", "general", 13).ok)
+    assert(first.call("next", nil, 14).ok)
+    local third = first.call("start", nil, 15)
+    assert(third.ok and third.state.phase == "inspect" and third.trial.sales == 2)
+    for _, action in {"negotiate", "offer", "counterAccept", "counterReject"} do
+        local blocked = first.call(action, action == "offer" and 350 or nil, 16)
+        assert(not blocked.ok and blocked.state.version == 16 and blocked.state.money == third.state.money and blocked.trial.sales == 2)
+    end
+    assert(first.call("answer", {clue = "repair", answer = "3"}, 16).ok)
+    local declined = first.call("decline", nil, 17)
+    assert(declined.ok and declined.trial.customers == 3 and declined.trial.sales == 2)
+    local nextDay = first.call("next", nil, 18)
+    assert(nextDay.ok and nextDay.trial.day == 2 and nextDay.trial.customers == 0 and nextDay.trial.sales == 0)
+    first.leave()
+end
+-- Display ends the customer but does not consume a sale, and insufficient funds can decline.
+saved = nil recovery.join()
+assert(recovery.call("start", nil, 0).ok)
+assert(recovery.call("negotiate", nil, 1).ok)
+assert(recovery.call("offer", 350, 2).ok)
+assert(recovery.call("observe", nil, 3).ok)
+assert(recovery.call("store", nil, 4).ok)
+local displayed = recovery.call("display", nil, 5)
+assert(displayed.ok and displayed.trial.sales == 0 and displayed.trial.customers == 1)
+recovery.leave()
+-- Three displays remain non-consuming with a synthetic balance sufficient for all three.
+local displayTrade = ActiveRules.newState(true) displayTrade.money = 2000
+saved = ActiveEnvelope.encode(displayTrade, ActiveEnvelope.fresh(), ActiveRules) active.join()
+local displayVersion = 0
+for customer = 1, 3 do
+    assert(active.call("start", nil, displayVersion).ok) displayVersion += 1
+    assert(active.call("negotiate", nil, displayVersion).ok) displayVersion += 1
+    assert(active.call("offer", 350, displayVersion).ok) displayVersion += 1
+    assert(active.call("observe", nil, displayVersion).ok) displayVersion += 1
+    assert(active.call("store", nil, displayVersion).ok) displayVersion += 1
+    local result = active.call("display", nil, displayVersion) displayVersion += 1
+    assert(result.ok and result.trial.customers == customer and result.trial.sales == 0)
+    if customer < 3 then assert(active.call("next", nil, displayVersion).ok) displayVersion += 1 end
+end
+active.leave()
+-- Result survives cross-server reload; explicit restart preserves money and resets sales.
+local finalTrade = ActiveRules.newState()
+assert(ActiveRules.apply(finalTrade, "decline"))
+finalTrade.money = 779
+saved = ActiveEnvelope.encode(finalTrade, {status = "complete", day = 3, customers = 3, sales = 2}, ActiveRules)
+recovery.join()
+assert(recovery.call("get").trial.sales == 2)
+assert(not recovery.call("next", nil, 0).ok)
+local reset = recovery.call("restart", nil, 0)
+assert(reset.ok and reset.trial.sales == 0 and reset.trial.day == 1 and reset.state.money == 779)
+assert(not recovery.call("restart", nil, 0).ok)
+recovery.leave() active.join()
+assert(active.call("get").trial.sales == 0 and active.call("get").state.money == 779)
+active.leave()
+local counterState = ActiveRules.newState()
+assert(ActiveRules.apply(counterState, "negotiate"))
+assert(ActiveRules.apply(counterState, "offer", 320))
+saved = ActiveEnvelope.encode(counterState, {status = "active", day = 1, customers = 2, sales = 2}, ActiveRules)
+recovery.join()
+assert(not recovery.call("counterAccept", nil, 0).ok)
+assert(recovery.call("get").state.money == 1000)
+assert(recovery.call("decline", nil, 0).ok)
+recovery.leave()
+for _, current in {active, recovery} do
+    local negotiating = ActiveRules.newState()
+    assert(ActiveRules.apply(negotiating, "negotiate"))
+    saved = ActiveEnvelope.encode(negotiating, {status = "active", day = 1, customers = 2, sales = 2}, ActiveRules)
+    current.join()
+    assert(not current.call("offer", 350, 0).ok and current.call("get").state.money == 1000)
+    assert(current.call("decline", nil, 0).ok)
+    current.leave()
+end
+local poor = ActiveRules.newState() poor.money = 1
+saved = ActiveEnvelope.encode(poor, ActiveEnvelope.fresh(), ActiveRules)
+active.join()
+assert(active.call("negotiate", nil, 0).ok)
+assert(not active.call("offer", 350, 1).ok)
+assert(active.call("decline", nil, 1).ok)
+active.leave()
+-- A v1 envelope has no reliable sale count: do not guess, retain unknown fields and block buying until next day.
+local oldTrade = ActiveRules.newState(true)
+saved = {format = "curio-progress-envelope-v1", trade = oldTrade, progress = {status = "active", day = 1, customers = 1, future = "keep"}, outer = {keep = 1}}
+active.join()
+assert(active.call("get").trial.sales == "unknown")
+assert(active.call("start", nil, 0).ok)
+assert(saved.format == "curio-progress-envelope-v2" and saved.outer.keep == 1 and saved.progress.future == "keep")
+assert(not active.call("negotiate", nil, 1).ok)
+assert(active.call("decline", nil, 1).ok)
+assert(active.call("next", nil, 2).ok)
+assert(active.call("start", nil, 3).ok)
+assert(active.call("decline", nil, 4).ok)
+local day2 = active.call("next", nil, 5)
+assert(day2.ok and day2.trial.day == 2 and day2.trial.sales == 0)
+active.leave()
+-- Pre-existing v1 purchased items remain saleable; unknown history stays unknown.
+for _, item in {"musicBox", "pocketWatch"} do
+    for _, phase in {"night", "sell"} do
+        local purchased = ActiveRules.newState()
+        purchased.itemId = item purchased.displayed = nil
+        assert(ActiveRules.apply(purchased, "negotiate"))
+        assert(ActiveRules.apply(purchased, "offer", 350))
+        if phase == "sell" then assert(ActiveRules.apply(purchased, "observe")); assert(ActiveRules.apply(purchased, "store")) end
+        saved = {format = "curio-progress-envelope-v1", trade = purchased, progress = {status = "active", day = 1, customers = 2}}
+        recovery.join()
+        local opened = recovery.call("get")
+        assert(opened.ok and opened.trial.sales == "unknown" and opened.state.money == 650)
+        local v = opened.state.version
+        if phase == "night" then assert(recovery.call("observe", nil, v).ok) v += 1; assert(recovery.call("store", nil, v).ok) v += 1 end
+        local sold = recovery.call("sell", "collector", v)
+        assert(sold.ok and sold.state.money == 1150 and sold.state.displayed == nil and sold.trial.sales == "unknown" and sold.trial.customers == 3)
+        recovery.leave()
+    end
+end
+-- Previous v1 servers cannot write the v2 envelope; older unknown sales keys are not overwritten.
+local obsolete = makeServer("tests/fixtures/ThreeDayRecoveryServer.luau", OldRules, OldEnvelope)
+obsolete.join() assert(not obsolete.call("get").ok) obsolete.leave()
+-- Previously loaded v1 session is fenced after the v2 write, while old-first is undetectable after reload.
+saved = {format = "curio-progress-envelope-v1", trade = ActiveRules.newState(true), progress = {status = "active", day = 1, customers = 0}}
+obsolete.join() active.join()
+assert(active.call("start", nil, 0).ok)
+assert(not obsolete.call("start", nil, 0).ok)
+obsolete.leave() active.leave()
+saved = {format = "curio-progress-envelope-v1", trade = ActiveRules.newState(true), progress = {status = "active", day = 1, customers = 0}}
+obsolete.join() active.join()
+assert(obsolete.call("start", nil, 0).ok)
+assert(not active.call("start", nil, 0).ok)
+obsolete.leave() active.leave() active.join()
+assert(active.call("get").trial.sales == "unknown")
+active.leave()
+saved = {format = "curio-progress-envelope-v1", trade = oldTrade, progress = {status = "active", day = 1, customers = 1, sales = {unknown = true}}}
+recovery.join() assert(not recovery.call("get").ok) recovery.leave()
+assert(saved.progress.sales.unknown)
 print("CurioThreeDayRecovery: independent recovery candidate, conflicts and uncertain writes passed in memory")

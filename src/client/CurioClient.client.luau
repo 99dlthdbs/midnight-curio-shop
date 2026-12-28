@@ -45,11 +45,18 @@ local statusMessage, recoveryDetail, retainedSpeech = "", "", nil
 -- Transient only: a confirmed customer story belongs to this trade session.
 local customerStory
 local trial
+local function quotaBlocked()
+	return trial and trial.status == "active" and (trial.sales == 2 or trial.sales == "unknown")
+end
+local function quotaReason()
+	return trial and trial.sales == "unknown" and "오늘 판매 기록을 확인할 수 없어요. 살펴보고 안 살래요를 눌러요."
+		or "오늘 판매 기회를 다 썼어요. 살펴보고 안 살래요를 눌러요."
+end
 local function trialText()
 	if not trial then return "" end
 	if trial.status == "legacy" then return "이전 기록 확인 중" end
 	if trial.status == "complete" then return "3일 끝 · 손님 9명" end
-	return trial.day .. "일 · 손님 " .. trial.customers .. "/3"
+	return trial.day .. "일 · 손님 " .. trial.customers .. "/3 · 판매 " .. (trial.sales == "unknown" and "확인 안 됨" or (tostring(trial.sales) .. "/2"))
 end
 local function recordSelectionScroll(node, retainPrior, guardScroll)
 	baselineGeneration = (baselineGeneration or 0) + 1
@@ -2047,7 +2054,7 @@ figma.reflow = function(width, height, purseHeight, speechWidth, speechHeight)
 	actions.ZIndex = 2
 	figma.inspectTool.Visible = selectedClue == nil
 	figma.answerPanel.Visible = selectedClue ~= nil
-	figma.price.Visible = selectedClue ~= nil
+	figma.price.Visible = selectedClue ~= nil and not quotaBlocked()
 	figma.price.AnchorPoint = Vector2.zero
 	figma.price.Position = UDim2.fromOffset(plan.priceHit.x, plan.priceHit.y - originY)
 	figma.price.Size = UDim2.fromOffset(plan.priceHit.width, plan.priceHit.height)
@@ -2864,13 +2871,15 @@ invoke = function(action, value)
 		elseif state.phase == "counter" then speech.Text = "손님의 역제안을 살펴보세요." end
 	end
 	if (not samePhase or changedPriceContext) and state and state.phase == "inspect" then
-		speech.Text ..= "\n찾은 단서를 손님에게 알려주면 원하는 가격이 달라질 수 있어요."
+		speech.Text ..= quotaBlocked() and ("\n" .. quotaReason()) or "\n찾은 단서를 손님에게 알려주면 원하는 가격이 달라질 수 있어요."
 	elseif (not samePhase or changedPriceContext) and state and (state.phase == "negotiate" or state.phase == "counter") then
 		local prices = Rules.priceInfo(state)
 		local shared = (state.disclosed.mark and ("표시 " .. string.format("%+d", prices.mark)) or "") .. (state.disclosed.mark and state.disclosed.repair and ", " or "") .. (state.disclosed.repair and ("수선 " .. string.format("%+d", prices.repair)) or "")
 		speech.Text = (not result.ok and result.message and (result.message .. "\n") or "")
 			.. "희망 " .. prices.expected .. " · 잔액 " .. tostring(state.money or "확인 중") .. "코인\n공개 " .. (shared ~= "" and shared or "없음")
-		if state.phase == "negotiate" then
+		if quotaBlocked() then
+			speech.Text ..= "\n" .. quotaReason()
+		elseif state.phase == "negotiate" then
 			speech.Text ..= "\n제안가에 살 수 있어요."
 		else
 			if state.money < state.counter then
@@ -3067,6 +3076,7 @@ render = function()
 			end
 		else
 			tip.Text = "물건을 돌려 살펴봐요."
+			if quotaBlocked() then tip.Text = quotaReason() end
 			local summary = discoverySummary(state)
 			if summary ~= "" then tip.Text = summary .. "\n" .. tip.Text end
 			local function clue(key, name, initial, share)
@@ -3081,17 +3091,19 @@ render = function()
 			end
 			clue("mark", "MarkTool", "표시 찾기", "표시")
 			clue("repair", "RepairTool", "자국 찾기", "자국")
-			button("Negotiate", "가격 정하기 →", function() invoke("negotiate") end, true)
+			if not quotaBlocked() then button("Negotiate", "가격 정하기 →", function() invoke("negotiate") end, true) end
 		end
 	elseif state.phase == "negotiate" then
 		offer = math.min(offer, state.money, 1000000)
 		button("OfferDown", "− 10", function() offer = math.max(10, offer - 10) render() end)
-		button("Offer", offer .. "코인에 살래요", function() invoke("offer", offer) end, true)
+		local offerButton = button("Offer", offer .. "코인에 살래요", function() invoke("offer", offer) end, true)
+		offerButton:SetAttribute("Unavailable", quotaBlocked() and true or nil)
 		button("OfferUp", "+ 10", function() offer = math.min(state.money, 1000000, offer + 10) render() end)
 	elseif state.phase == "counter" then
 		local accept = button("CounterAccept", state.counter .. "코인에 살래요", function() invoke("counterAccept") end, true)
-		accept:SetAttribute("Unavailable", state.money < state.counter)
-		button("CounterReject", "다른 가격 말하기", function() invoke("counterReject") end)
+		accept:SetAttribute("Unavailable", state.money < state.counter or quotaBlocked())
+		local rejectCounter = button("CounterReject", "다른 가격 말하기", function() invoke("counterReject") end)
+		rejectCounter:SetAttribute("Unavailable", quotaBlocked() and true or nil)
 	elseif state.phase == "night" then
 		if not state.observed then
 			button("Observe", watch and "시계 열기" or "뚜껑 열기", function() invoke("observe") end, true)

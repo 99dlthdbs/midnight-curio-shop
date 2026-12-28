@@ -40,7 +40,7 @@ local bad = copy(updated) bad.progress.customers = 4
 assert(Envelope.decode(bad, Rules) == nil)
 bad = copy(updated) bad.progress = {status = "complete", day = 2, customers = 3, opportunities = 2}
 assert(Envelope.decode(bad, Rules) == nil)
-local completed = {status = "complete", day = 3, customers = 3, opportunities = 2}
+local completed = {status = "complete", day = 3, customers = 3, sales = 2}
 assert(Envelope.encode(waiting, completed, Rules) == nil)
 assert(Envelope.decode(assert(Envelope.encode(closed, completed, Rules)), Rules))
 local tagged = copy(old) tagged.phase = "curio2:inspect"

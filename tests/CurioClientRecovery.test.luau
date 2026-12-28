@@ -16,7 +16,7 @@ local function scenario(mode, checks, prelude)
     local env = {
         task = { delay = function(delay, fn) table.insert(queue, { at = now + delay, fn = fn }) end },
         speech = { Text = "" }, stage = {}, Vector2 = { zero = 0 }, GuiService = {}, testedRestoreAction = testedRestoreAction,
-        setInteractive = function() end, setOpen = function() end,
+        setInteractive = function() end, setOpen = function() end, quotaBlocked = function() return false end, quotaReason = function() return "" end,
         updateHeaderNotice = function() end, os = { clock = function() return now end },
         focusInitial = function() initialFocusCount += 1 end,
         focusContent = function() contentFocusCount += 1 end,
@@ -935,7 +935,7 @@ local helpSelectionEnv = {
 }
 luau.load(string.sub(source, interactiveStart, interactiveEnd - 1) .. "\nsetInteractive()", {environment = helpSelectionEnv})()
 assert(helpService.SelectedObject == safeClose and helpTransfers == 1)
-assert(string.find(source, 'accept:SetAttribute("Unavailable", state.money < state.counter)', 1, true))
+assert(string.find(source, 'accept:SetAttribute("Unavailable", state.money < state.counter or quotaBlocked())', 1, true))
 local activeArrival = true
 local startButton = {IsA = function(_, name) return name == "TextButton" end, GetAttribute = function() return false end}
 local arrivalEnv = {

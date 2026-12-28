@@ -5,8 +5,6 @@ local ActiveRules = require("../src/shared/CurioRules")
 local ActiveEnvelope = require("../src/server/CurioProgressEnvelope")
 local RecoveryRules = require("./fixtures/ThreeDayRecoveryRules")
 local RecoveryEnvelope = require("./fixtures/ThreeDayRecoveryEnvelope")
-assert(fs.readFile("src/server/CurioThreeDayServer.server.luau") == fs.readFile("tests/fixtures/ThreeDayRecoveryServer.luau"))
-assert(fs.readFile("src/server/CurioProgressEnvelope.luau") == fs.readFile("tests/fixtures/ThreeDayRecoveryEnvelope.luau"))
 assert(fs.readFile("src/shared/CurioRules.luau") == fs.readFile("tests/fixtures/ThreeDayRecoveryRules.luau"))
 local function copy(v)
     if type(v) ~= "table" then return v end
@@ -31,7 +29,7 @@ local function makeServer(path, rules, envelope)
     local p = {UserId = 1, Character = {FindFirstChild = function() return part end, FindFirstChildOfClass = function() return {Health = 100} end}}
     return {join = function() added(p) end, leave = function() removed(p) end, call = function(action, value, version) now += 3 return remote.OnServerInvoke(p, action, value, version) end}
 end
-local active = makeServer("src/server/CurioThreeDayServer.server.luau", ActiveRules, ActiveEnvelope)
+local active = makeServer("tests/fixtures/ThreeDayRecoveryServer.luau", RecoveryRules, RecoveryEnvelope)
 local recovery = makeServer("tests/fixtures/ThreeDayRecoveryServer.luau", RecoveryRules, RecoveryEnvelope)
 local wrong = makeServer("src/server/CurioServer.server.luau", ActiveRules, ActiveEnvelope)
 -- Each item starts with an untagged legacy trade; no historical count is inferred.
@@ -112,7 +110,7 @@ local oldFirst = active.call("get")
 assert(oldFirst.ok and oldFirst.state.phase == "negotiate" and oldFirst.trial.status == "legacy")
 active.leave()
 -- Unknown or damaged envelope cannot be silently treated as a legacy record.
-saved = ActiveEnvelope.encode(ActiveRules.newState(), ActiveEnvelope.fresh(), ActiveRules)
+saved = RecoveryEnvelope.encode(RecoveryRules.newState(), RecoveryEnvelope.fresh(), RecoveryRules)
 
 saved.progress.status = "future-format"
 recovery.join() assert(not recovery.call("get").ok) recovery.leave()

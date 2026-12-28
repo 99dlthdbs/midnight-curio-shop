@@ -141,7 +141,7 @@ local tipEnd = assert(source:find('\n\t\t\tlocal function clue(', tipStart, true
 local summaryStart = assert(source:find("local function discoverySummary(s)", 1, true))
 local summaryEnd = assert(source:find("\nrender = function()", summaryStart, true))
 local summary = luau.load(source:sub(summaryStart, summaryEnd - 1) .. "\nreturn discoverySummary", {environment = {isWatch = function(s) return rules.itemId(s) == "pocketWatch" end}})()
-local detailEnv = {tip = {}, Rules = rules, discoverySummary = summary}
+local detailEnv = {tip = {}, Rules = rules, discoverySummary = summary, quotaBlocked = function() return false end}
 local showDetail = luau.load("return function(watch, state) " .. source:sub(tipStart, tipEnd - 1) .. " end", {environment = detailEnv})()
 local infoState = rules.newState(false)
 showDetail(false, infoState)
