@@ -82,10 +82,13 @@ jobs:
           echo "$RUNNER_TEMP/curio-tools" >> "$GITHUB_PATH"
       - name: Build Roblox place
         run: sh scripts/build-place.sh "$RUNNER_TEMP/midnight-curio.rbxlx"
+      - name: Build independent recovery place
+        run: sh scripts/build-recovery-place.sh "$RUNNER_TEMP/midnight-curio-recovery.rbxlx"
       - name: Verify serialized and decoded lighting
         run: |
           python3 tests/LightingXml.test.py "$RUNNER_TEMP/midnight-curio.rbxlx"
           "$RUNNER_TEMP/curio-reader/lune" run tests/LightingRead.test.luau "$RUNNER_TEMP/midnight-curio.rbxlx"
+          "$RUNNER_TEMP/curio-reader/lune" run tests/LightingRead.test.luau "$RUNNER_TEMP/midnight-curio-recovery.rbxlx"
       - name: Verify syncback guard on a disposable project
         run: python3 tests/LightingSyncback.test.py
       - name: Test trade, persistence, recovery and layout
@@ -94,6 +97,7 @@ jobs:
           lune run tests/CurioProgressEnvelope.test.luau
           lune run tests/CurioThreeDayServer.test.luau
           lune run tests/CurioThreeDayRecovery.test.luau
+          lune run tests/CurioThreeDayPinnedRecovery.test.luau
           lune run tests/CurioArrival.test.luau
           lune run tests/CurioPromptBinding.test.luau
           lune run tests/CurioServer.mock.test.luau

@@ -1,13 +1,9 @@
--- Shared in-memory single-key store; candidate files are fixed at 8dbb720.
+-- Shared in-memory single-key store; active and independent recovery servers.
 local fs = require("@lune/fs")
 local luau = require("@lune/luau")
 local ActiveRules = require("../src/shared/CurioRules")
 local ActiveEnvelope = require("../src/server/CurioProgressEnvelope")
-local RecoveryRules = require("./fixtures/ThreeDayRecoveryRules")
-local RecoveryEnvelope = require("./fixtures/ThreeDayRecoveryEnvelope")
-assert(fs.readFile("src/server/CurioThreeDayServer.server.luau") == fs.readFile("tests/fixtures/ThreeDayRecoveryServer.luau"))
-assert(fs.readFile("src/server/CurioProgressEnvelope.luau") == fs.readFile("tests/fixtures/ThreeDayRecoveryEnvelope.luau"))
-assert(fs.readFile("src/shared/CurioRules.luau") == fs.readFile("tests/fixtures/ThreeDayRecoveryRules.luau"))
+local RecoveryProgress = require("../src/server/CurioRecoveryProgress")
 local function copy(v)
     if type(v) ~= "table" then return v end
     local out = {} for k, x in pairs(v) do out[k] = copy(x) end return out
@@ -17,6 +13,12 @@ local store = {GetAsync = function() return copy(saved) end}
 function store:UpdateAsync(_, callback)
     if mode == "before" then error("before commit") end
     local nextValue = callback(copy(saved))
+    if mode == "retry-conflict" then
+        saved.future.nested.keep = 3
+        nextValue = callback(copy(saved))
+    elseif mode == "retry-same" then
+        nextValue = callback(copy(saved))
+    end
     if nextValue ~= nil then saved = copy(nextValue) end
     if mode == "after" then error("response lost") end
     return copy(saved)
@@ -26,13 +28,13 @@ local function makeServer(path, rules, envelope)
     local players = {PlayerAdded = {Connect = function(_, fn) added = fn end}, PlayerRemoving = {Connect = function(_, fn) removed = fn end}, GetPlayers = function() return {} end}
     local part = {Position = setmetatable({}, {__sub = function() return {Magnitude = 0} end}), IsA = function(_, name) return name == "BasePart" end}
     local services = {Players = players, DataStoreService = {GetDataStore = function() return store end}, RunService = {IsStudio = function() return false end}, ReplicatedStorage = {WaitForChild = function(_, name) return name end}, HttpService = {GenerateGUID = function() return "token" end}}
-    local env = {game = {GetService = function(_, name) return services[name] end}, workspace = {FindFirstChild = function() return {FindFirstChild = function() return part end} end}, Instance = {new = function() remote = {} return remote end}, require = function(name) return name == "CurioProgressEnvelope" and envelope or rules end, os = {clock = function() return now end}, task = {spawn = function(fn, ...) fn(...) end}}
+    local env = {game = {GetService = function(_, name) return services[name] end}, workspace = {FindFirstChild = function() return {FindFirstChild = function() return part end} end}, Instance = {new = function() remote = {} return remote end}, require = function(name) return name == "CurioRecoveryProgress" and RecoveryProgress or (name == "CurioProgressEnvelope" and envelope or rules) end, os = {clock = function() return now end}, task = {spawn = function(fn, ...) fn(...) end}}
     luau.load(fs.readFile(path), {environment = env})()
     local p = {UserId = 1, Character = {FindFirstChild = function() return part end, FindFirstChildOfClass = function() return {Health = 100} end}}
     return {join = function() added(p) end, leave = function() removed(p) end, call = function(action, value, version) now += 3 return remote.OnServerInvoke(p, action, value, version) end}
 end
 local active = makeServer("src/server/CurioThreeDayServer.server.luau", ActiveRules, ActiveEnvelope)
-local recovery = makeServer("tests/fixtures/ThreeDayRecoveryServer.luau", RecoveryRules, RecoveryEnvelope)
+local recovery = makeServer("src/server/CurioRecoveryServer.server.luau", ActiveRules, ActiveEnvelope)
 local wrong = makeServer("src/server/CurioServer.server.luau", ActiveRules, ActiveEnvelope)
 -- Each item starts with an untagged legacy trade; no historical count is inferred.
 for _, item in {"musicBox", "pocketWatch"} do
@@ -65,6 +67,55 @@ for _, item in {"musicBox", "pocketWatch"} do
     assert(resumed.ok and resumed.state.money == 1150 and resumed.state.displayed == nil and resumed.trial.day == 1)
     recovery.leave()
 end
+-- Recovery starts from both already-owned legacy phases and both outcomes.
+for _, phase in {"night", "sell"} do
+    for _, item in {"musicBox", "pocketWatch"} do
+        for _, outcome in {"sell", "display"} do
+            local legacy = ActiveRules.newState()
+            legacy.itemId, legacy.displayed = item, nil
+            legacy.unknown = {nested = {value = "keep"}}
+            assert(ActiveRules.apply(legacy, "negotiate"))
+            assert(ActiveRules.apply(legacy, "offer", 350))
+            if phase == "sell" then assert(ActiveRules.apply(legacy, "observe")); assert(ActiveRules.apply(legacy, "store")) end
+            saved = legacy
+            recovery.join()
+            local r = recovery.call("get")
+            assert(r.ok and r.trial.status == "legacy" and r.state.phase == phase)
+            local v = r.state.version
+            if phase == "night" then
+                assert(recovery.call("observe", nil, v).ok) v += 1
+                assert(recovery.call("store", nil, v).ok) v += 1
+            end
+            local closed = recovery.call(outcome, outcome == "sell" and "general" or nil, v) v += 1
+            assert(closed.ok and closed.trial.status == "legacy" and closed.state.money == (outcome == "sell" and 1000 or 650))
+            recovery.leave() active.join()
+            local read = active.call("get")
+            assert(read.state.displayed == nil and read.state.unknown.nested.value == "keep")
+            local advanced = active.call("next", nil, v)
+            assert(advanced.ok and advanced.trial.status == "active" and advanced.trial.customers == 0)
+            active.leave()
+        end
+    end
+end
+-- Same-version changes to unknown nested fields must conflict rather than overwrite.
+saved = ActiveEnvelope.encode(ActiveRules.newState(true), ActiveEnvelope.fresh(), ActiveRules)
+saved.future = {nested = {keep = 1}}
+recovery.join()
+saved.future.nested.keep = 2
+assert(not recovery.call("start", nil, 0).ok and not recovery.call("get").ok)
+assert(saved.future.nested.keep == 2)
+recovery.leave()
+-- A callback retry must re-evaluate the latest nested snapshot, never overwrite a competitor.
+saved = ActiveEnvelope.encode(ActiveRules.newState(true), ActiveEnvelope.fresh(), ActiveRules)
+saved.future = {nested = {keep = 1}}
+recovery.join()
+mode = "retry-conflict"
+assert(not recovery.call("start", nil, 0).ok and saved.future.nested.keep == 3 and saved.trade.version == 0)
+mode = "normal" recovery.leave()
+saved = ActiveEnvelope.encode(ActiveRules.newState(true), ActiveEnvelope.fresh(), ActiveRules)
+recovery.join() mode = "retry-same"
+assert(recovery.call("start", nil, 0).ok and saved.trade.version == 1)
+mode = "normal" recovery.leave()
 -- An active and recovery session race from the same full snapshot.
 saved = nil active.join() recovery.join()
 assert(active.call("start", nil, 0).ok)
@@ -116,4 +167,4 @@ saved = ActiveEnvelope.encode(ActiveRules.newState(), ActiveEnvelope.fresh(), Ac
 
 saved.progress.status = "future-format"
 recovery.join() assert(not recovery.call("get").ok) recovery.leave()
-print("CurioThreeDayRecovery: pinned compatible candidate, conflicts and uncertain writes passed in memory")
+print("CurioThreeDayRecovery: independent recovery candidate, conflicts and uncertain writes passed in memory")
