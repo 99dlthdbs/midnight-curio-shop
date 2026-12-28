@@ -1244,8 +1244,11 @@ preview.Ambient = Color3.fromRGB(220, 203, 180)
 preview.LightColor = Color3.fromRGB(255, 225, 180)
 preview.Active = true
 preview.Parent = stage
+figma.previewWorld = Instance.new("WorldModel")
+figma.previewWorld.Name = "AppraisalWorld"
+figma.previewWorld.Parent = preview
 local model = Instance.new("Model")
-model.Parent = preview
+model.Parent = figma.previewWorld
 local musicModel, musicRepairMarks, watchModel, watchRepairMarks
 local visualMarks = {music = {}, watch = {}}
 do
@@ -1264,7 +1267,7 @@ part("MusicBox", Vector3.new(4, 1.5, 2.6), Vector3.zero, Color3.fromRGB(103, 61,
 part("Lid", Vector3.new(4.2, 1.0, 0.25), Vector3.new(0, 1.26, -1.15), Color3.fromRGB(130, 80, 47))
 local function ornament(name, size, pos, color, material)
 	local node = part(name, size, pos, color)
-	node.CanCollide, node.CanTouch, node.CanQuery = false, false, false
+	node.CanCollide, node.CanTouch, node.CanQuery = false, false, true
 	node.Material = material or Enum.Material.Metal
 	return node
 end
@@ -1291,6 +1294,10 @@ turntable.Shape, turntable.Orientation = Enum.PartType.Cylinder, Vector3.new(0, 
 ornament("MusicFigureStand", Vector3.new(0.1, 0.27, 0.1), Vector3.new(1.1, 1.015, -0.44), brass)
 local figure = ornament("MusicFigure", Vector3.new(0.2, 0.2, 0.2), Vector3.new(1.1, 1.25, -0.44), Color3.fromRGB(243, 215, 157), Enum.Material.SmoothPlastic)
 figure.Shape = Enum.PartType.Ball
+figma.musicMarkTarget = part("MarkTarget", Vector3.new(0.25, 0.12, 0.25), Vector3.new(0, 0.88, 0.42), Color3.fromRGB(56, 123, 113))
+figma.musicMarkTarget.Shape = Enum.PartType.Ball
+figma.musicMarkTarget.Material = Enum.Material.SmoothPlastic
+figma.musicMarkTarget.CanCollide = false
 for index = 1, 3 do
 	-- Dark, separated shapes rest above the light mechanism and remain visible
 	-- when viewed from the appraisal camera or while the item is rotated.
@@ -1298,6 +1305,7 @@ for index = 1, 3 do
 	mark.Material = Enum.Material.SmoothPlastic
 	if index ~= 2 then mark.Shape = Enum.PartType.Ball else mark.Orientation = Vector3.new(0, 45, 0) end
 	mark.Transparency = 1
+	mark.CanCollide, mark.CanQuery = false, false
 	table.insert(visualMarks.music, mark)
 end
 local repairMarks = {}
@@ -1305,6 +1313,7 @@ for index = 1, 3 do
 	local mark = part("RepairMark" .. index, Vector3.new(0.09, 0.48, 0.04), Vector3.new(0.7 + index * 0.18, -0.1, 1.32), Color3.fromRGB(126, 218, 214))
 	mark.Material = Enum.Material.Neon
 	mark.Transparency = 1
+	mark.CanCollide, mark.CanQuery = false, false
 	table.insert(repairMarks, mark)
 end
 musicModel, musicRepairMarks = model, repairMarks
@@ -1330,6 +1339,10 @@ for index = 0, 11 do
 end
 ornament("WatchHandShort", Vector3.new(0.36, 0.045, 0.035), Vector3.new(-0.18, -0.55, 0.35), Color3.fromRGB(96, 65, 38))
 ornament("WatchHandLong", Vector3.new(0.045, 0.52, 0.035), Vector3.new(0, -0.8, 0.35), Color3.fromRGB(96, 65, 38))
+figma.watchMarkTarget = part("MarkTarget", Vector3.new(0.22, 0.22, 0.12), Vector3.new(0, 0.45, 0.40), Color3.fromRGB(56, 123, 113))
+figma.watchMarkTarget.Shape = Enum.PartType.Ball
+figma.watchMarkTarget.Material = Enum.Material.SmoothPlastic
+figma.watchMarkTarget.CanCollide = false
 for index = 1, 5 do
 	local a = math.pi / 2 + (index - 1) * 2 * math.pi / 5
 	local b = math.pi / 2 + ((index + 1) % 5) * 2 * math.pi / 5
@@ -1339,6 +1352,7 @@ for index = 1, 5 do
 	local star = part("Star" .. index, Vector3.new(math.sqrt(dx * dx + dy * dy), 0.09, 0.06), Vector3.new((x1 + x2) / 2, (y1 + y2) / 2, 0.38), Color3.fromRGB(80, 48, 28))
 	star.Orientation = Vector3.new(0, 0, math.deg(math.atan2(dy, dx)))
 	star.Transparency = 1
+	star.CanCollide, star.CanQuery = false, false
 	table.insert(visualMarks.watch, star)
 end
 local crown = part("Crown", Vector3.new(0.5, 0.35, 0.4), Vector3.new(0, 1.7, 0), Color3.fromRGB(175, 132, 67))
@@ -1347,6 +1361,7 @@ watchRepairMarks = {}
 for index = 1, 3 do
 	local mark = part("RepairMark" .. index, Vector3.new(0.08, 0.45, 0.06), Vector3.new(0.45 + index * 0.17, -0.5, 0.38), Color3.fromRGB(70, 70, 70))
 	mark.Transparency = 1
+	mark.CanCollide, mark.CanQuery = false, false
 	table.insert(watchRepairMarks, mark)
 end
 model = musicModel
@@ -1356,6 +1371,7 @@ local function isWatch(s)
 end
 -- Both the counter replacement and visibility changes are local to this player.
 local counterWatch = watchModel:Clone()
+counterWatch:FindFirstChild("MarkTarget"):Destroy()
 counterWatch.Name = "PersonalPocketWatch"
 counterWatch:PivotTo(CFrame.new(0, 4.25, -9))
 -- A local, noninteractive trade view is independent of the rotated appraisal model.
@@ -1375,6 +1391,8 @@ do
 	figma.tradePreview.CurrentCamera = figma.tradeCamera
 	figma.tradeMusic = musicModel:Clone()
 	figma.tradeWatch = watchModel:Clone()
+	figma.tradeMusic:FindFirstChild("MarkTarget"):Destroy()
+	figma.tradeWatch:FindFirstChild("MarkTarget"):Destroy()
 	figma.canTradePreview = function()
 		local size = viewportMeasure and viewportMeasure.AbsoluteSize
 		return size and size.X >= 565 and size.Y >= 260 or false
@@ -1560,7 +1578,12 @@ UserInputService.InputChanged:Connect(function(input)
 	fitPreviewCamera()
 end)
 UserInputService.InputEnded:Connect(function(input)
-	if input == dragInput then stopDrag() end
+	if input ~= dragInput then return end
+	local p = input.Position
+	local tapped = not drag.moved and (p.X - drag.startX)^2 + (p.Y - drag.startY)^2 <= 8^2
+		and input.UserInputState ~= Enum.UserInputState.Cancel and insidePreview(p)
+	stopDrag()
+	if tapped and figma and figma.openMarkFromPreview then figma.openMarkFromPreview(p) end
 end)
 UserInputService.WindowFocusReleased:Connect(stopDrag)
 
@@ -3064,14 +3087,18 @@ render = function()
 	model = watch and watchModel or musicModel
 	if watch then
 		musicModel.Parent = nil
-		watchModel.Parent = preview
+		watchModel.Parent = figma.previewWorld
 	else
 		watchModel.Parent = nil
-		musicModel.Parent = preview
+		musicModel.Parent = figma.previewWorld
 	end
 	fitPreviewCamera()
 	for _, mark in watch and watchRepairMarks or musicRepairMarks do mark.Transparency = (state.discovered.repair or selectedClue == "repair") and 0 or 1 end
 	for _, mark in watch and visualMarks.watch or visualMarks.music do mark.Transparency = (state.discovered.mark or selectedClue == "mark") and 0 or 1 end
+	local target = watch and figma.watchMarkTarget or figma.musicMarkTarget
+	local showTarget = state.phase == "inspect" and not selectedClue and not state.discovered.mark
+	target.Transparency = showTarget and 0 or 1
+	target.CanQuery = showTarget
 	found.Visible = state.discovered.mark or state.discovered.repair
 	found.Text = (state.discovered.mark and "★ 표시  " or "") .. (state.discovered.repair and "★ 자국" or "")
 	updateDisplay()
@@ -3166,5 +3193,22 @@ render = function()
 		GuiService.SelectedObject = target
 	end
 end
+figma.openMarkFromPreview = function(position)
+	if pending or recovering or helpReading or not stage.Visible or not preview.Visible
+		or not state or state.phase ~= "inspect" or selectedClue or state.discovered.mark then return end
+	local watch = isWatch(state)
+	local target = watch and figma.watchMarkTarget or figma.musicMarkTarget
+	local surface = model:FindFirstChild(watch and "WatchFace" or "MusicBed")
+	local normal = watch and -target.CFrame.LookVector or target.CFrame.UpVector
+	local localX, localY = position.X - preview.AbsolutePosition.X, position.Y - preview.AbsolutePosition.Y
+	local clip = {left = stage.AbsolutePosition.X - preview.AbsolutePosition.X, top = stage.AbsolutePosition.Y - preview.AbsolutePosition.Y}
+	clip.right, clip.bottom = clip.left + stage.AbsoluteSize.X, clip.top + stage.AbsoluteSize.Y
+	if PreviewDrag.contains(previewCamera, preview.AbsoluteSize, figma.previewWorld, target, surface, normal, localX, localY, clip) then
+		selectedClue = "mark"
+		render()
+		focusContent()
+	end
+end
+
 reflow()
 invoke("get")
