@@ -3225,6 +3225,19 @@ task.spawn(function()
     panel.Visible = false
     panel.ZIndex = 30
     panel.Parent = gui
+    -- Keep the item list clear of the mobile jump control in landscape.
+    local function reflowExhibition()
+        local size = viewportMeasure.AbsoluteSize
+        if size.X <= 800 and size.Y <= 500 then
+            panel.AnchorPoint = Vector2.new(0.5, 0)
+            panel.Position = UDim2.new(0.5, 0, 0, 70)
+        else
+            panel.AnchorPoint = Vector2.new(1, 0)
+            panel.Position = UDim2.new(1, -12, 0, 70)
+        end
+    end
+    reflowExhibition()
+    viewportMeasure:GetPropertyChangedSignal("AbsoluteSize"):Connect(reflowExhibition)
     local function control(name, text, position, size)
         local button = Instance.new("TextButton")
         button.Name, button.Text = name, text
