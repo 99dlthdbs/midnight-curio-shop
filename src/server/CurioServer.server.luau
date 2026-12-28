@@ -162,7 +162,6 @@ remote.OnServerInvoke = function(player, action, value, expectedVersion)
 		end
 	end
 
-	if action == "next" then session.sharing = false; publishExhibitions() end
 	session.busy = true
 	local nextState = copy(session.state)
 	local called, ok, message = pcall(Rules.apply, nextState, action, value)
@@ -198,6 +197,7 @@ remote.OnServerInvoke = function(player, action, value, expectedVersion)
 			session.busy = false
 			session.error = conflict and "저장 데이터가 변경되었거나 올바르지 않습니다. 다시 접속해 주세요."
 				or "저장 결과를 확인할 수 없어요. 다시 접속해 확인해 주세요."
+			if (action == "next") and session.sharing then session.sharing = false; publishExhibitions() end
 			return { ok = false, message = session.error }
 		end
 		session.hadRecord = true
@@ -211,5 +211,6 @@ remote.OnServerInvoke = function(player, action, value, expectedVersion)
 		session.storyToken = nil
 	end
 	session.busy = false
+	if (action == "next") and session.sharing then session.sharing = false; publishExhibitions() end
 	return { ok = true, state = copy(nextState), message = message, storyToken = action == "start" and session.storyToken or nil }
 end
