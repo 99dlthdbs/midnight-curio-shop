@@ -82,6 +82,10 @@ jobs:
           echo "$RUNNER_TEMP/curio-tools" >> "$GITHUB_PATH"
       - name: Build Roblox place
         run: sh scripts/build-place.sh "$RUNNER_TEMP/midnight-curio.rbxlx"
+      - name: Build isolated mark inspection fixtures
+        run: |
+          python3 scripts/build-mark-studio-guard.py "$RUNNER_TEMP/mark-music.rbxlx" music
+          python3 scripts/build-mark-studio-guard.py "$RUNNER_TEMP/mark-watch.rbxlx" watch
       - name: Build independent recovery place
         run: sh scripts/build-recovery-place.sh "$RUNNER_TEMP/midnight-curio-recovery.rbxlx"
       - name: Build guarded Studio-only scenarios
@@ -89,6 +93,9 @@ jobs:
           python3 tests/CurioStudioGuardBuild.test.py
           for scenario in cap-music cap-watch unknown-music unknown-watch; do
             python3 scripts/build-studio-guard.py "$RUNNER_TEMP/guard-$scenario.rbxlx" "$scenario"
+          done
+          for scenario in cap-music cap-watch unknown-music unknown-watch; do
+            python3 scripts/build-studio-guard.py "$RUNNER_TEMP/guard-recovery-$scenario.rbxlx" "$scenario" --server recovery
           done
           python3 scripts/build-studio-guard.py "$RUNNER_TEMP/guard-display-unknown.rbxlx" unknown-watch --displayed unknown
           python3 scripts/build-studio-guard.py "$RUNNER_TEMP/guard-display-max.rbxlx" cap-music --displayed max
@@ -138,6 +145,7 @@ jobs:
           lune run tests/CurioEntryNoticeLayout.test.luau
           lune run tests/CurioKeyboardEntry.test.luau
           lune run tests/CurioPreview.test.luau
+          lune run tests/CurioMarkTap.test.luau
           lune run tests/CurioNativeIcons.test.luau
           lune run tests/CurioToolHint.test.luau
           lune run tests/CurioRotationMode.test.luau
