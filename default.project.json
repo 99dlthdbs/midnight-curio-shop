@@ -1319,6 +1319,9 @@
       "CurioRules": {
         "$path": "src/shared/CurioRules.luau"
       },
+      "CurioProgressEnvelope": {
+        "$path": "src/server/CurioProgressEnvelope.luau"
+      },
       "CurioLayout": {
         "$path": "src/shared/CurioLayout.luau"
       },
@@ -1349,7 +1352,7 @@
     },
     "ServerScriptService": {
       "CurioServer": {
-        "$path": "src/server/CurioServer.server.luau"
+        "$path": "src/server/CurioThreeDayServer.server.luau"
       }
     },
     "StarterPlayer": {

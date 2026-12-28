@@ -44,6 +44,20 @@ local arrivalMessage = "손님: 안녕하세요! 이 물건 좀 봐 주실래요
 local statusMessage, recoveryDetail, retainedSpeech = "", "", nil
 -- Transient only: a confirmed customer story belongs to this trade session.
 local customerStory
+local trial
+local function quotaBlocked()
+	return trial and trial.status == "active" and (trial.sales == 2 or trial.sales == "unknown")
+end
+local function quotaReason()
+	return trial and trial.sales == "unknown" and "오늘 판매 기록을 확인할 수 없어요. 살펴보고 안 살래요를 눌러요."
+		or "오늘 판매 기회를 다 썼어요. 살펴보고 안 살래요를 눌러요."
+end
+local function trialText()
+	if not trial then return "" end
+	if trial.status == "legacy" then return "이전 기록 확인 중" end
+	if trial.status == "complete" then return "3일 끝 · 손님 9명" end
+	return trial.day .. "일 · 손님 " .. trial.customers .. "/3 · 판매 " .. (trial.sales == "unknown" and "확인 안 됨" or (tostring(trial.sales) .. "/2"))
+end
 local function recordSelectionScroll(node, retainPrior, guardScroll)
 	baselineGeneration = (baselineGeneration or 0) + 1
 	local generation = baselineGeneration
@@ -861,6 +875,16 @@ customerBubble.BackgroundColor3 = palette.cream
 customerBubble.Visible = false
 customerBubble.ZIndex = 10
 rounded(customerBubble)
+-- Fixed context beside the back control; it never requires opening the details pane.
+local quotaBanner = textLabel(gui, "QuotaBanner", "")
+quotaBanner.Position = UDim2.fromOffset(110, 12)
+quotaBanner.Size = UDim2.fromOffset(125, 44)
+quotaBanner.TextSize = 12
+quotaBanner.BackgroundTransparency = 0
+quotaBanner.BackgroundColor3 = palette.cream
+quotaBanner.Visible = false
+quotaBanner.ZIndex = 10
+rounded(quotaBanner)
 local feedback, feedbackText, syncFeedbackVisibility, resizeFeedback
 figma.canShowToolHint = function(node)
 	return stage.Visible and state and state.phase == "inspect" and not selectedClue
@@ -962,9 +986,18 @@ updateHeaderNotice = function()
 			figma.repairMissing.Visible, figma.repairFound.Visible = not discovered.repair, discovered.repair == true
 		end
 		local money = state and state.money
-		figma.balance.Text = type(money) == "number" and (tostring(money) .. "코인") or "잔액 확인 중"
-		local moneyWidth = TextService:GetTextSize(figma.balance.Text, figma.balance.TextSize, figma.balance.Font, Vector2.new(1000, 1000)).X
-		figma.balance.Size = UDim2.fromOffset(math.clamp(math.ceil(moneyWidth) + 12, 65, 100), 27)
+		local balance = type(money) == "number" and (tostring(money) .. "코인") or "잔액 확인 중"
+		local count = displayConfirmed and state and state.displayed
+		local display = type(count) == "number" and ("전시 " .. count) or "전시 확인 안 됨"
+		figma.balance.Text = balance .. "\n" .. display
+		local fontSize, bounds = 12, nil
+		repeat
+			bounds = TextService:GetTextSize(figma.balance.Text, fontSize, figma.balance.Font, Vector2.new(10000, 10000))
+			if (bounds.X <= 133 and bounds.Y <= 36) or fontSize == 8 then break end
+			fontSize -= 1
+		until false
+		figma.balance.TextSize = fontSize
+		figma.balance.Size = UDim2.fromOffset(math.clamp(math.ceil(bounds.X) + 12, 65, 145), math.clamp(math.ceil(bounds.Y) + 8, 40, 44))
 		local noticeActive = (feedback and feedback.Visible) or statusMessage ~= ""
 		figma.balance.Visible = showFigma and not noticeActive and boardVisible
 		if showFigma then
@@ -978,8 +1011,15 @@ updateHeaderNotice = function()
 			GuiService.SelectedObject = help
 		end
 	end
+	if quotaBanner then
+		quotaBanner.Visible = compactLeft ~= nil and stage.Visible and state and state.phase == "inspect" and not pending and not recovering and quotaBlocked() and true or false
+		if quotaBanner.Visible then
+			quotaBanner.Text = trial.sales == "unknown" and "판매 기록 미확인\n살펴보고 거절해요" or "판매 2회 끝\n살펴보고 거절해요"
+		end
+	end
 	if customerBubble then
 		customerBubble.Visible = compactLeft ~= nil and viewportMeasure.AbsoluteSize.Y <= 500 and state and state.phase == "inspect" and not pending and not recovering
+			and not (quotaBanner and quotaBanner.Visible)
 			and not (showFigma and ((feedback and feedback.Visible) or statusMessage ~= ""))
 		if showFigma then
 			customerBubble.Position = UDim2.new(0.5, 125, 0, 14)
@@ -1009,9 +1049,10 @@ updateHeaderNotice = function()
 	local compactGreeting = state and state.phase == "inspect" and statusMessage == "" and not pending and not recovering
 	local maxHintWidth = compactGreeting and 360 or 10000
 	if scrollHintLimit.MaxSize.X ~= maxHintWidth then scrollHintLimit.MaxSize = Vector2.new(maxHintWidth, 10000) end
+	local fallbackQuota = quotaBanner and not compactLeft and stage.Visible and state and state.phase == "inspect" and not pending and not recovering and quotaBlocked()
 	local noticeText = pending and (tradePending and "거래 처리 중" or "처리하고 있어요. 잠시 기다려 주세요.")
-		or (statusMessage ~= "" and statusMessage or (singleBalance and balanceText or (showTradePrice and ("희망 " .. tostring(Rules.priceInfo(state).expected)) or (state and state.phase == "inspect"
-			and (compactLeft and "화면 옆을 밀어 더 봐요" or "이거 봐 주실래요?") or "옆 여백을 밀어 더 봐요"))))
+		or (statusMessage ~= "" and statusMessage or (fallbackQuota and (trial.sales == "unknown" and "판매 기록 미확인 · 살펴보고 거절해요" or "판매 2회 끝 · 살펴보고 거절해요") or (singleBalance and balanceText or (showTradePrice and ("희망 " .. tostring(Rules.priceInfo(state).expected)) or (state and state.phase == "inspect"
+			and (compactLeft and "화면 옆을 밀어 더 봐요" or "이거 봐 주실래요?") or "옆 여백을 밀어 더 봐요")))))
 	local lastInput = UserInputService:GetLastInputType()
 	local gamepad = isGamepadInput(lastInput)
 	local touchInput = tostring(lastInput):match("Touch$") ~= nil
@@ -1027,7 +1068,7 @@ updateHeaderNotice = function()
 		scrollHint.CanvasPosition = Vector2.zero
 	end
 	scrollHint.Visible = stage.Visible and not recovering and not (feedback and feedback.Visible)
-		and (pending or statusMessage ~= "" or singleBalance or showTradePrice or (state and state.phase == "inspect" and not compactLeft)
+		and (pending or statusMessage ~= "" or fallbackQuota or singleBalance or showTradePrice or (state and state.phase == "inspect" and not compactLeft)
 			or (not showFigma and (not compactLeft or (state and state.phase == "inspect")) and stage.CanvasSize.Y.Offset > stage.AbsoluteSize.Y))
 	if figma and figma.updateTradePriceMask then figma.updateTradePriceMask(showTradePrice and scrollHint.Visible) end
 	if resizeFeedback then resizeFeedback() end
@@ -2030,6 +2071,7 @@ figma.reflow = function(width, height, purseHeight, speechWidth, speechHeight)
 		-- The information pane occupies the left edge; the header window stays
 		-- above it, while the narrow side strip must leave the reading area.
 		visible.side = visible.side and not helpReading and plan.decorSide.y + plan.decorSide.height <= safe.Y
+		if quotaBanner and quotaBlocked() and not pending and not recovering then visible.window = false end
 		for key, bounds in {window = plan.decorWindow, shelf = plan.decorShelf, lamp = plan.decorLamp, side = plan.decorSide} do
 			figma.decor[key].Position = UDim2.fromOffset(bounds.x, bounds.y)
 			figma.decor[key].Size = UDim2.fromOffset(bounds.width, bounds.height)
@@ -2040,7 +2082,7 @@ figma.reflow = function(width, height, purseHeight, speechWidth, speechHeight)
 	actions.ZIndex = 2
 	figma.inspectTool.Visible = selectedClue == nil
 	figma.answerPanel.Visible = selectedClue ~= nil
-	figma.price.Visible = selectedClue ~= nil
+	figma.price.Visible = selectedClue ~= nil and not quotaBlocked()
 	figma.price.AnchorPoint = Vector2.zero
 	figma.price.Position = UDim2.fromOffset(plan.priceHit.x, plan.priceHit.y - originY)
 	figma.price.Size = UDim2.fromOffset(plan.priceHit.width, plan.priceHit.height)
@@ -2061,8 +2103,16 @@ figma.reflow = function(width, height, purseHeight, speechWidth, speechHeight)
 	local last = plan.answers[3]
 	local answerBottom = panelTop + last.y + last.height
 	figma.detailsTop = math.huge
+	local directDecline = quotaBlocked() and not helpReading
 	if figma.detailsNodes then
-		for _, node in figma.detailsNodes do node.Parent = helpPanel end
+		for _, node in figma.detailsNodes do
+			if node == decline and directDecline then node.Parent = stage else node.Parent = helpPanel end
+		end
+	end
+	if directDecline then
+		decline.Parent, decline.ZIndex, decline.AnchorPoint = stage, 4, Vector2.zero
+		decline.Position = UDim2.fromOffset(plan.priceHit.x, plan.priceHit.y - originY)
+		decline.Size = UDim2.fromOffset(plan.priceHit.width, plan.priceHit.height)
 	end
 	local controlsTop, detailsTipTop = 0, 0
 	local tipHeight
@@ -2496,10 +2546,9 @@ local function updateDisplay()
 	end
 	displayBillboard.Size = UDim2.fromOffset(labelWidth, count and count > 0 and 24 or 36)
 	-- The world-space zero/unknown label can project behind trade controls.
-	-- Trade already carries the count in its own status; restore the world label
-	-- when leaving the trade view without changing the representative model.
-	local tradeOpen = stage.Visible and state and (state.phase == "negotiate" or state.phase == "counter")
-	displayBillboard.Enabled = not tradeOpen and not (count and count > 0)
+	-- The on-screen status carries the count while the appraisal is open.
+	-- Hide the projected label so it cannot overlap status controls.
+	displayBillboard.Enabled = not stage.Visible and not (count and count > 0)
 	if displayModel then displayModel.Parent = count and count > 0 and displayFolder or nil end
 	if state then
 		purse.Text = "내 돈 " .. state.money .. "  ·  " .. countText .. "  ·  감정 " .. math.max(0, 100 - (state.appraisalMistakes or 0) * 10) .. "점"
@@ -2552,6 +2601,7 @@ setInteractive = function()
 	local uncertainTrade = not enabled and state and (state.phase == "negotiate" or state.phase == "counter")
 	start.Text = arrival:isActive() and "바로 도착" or "물건 살펴보기"
 	intro.Text = pending and "처리하고 있어요. 잠시 기다려 주세요." or (recovering and recoveryDetail or (arrival:isActive() and "손님이 들어오고 있어요." or (state and state.phase == "waiting" and arrivalMessage or "진행 중인 거래를 살펴보세요.")))
+	if enabled and trial then intro.Text ..= "\n" .. trialText() end
 	if not enabled then stopDrag() if rotationMode then rotationMode:blur() end end
 	for _, node in gui:GetDescendants() do
 		if node:IsA("TextButton") then
@@ -2781,6 +2831,7 @@ invoke = function(action, value)
 	local wasFound = action == "answer" and state and state.discovered[value.clue]
 	displayConfirmed = result.ok == true and type(result.state) == "table"
 	if result.state then state = result.state end
+	trial = type(result.trial) == "table" and result.trial or nil
 	-- A rejected, missing or discontinuous revision cannot confirm continuity.
 	if customerStory and (not result.ok or not state or (state.phase ~= "inspect" and state.phase ~= "negotiate" and state.phase ~= "counter")
 		or (state.itemId or "musicBox") ~= customerStory.itemId or state.day ~= customerStory.day
@@ -2829,6 +2880,7 @@ invoke = function(action, value)
 	if samePhase then
 		if action == "get" and retainedSpeech then speech.Text = retainedSpeech end
 		statusMessage = action == "get" and "진행을 확인했어요." or (result.message or "")
+		if quotaBlocked() and statusMessage == quotaReason() then statusMessage = "" end
 		if figma and figma.mode and action == "answer" and result.ok and statusMessage ~= "" then figma.answerStatus = statusMessage end
 	else
 		statusMessage = ""
@@ -2842,6 +2894,9 @@ invoke = function(action, value)
 		local summary = Rules.saleSummary(state)
 		if summary then speech.Text = (state.itemId == "pocketWatch" and "오래된 회중시계를" or "오르골을") .. " 팔았어요!\n" .. summary end
 	end
+	if result.ok and state and state.phase == "closed" and trial and (not samePhase or Rules.saleSummary(state)) then
+		speech.Text ..= "\n" .. trialText()
+	end
 	if changedNightContext and action ~= "get" then
 		local item = state.itemId == "pocketWatch" and "오래된 회중시계를" or "오르골을"
 		speech.Text ..= state.observed and ("\n" .. item .. " 진열장에 넣어보세요.") or ("\n" .. item .. " 열어보세요.")
@@ -2852,13 +2907,15 @@ invoke = function(action, value)
 		elseif state.phase == "counter" then speech.Text = "손님의 역제안을 살펴보세요." end
 	end
 	if (not samePhase or changedPriceContext) and state and state.phase == "inspect" then
-		speech.Text ..= "\n찾은 단서를 손님에게 알려주면 원하는 가격이 달라질 수 있어요."
+		if not quotaBlocked() then speech.Text ..= "\n찾은 단서를 손님에게 알려주면 원하는 가격이 달라질 수 있어요." end
 	elseif (not samePhase or changedPriceContext) and state and (state.phase == "negotiate" or state.phase == "counter") then
 		local prices = Rules.priceInfo(state)
 		local shared = (state.disclosed.mark and ("표시 " .. string.format("%+d", prices.mark)) or "") .. (state.disclosed.mark and state.disclosed.repair and ", " or "") .. (state.disclosed.repair and ("수선 " .. string.format("%+d", prices.repair)) or "")
 		speech.Text = (not result.ok and result.message and (result.message .. "\n") or "")
 			.. "희망 " .. prices.expected .. " · 잔액 " .. tostring(state.money or "확인 중") .. "코인\n공개 " .. (shared ~= "" and shared or "없음")
-		if state.phase == "negotiate" then
+		if quotaBlocked() then
+			speech.Text ..= "\n" .. quotaReason()
+		elseif state.phase == "negotiate" then
 			speech.Text ..= "\n제안가에 살 수 있어요."
 		else
 			if state.money < state.counter then
@@ -2883,11 +2940,11 @@ invoke = function(action, value)
 			arrivalMessage = "손님: 안녕하세요! 이 물건 좀 봐 주실래요?"
 			setOpen(true)
 		elseif result.message then arrivalMessage = result.message end
-	elseif action == "next" and result.ok then
+	elseif (action == "next" or action == "restart") and result.ok then
 		arrivalMessage = "손님: 안녕하세요! 이 물건 좀 봐 주실래요?"
 		setOpen(false)
 	end
-	if result.ok and state and state.phase == "waiting" and (initialRequest or action == "next" or (action == "get" and previousPhase == "closed")) then
+	if result.ok and state and state.phase == "waiting" and (initialRequest or action == "next" or action == "restart" or (action == "get" and previousPhase == "closed")) then
 		if stage.Visible then setOpen(false) end
 		arrival:start()
 	end
@@ -3069,17 +3126,19 @@ render = function()
 			end
 			clue("mark", "MarkTool", "표시 찾기", "표시")
 			clue("repair", "RepairTool", "자국 찾기", "자국")
-			button("Negotiate", "가격 정하기 →", function() invoke("negotiate") end, true)
+			if not quotaBlocked() then button("Negotiate", "가격 정하기 →", function() invoke("negotiate") end, true) end
 		end
 	elseif state.phase == "negotiate" then
 		offer = math.min(offer, state.money, 1000000)
 		button("OfferDown", "− 10", function() offer = math.max(10, offer - 10) render() end)
-		button("Offer", offer .. "코인에 살래요", function() invoke("offer", offer) end, true)
+		local offerButton = button("Offer", offer .. "코인에 살래요", function() invoke("offer", offer) end, true)
+		offerButton:SetAttribute("Unavailable", quotaBlocked() and true or nil)
 		button("OfferUp", "+ 10", function() offer = math.min(state.money, 1000000, offer + 10) render() end)
 	elseif state.phase == "counter" then
 		local accept = button("CounterAccept", state.counter .. "코인에 살래요", function() invoke("counterAccept") end, true)
-		accept:SetAttribute("Unavailable", state.money < state.counter)
-		button("CounterReject", "다른 가격 말하기", function() invoke("counterReject") end)
+		accept:SetAttribute("Unavailable", state.money < state.counter or quotaBlocked())
+		local rejectCounter = button("CounterReject", "다른 가격 말하기", function() invoke("counterReject") end)
+		rejectCounter:SetAttribute("Unavailable", quotaBlocked() and true or nil)
 	elseif state.phase == "night" then
 		if not state.observed then
 			button("Observe", watch and "시계 열기" or "뚜껑 열기", function() invoke("observe") end, true)
@@ -3091,7 +3150,11 @@ render = function()
 		button("SellCollector", "수집가에게 팔기\n500코인", function() invoke("sell", "collector") end, true)
 		button("Display", "가게에 전시", function() invoke("display") end)
 	elseif state.phase == "closed" then
-		button("Next", "다음 손님 맞기", function() invoke("next") end, true)
+		if trial and trial.status == "complete" then
+			button("Restart", "다시 시작", function() invoke("restart") end, true)
+		else
+			button("Next", "다음 손님 맞기", function() invoke("next") end, true)
+		end
 		button("Done", "가게로 돌아가기", function() setOpen(false) end)
 	else
 		button("Done", "가게로 돌아가기", function() setOpen(false) end, true)

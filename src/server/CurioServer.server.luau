@@ -52,7 +52,8 @@ local function encodeSaved(state)
 end
 
 local function loadPlayer(player)
-	local session = { busy = true, state = nil, error = nil, tokens = 5, lastRequest = os.clock() }
+	local session = { busy = true, state = nil, error = nil, tokens = 5, lastRequest = os.clock(),
+		trial = { day = 1, customers = 0, sales = 0, complete = false } }
 	sessions[player] = session
 	if RunService:IsStudio() then
 		session.state = Rules.newState(true)
@@ -69,6 +70,8 @@ local function loadPlayer(player)
 			session.error = "저장 데이터를 불러오지 못했습니다. 다시 접속해 주세요."
 		end
 	end
+	-- A resumed sale is one opportunity in this new, temporary trial.
+	if session.state and session.state.phase == "sell" then session.trial.sales = 1 end
 	session.busy = false
 end
 
@@ -96,7 +99,7 @@ remote.OnServerInvoke = function(player, action, value, expectedVersion)
 		elseif not message and session.state.phase == "sell" then
 			message = object .. " 팔거나 가게에 전시할지 골라보세요."
 		end
-		return { ok = true, state = copy(session.state), message = message or ("손님의 " .. object .. " 살펴보세요."), storyToken = session.storyToken }
+		return { ok = true, state = copy(session.state), message = message or ("손님의 " .. object .. " 살펴보세요."), storyToken = session.storyToken, trial = copy(session.trial) }
 	end
 	if expectedVersion ~= session.state.version then
 		return { ok = false, state = copy(session.state), message = "상태가 변경되어 화면을 새로 고쳤습니다." }
@@ -158,6 +161,20 @@ remote.OnServerInvoke = function(player, action, value, expectedVersion)
 		session.hadRecord = true
 		session.saved = savedNext
 	end
+	-- This review-only tally never enters the saved trade snapshot.
+	local trial = session.trial
+	if not trial.complete then
+		if session.state.phase ~= "sell" and nextState.phase == "sell" then
+			trial.sales += 1
+		end
+		if session.state.phase ~= "closed" and nextState.phase == "closed" then
+			trial.customers += 1
+			if trial.day == 3 and trial.customers == 3 then trial.complete = true end
+		elseif action == "next" and trial.customers == 3 then
+			trial.day += 1
+			trial.customers, trial.sales = 0, 0
+		end
+	end
 	session.state = nextState
 	if action == "start" and nextState.phase == "inspect" then
 		local issued, token = pcall(function() return HttpService:GenerateGUID(false) end)
@@ -166,5 +183,5 @@ remote.OnServerInvoke = function(player, action, value, expectedVersion)
 		session.storyToken = nil
 	end
 	session.busy = false
-	return { ok = true, state = copy(nextState), message = message, storyToken = action == "start" and session.storyToken or nil }
+	return { ok = true, state = copy(nextState), message = message, storyToken = action == "start" and session.storyToken or nil, trial = copy(trial) }
 end
