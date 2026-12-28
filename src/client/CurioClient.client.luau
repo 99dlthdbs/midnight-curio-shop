@@ -3212,3 +3212,77 @@ end
 
 reflow()
 invoke("get")
+
+-- Same-server, opt-in view: the server sends only the current shared item.
+task.spawn(function()
+    local exhibition = ReplicatedStorage:WaitForChild("CurioExhibition")
+    local panel = Instance.new("Frame")
+    panel.Name = "ExhibitionPanel"
+    panel.AnchorPoint = Vector2.new(1, 0)
+    panel.Position = UDim2.new(1, -12, 0, 70)
+    panel.Size = UDim2.new(0, 240, 0, 220)
+    panel.BackgroundColor3 = palette.cream
+    panel.Visible = false
+    panel.ZIndex = 30
+    panel.Parent = gui
+    local function control(name, text, position, size)
+        local button = Instance.new("TextButton")
+        button.Name, button.Text = name, text
+        button.Position, button.Size = position, size
+        button.TextSize, button.TextColor3 = 16, palette.ink
+        button.BackgroundColor3, button.ZIndex = palette.muted, 31
+        button.Parent = panel
+        return button
+    end
+    local open = Instance.new("TextButton")
+    open.Name, open.Text = "ExhibitionOpen", "전시 보기"
+    open.AnchorPoint, open.Position = Vector2.new(1, 0), UDim2.new(1, -12, 0, 35)
+    open.Size, open.TextSize = UDim2.fromOffset(100, 30), 15
+    open.TextColor3, open.BackgroundColor3 = palette.ink, palette.cream
+    open.ZIndex, open.Parent = 30, gui
+    local show = control("Share", "내 전시 공개", UDim2.fromOffset(8, 8), UDim2.new(0.5, -12, 0, 32))
+    local hide = control("Hide", "공개 끄기", UDim2.new(0.5, 4, 0, 8), UDim2.new(0.5, -12, 0, 32))
+    local status = Instance.new("TextLabel")
+    status.Position, status.Size = UDim2.fromOffset(8, 44), UDim2.new(1, -16, 0, 25)
+    status.BackgroundTransparency, status.TextColor3 = 1, palette.ink
+    status.TextSize, status.ZIndex, status.Parent = 14, 31, panel
+    local list = Instance.new("ScrollingFrame")
+    list.Position, list.Size = UDim2.fromOffset(8, 72), UDim2.new(1, -16, 1, -80)
+    list.BackgroundTransparency, list.ScrollBarThickness, list.ZIndex = 1, 5, 31
+    list.CanvasSize, list.Parent = UDim2.fromOffset(0, 0), panel
+    local layout = Instance.new("UIListLayout")
+    layout.Padding, layout.Parent = UDim.new(0, 4), list
+    open.Activated:Connect(function()
+        panel.Visible = not panel.Visible
+        if panel.Visible then exhibition:FireServer("view") end
+    end)
+    show.Activated:Connect(function() exhibition:FireServer("show", state and state.version) end)
+    hide.Activated:Connect(function() exhibition:FireServer("hide") end)
+    exhibition.OnClientEvent:Connect(function(items, sharing)
+        status.Text = sharing and "내 전시 공개 중" or "내 전시 비공개"
+        for _, child in list:GetChildren() do if child:IsA("Frame") then child:Destroy() end end
+        for _, entry in items do
+            local row = Instance.new("Frame")
+            row.Size, row.BackgroundTransparency, row.ZIndex = UDim2.new(1, -5, 0, 80), 1, 31
+            row.Parent = list
+            local label = Instance.new("TextLabel")
+            label.Position, label.Size = UDim2.fromOffset(78, 0), UDim2.new(1, -78, 1, 0)
+            label.BackgroundTransparency, label.ZIndex = 1, 32
+            label.TextColor3, label.TextSize, label.TextWrapped = palette.ink, 15, true
+            label.Text = entry.name .. ": " .. (entry.item == "pocketWatch" and "회중시계" or "오르골")
+            label.Parent = row
+            local view = Instance.new("ViewportFrame")
+            view.Size, view.BackgroundTransparency, view.ZIndex = UDim2.fromOffset(74, 74), 1, 32
+            view.Parent = row
+            local item = (entry.item == "pocketWatch" and watchModel or musicModel):Clone()
+            item.Parent = view
+            local camera = Instance.new("Camera")
+            camera.FieldOfView, camera.Parent = 48, view
+            local box = item:GetBoundingBox()
+            camera.CFrame = CFrame.lookAt(box.Position + Vector3.new(0, 4.5, 7).Unit * 6.3, box.Position)
+            view.CurrentCamera = camera
+        end
+        list.CanvasSize = UDim2.fromOffset(0, #items * 84)
+    end)
+    status.Text = "내 전시 비공개"
+end)
