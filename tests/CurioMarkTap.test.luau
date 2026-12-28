@@ -26,7 +26,7 @@ local count = 0
 local env = {PreviewDrag = Drag, stage = stage, preview = preview, UserInputService = {InputChanged = changed, InputEnded = ended, WindowFocusReleased = lost},
 	Enum = {UserInputType = {MouseButton1 = "mouse", MouseMovement = "move", Touch = "touch"}, UserInputState = {Cancel = "cancel"}},
 	model = {GetPivot = function() return C.new() end, PivotTo = function() end}, previewCamera = {CFrame = C.new()}, CFrame = C,
-	fitPreviewCamera = function() end, openMarkFromPreview = function() count += 1 end}
+	fitPreviewCamera = function() end, figma = {openMarkFromPreview = function() count += 1 end}}
 luau.load(source:sub(first, last - 1), {environment = env})()
 local function tap(start, finish, cancel)
 	local input = {UserInputType = "touch", Position = start}
@@ -50,15 +50,15 @@ assert(count == 2)
 began:fire(input) lost:fire() ended:fire(input)
 assert(count == 2 and stage.ScrollingEnabled)
 
-local callbackStart = assert(source:find("openMarkFromPreview = function(position)", 1, true))
+local callbackStart = assert(source:find("figma.openMarkFromPreview = function(position)", 1, true))
 local callbackEnd = assert(source:find("\nend", callbackStart, true))
 local marked = {Position = V.new(0, 0, 0), CFrame = C.new()}
 local selected = {phase = "inspect", discovered = {mark = false}}
 local renders, focuses = 0, 0
-local cbEnv = {stage = stage, preview = preview, state = selected, isWatch = function(s) return s.itemId == "pocketWatch" end,
+local cbEnv = {figma = {}, stage = stage, preview = preview, state = selected, isWatch = function(s) return s.itemId == "pocketWatch" end,
 	visualMarks = {music = {marked}, watch = {marked}}, previewCamera = camera, PreviewDrag = Drag,
 	render = function() renders += 1 end, focusContent = function() focuses += 1 end}
-local open, set = luau.load(source:sub(callbackStart, callbackEnd + 3) .. "\nreturn openMarkFromPreview, function(p, r, h, c) pending, recovering, helpReading, selectedClue = p, r, h, c end", {environment = cbEnv})()
+local open, set = luau.load(source:sub(callbackStart, callbackEnd + 3) .. "\nreturn figma.openMarkFromPreview, function(p, r, h, c) pending, recovering, helpReading, selectedClue = p, r, h, c end", {environment = cbEnv})()
 for _, item in {"musicBox", "pocketWatch"} do
 	selected.itemId = item
 	-- Music marks face up, watch marks face forward.

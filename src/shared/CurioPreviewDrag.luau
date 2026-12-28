@@ -9,12 +9,14 @@ end
 function Drag:begin(pointer, x, y)
 	if self.pointer ~= nil then return false end
 	self.pointer, self.x, self.y = pointer, x, y
+	self.startX, self.startY, self.moved = x, y, false
 	return true
 end
 
 function Drag:move(pointer, x, y)
 	if self.pointer ~= pointer then return nil end
 	local dx, dy = x - self.x, y - self.y
+	if (x - self.startX)^2 + (y - self.startY)^2 > 8^2 then self.moved = true end
 	self.x, self.y = x, y
 	return dx, dy
 end
@@ -27,6 +29,7 @@ end
 
 function Drag:cancel()
 	self.pointer, self.x, self.y = nil, nil, nil
+	self.startX, self.startY, self.moved = nil, nil, nil
 end
 
 function Drag.contains(camera, size, marks, normal, x, y)

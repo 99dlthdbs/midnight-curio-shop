@@ -33,7 +33,7 @@ local pending, recovering = false, false
 local helpReading = false
 local rotationBackHandled = {}
 local state, invoke, stage, preview, keyboardEntry, updateHeaderNotice, recoveryNotice, focusMessage, rotationMode, helpPanel, reflow, stopDrag
-local selectedClue, viewportMeasure, openMarkFromPreview
+local selectedClue, viewportMeasure
 local scrollRevision, initialScrollRevision, viewScrollRevision, viewEpoch = 0, nil, nil, 0
 local selectionRevision, sizeRevision, helpRefocusGeneration = 0, 0, 0
 local focusContextRevision, baselineGeneration = 0, 0
@@ -1477,11 +1477,10 @@ end
 preview:GetPropertyChangedSignal("AbsoluteSize"):Connect(fitPreviewCamera)
 fitPreviewCamera()
 local drag = PreviewDrag.new()
-local dragInput, previousScrollingEnabled, dragStartX, dragStartY, dragMoved
+local dragInput, previousScrollingEnabled
 stopDrag = function()
 	drag:cancel()
 	dragInput = nil
-	dragStartX, dragStartY, dragMoved = nil, nil, nil
 	if previousScrollingEnabled ~= nil then
 		stage.ScrollingEnabled = previousScrollingEnabled
 		previousScrollingEnabled = nil
@@ -1500,7 +1499,6 @@ preview.InputBegan:Connect(function(input)
 	if input.UserInputType ~= Enum.UserInputType.MouseButton1 and input.UserInputType ~= Enum.UserInputType.Touch then return end
 	if not insidePreview(input.Position) or not drag:begin(input, input.Position.X, input.Position.Y) then return end
 	dragInput = input
-	dragStartX, dragStartY, dragMoved = input.Position.X, input.Position.Y, false
 	previousScrollingEnabled = stage.ScrollingEnabled
 	stage.ScrollingEnabled = false
 end)
@@ -1514,7 +1512,6 @@ UserInputService.InputChanged:Connect(function(input)
 	end
 	local dx, dy = drag:move(dragInput, input.Position.X, input.Position.Y)
 	if dx == nil then stopDrag() return end
-	if (input.Position.X - dragStartX)^2 + (input.Position.Y - dragStartY)^2 > 8^2 then dragMoved = true end
 	local pivot = model:GetPivot()
 	local rotation = CFrame.fromAxisAngle(previewCamera.CFrame.UpVector, math.rad(dx * 0.5))
 		* CFrame.fromAxisAngle(previewCamera.CFrame.RightVector, math.rad(dy * 0.5))
@@ -1524,10 +1521,10 @@ end)
 UserInputService.InputEnded:Connect(function(input)
 	if input ~= dragInput then return end
 	local p = input.Position
-	local tapped = not dragMoved and (p.X - dragStartX)^2 + (p.Y - dragStartY)^2 <= 8^2
+	local tapped = not drag.moved and (p.X - drag.startX)^2 + (p.Y - drag.startY)^2 <= 8^2
 		and input.UserInputState ~= Enum.UserInputState.Cancel and insidePreview(p)
 	stopDrag()
-	if tapped and openMarkFromPreview then openMarkFromPreview(p) end
+	if tapped and figma and figma.openMarkFromPreview then figma.openMarkFromPreview(p) end
 end)
 UserInputService.WindowFocusReleased:Connect(stopDrag)
 
@@ -2647,7 +2644,7 @@ syncFeedbackVisibility = function()
 	updateHeaderNotice()
 end
 local render, restoredAction
-openMarkFromPreview = function(position)
+figma.openMarkFromPreview = function(position)
 	if pending or recovering or helpReading or not stage.Visible or not preview.Visible
 		or not state or state.phase ~= "inspect" or selectedClue or state.discovered.mark then return end
 	local watch = isWatch(state)
