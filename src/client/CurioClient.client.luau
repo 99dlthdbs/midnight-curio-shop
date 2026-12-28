@@ -875,6 +875,16 @@ customerBubble.BackgroundColor3 = palette.cream
 customerBubble.Visible = false
 customerBubble.ZIndex = 10
 rounded(customerBubble)
+-- Fixed context beside the back control; it never requires opening the details pane.
+local quotaBanner = textLabel(gui, "QuotaBanner", "")
+quotaBanner.Position = UDim2.fromOffset(110, 12)
+quotaBanner.Size = UDim2.fromOffset(125, 44)
+quotaBanner.TextSize = 12
+quotaBanner.BackgroundTransparency = 0
+quotaBanner.BackgroundColor3 = palette.cream
+quotaBanner.Visible = false
+quotaBanner.ZIndex = 10
+rounded(quotaBanner)
 local feedback, feedbackText, syncFeedbackVisibility, resizeFeedback
 figma.canShowToolHint = function(node)
 	return stage.Visible and state and state.phase == "inspect" and not selectedClue
@@ -992,8 +1002,15 @@ updateHeaderNotice = function()
 			GuiService.SelectedObject = help
 		end
 	end
+	if quotaBanner then
+		quotaBanner.Visible = compactLeft ~= nil and stage.Visible and state and state.phase == "inspect" and not pending and not recovering and quotaBlocked() and true or false
+		if quotaBanner.Visible then
+			quotaBanner.Text = trial.sales == "unknown" and "판매 기록 미확인\n살펴보고 거절해요" or "판매 2회 끝\n살펴보고 거절해요"
+		end
+	end
 	if customerBubble then
 		customerBubble.Visible = compactLeft ~= nil and viewportMeasure.AbsoluteSize.Y <= 500 and state and state.phase == "inspect" and not pending and not recovering
+			and not (quotaBanner and quotaBanner.Visible)
 			and not (showFigma and ((feedback and feedback.Visible) or statusMessage ~= ""))
 		if showFigma then
 			customerBubble.Position = UDim2.new(0.5, 125, 0, 14)
@@ -1023,9 +1040,10 @@ updateHeaderNotice = function()
 	local compactGreeting = state and state.phase == "inspect" and statusMessage == "" and not pending and not recovering
 	local maxHintWidth = compactGreeting and 360 or 10000
 	if scrollHintLimit.MaxSize.X ~= maxHintWidth then scrollHintLimit.MaxSize = Vector2.new(maxHintWidth, 10000) end
+	local fallbackQuota = quotaBanner and not compactLeft and stage.Visible and state and state.phase == "inspect" and not pending and not recovering and quotaBlocked()
 	local noticeText = pending and (tradePending and "거래 처리 중" or "처리하고 있어요. 잠시 기다려 주세요.")
-		or (statusMessage ~= "" and statusMessage or (singleBalance and balanceText or (showTradePrice and ("희망 " .. tostring(Rules.priceInfo(state).expected)) or (state and state.phase == "inspect"
-			and (compactLeft and "화면 옆을 밀어 더 봐요" or "이거 봐 주실래요?") or "옆 여백을 밀어 더 봐요"))))
+		or (statusMessage ~= "" and statusMessage or (fallbackQuota and (trial.sales == "unknown" and "판매 기록 미확인 · 살펴보고 거절해요" or "판매 2회 끝 · 살펴보고 거절해요") or (singleBalance and balanceText or (showTradePrice and ("희망 " .. tostring(Rules.priceInfo(state).expected)) or (state and state.phase == "inspect"
+			and (compactLeft and "화면 옆을 밀어 더 봐요" or "이거 봐 주실래요?") or "옆 여백을 밀어 더 봐요")))))
 	local lastInput = UserInputService:GetLastInputType()
 	local gamepad = isGamepadInput(lastInput)
 	local touchInput = tostring(lastInput):match("Touch$") ~= nil
@@ -1041,7 +1059,7 @@ updateHeaderNotice = function()
 		scrollHint.CanvasPosition = Vector2.zero
 	end
 	scrollHint.Visible = stage.Visible and not recovering and not (feedback and feedback.Visible)
-		and (pending or statusMessage ~= "" or singleBalance or showTradePrice or (state and state.phase == "inspect" and not compactLeft)
+		and (pending or statusMessage ~= "" or fallbackQuota or singleBalance or showTradePrice or (state and state.phase == "inspect" and not compactLeft)
 			or (not showFigma and (not compactLeft or (state and state.phase == "inspect")) and stage.CanvasSize.Y.Offset > stage.AbsoluteSize.Y))
 	if figma and figma.updateTradePriceMask then figma.updateTradePriceMask(showTradePrice and scrollHint.Visible) end
 	if resizeFeedback then resizeFeedback() end
@@ -2044,6 +2062,7 @@ figma.reflow = function(width, height, purseHeight, speechWidth, speechHeight)
 		-- The information pane occupies the left edge; the header window stays
 		-- above it, while the narrow side strip must leave the reading area.
 		visible.side = visible.side and not helpReading and plan.decorSide.y + plan.decorSide.height <= safe.Y
+		if quotaBanner and quotaBlocked() and not pending and not recovering then visible.window = false end
 		for key, bounds in {window = plan.decorWindow, shelf = plan.decorShelf, lamp = plan.decorLamp, side = plan.decorSide} do
 			figma.decor[key].Position = UDim2.fromOffset(bounds.x, bounds.y)
 			figma.decor[key].Size = UDim2.fromOffset(bounds.width, bounds.height)
@@ -2075,8 +2094,16 @@ figma.reflow = function(width, height, purseHeight, speechWidth, speechHeight)
 	local last = plan.answers[3]
 	local answerBottom = panelTop + last.y + last.height
 	figma.detailsTop = math.huge
+	local directDecline = quotaBlocked() and not helpReading
 	if figma.detailsNodes then
-		for _, node in figma.detailsNodes do node.Parent = helpPanel end
+		for _, node in figma.detailsNodes do
+			if node == decline and directDecline then node.Parent = stage else node.Parent = helpPanel end
+		end
+	end
+	if directDecline then
+		decline.Parent, decline.ZIndex, decline.AnchorPoint = stage, 4, Vector2.zero
+		decline.Position = UDim2.fromOffset(plan.priceHit.x, plan.priceHit.y - originY)
+		decline.Size = UDim2.fromOffset(plan.priceHit.width, plan.priceHit.height)
 	end
 	local controlsTop, detailsTipTop = 0, 0
 	local tipHeight

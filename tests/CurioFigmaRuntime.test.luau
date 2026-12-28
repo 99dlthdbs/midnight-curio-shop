@@ -27,7 +27,7 @@ for _, dimensions in {{565, 338, 60}, {677, 338, 60}, {565, 280, 60}, {677, 280,
 			local figma = {layout = FigmaLayout, inspectTool = inspect, answerPanel = {}, price = button("FigmaPrice"),
 				decor = {root = {}, window = {}, shelf = {}, lamp = {}, side = {}}}
 			local quotaFull = false
-			local e = {quotaBlocked = function() return quotaFull end, stage = stage, gui = {}, helpPanel = {}, viewportMeasure = {AbsoluteSize = {X = width, Y = safeHeight}, AbsolutePosition = {Y = 0}},
+			local e = {quotaBanner = {}, quotaBlocked = function() return quotaFull end, stage = stage, gui = {}, helpPanel = {}, viewportMeasure = {AbsoluteSize = {X = width, Y = safeHeight}, AbsolutePosition = {Y = 0}},
 				Layout = Layout, figma = figma, selectedClue = nil, helpReading = false,
 				state = {phase = "inspect", itemId = item, discovered = {mark = false, repair = false}},
 				purse = textNode("잔액"), speech = textNode("사연"), tip = textNode("안내"), decline = textNode(), found = textNode(), preview = textNode(),
@@ -53,6 +53,10 @@ for _, dimensions in {{565, 338, 60}, {677, 338, 60}, {565, 280, 60}, {677, 280,
 			if safeHeight == 338 then assert(figma.decor.window.Visible and figma.decor.shelf.Visible, "small decor appears outside controls") end
 			assert(e.preview.Parent == e.gui and e.preview.Position.X.Offset == width / 2 and math.abs(e.preview.Position.Y.Offset - math.max(plan.itemReference.y, stageTop)) < 0.001)
 			for _, node in figma.detailsNodes do assert(node.Parent == e.helpPanel, "details use the independent pane") end
+			quotaFull = true run()
+			assert(e.decline.Parent == stage and e.decline.Position.X.Offset == plan.priceHit.x and e.decline.Size.Y.Offset == 44, "decline is present before opening information")
+			assert(e.purse.Parent == e.helpPanel and e.speech.Parent == e.helpPanel, "information remains available")
+			quotaFull = false run()
 			assert(e.preview.Size.X.Offset == plan.itemReference.width and math.abs(e.preview.Size.Y.Offset - plan.itemReference.height) < 0.001)
 			assert(inspect.Position.X.Offset == width - 58 and inspect.Size.Y.Offset == 44)
 			local shift = math.max(0, stageTop - 72)
@@ -68,7 +72,12 @@ for _, dimensions in {{565, 338, 60}, {677, 338, 60}, {565, 280, 60}, {677, 280,
 			run()
 			assert(figma.mode and not figma.layoutPending and not inspect.Visible and figma.answerPanel.Visible and figma.price.Visible and stage.CanvasPosition.Y == 37)
 			quotaFull = true run()
-			assert(not figma.price.Visible, "price control must disappear when sales are exhausted")
+			assert(not figma.price.Visible and not figma.decor.window.Visible, "price and header decoration must clear for the limit notice")
+			assert(e.decline.Parent == stage and e.decline.Position.X.Offset == plan.priceHit.x and e.decline.Size.Y.Offset == 44, "decline stays directly available while choosing a clue")
+			setHelp(true) run()
+			assert(e.decline.Parent == e.helpPanel, "decline remains available when details are open")
+			setHelp(false) run()
+			assert(e.decline.Parent == stage)
 			quotaFull = false run()
 			assert(figma.price.Visible)
 			setHelp(true)

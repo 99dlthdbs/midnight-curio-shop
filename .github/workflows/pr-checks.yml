@@ -84,6 +84,12 @@ jobs:
         run: sh scripts/build-place.sh "$RUNNER_TEMP/midnight-curio.rbxlx"
       - name: Build independent recovery place
         run: sh scripts/build-recovery-place.sh "$RUNNER_TEMP/midnight-curio-recovery.rbxlx"
+      - name: Build guarded Studio-only scenarios
+        run: |
+          python3 tests/CurioStudioGuardBuild.test.py
+          for scenario in cap-music cap-watch unknown-music unknown-watch; do
+            python3 scripts/build-studio-guard.py "$RUNNER_TEMP/guard-$scenario.rbxlx" "$scenario"
+          done
       - name: Verify serialized and decoded lighting
         run: |
           python3 tests/LightingXml.test.py "$RUNNER_TEMP/midnight-curio.rbxlx"
@@ -98,6 +104,7 @@ jobs:
           lune run tests/CurioThreeDayServer.test.luau
           lune run tests/CurioThreeDayRecovery.test.luau
           lune run tests/CurioQuotaPresentation.test.luau
+          lune run tests/CurioQuotaBanner.test.luau
           lune run tests/CurioThreeDayPinnedRecovery.test.luau
           lune run tests/CurioArrival.test.luau
           lune run tests/CurioPromptBinding.test.luau
