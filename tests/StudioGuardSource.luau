@@ -25,7 +25,7 @@ local players = {PlayerAdded = {Connect = function(_, fn) added = fn end}, Playe
 local services = {RunService = {IsStudio = function() return true end}, Players = players,
     HttpService = {GenerateGUID = function() return "synthetic" end}, ReplicatedStorage = {WaitForChild = function(_, name) return name end}}
 local env = {game = {GetService = function(_, name) table.insert(servicesUsed, name); assert(services[name], "unexpected service " .. name); return services[name] end},
-    Instance = {new = function() remote = {} return remote end}, require = function(name) return name == "CurioProgressEnvelope" and Envelope or (name == "CurioRecoveryProgress" and RecoveryProgress or Rules) end,
+    Instance = {new = function(kind) if kind == "RemoteEvent" then return {OnServerEvent = {Connect = function() end}, FireClient = function() end} end remote = {} return remote end}, require = function(name) return name == "CurioProgressEnvelope" and Envelope or (name == "CurioRecoveryProgress" and RecoveryProgress or Rules) end,
     os = {clock = function() now += 3 return now end}, task = {spawn = function(fn, ...) fn(...) end}}
 luau.load(serverSource, {environment = env})()
 local p = {UserId = 123}

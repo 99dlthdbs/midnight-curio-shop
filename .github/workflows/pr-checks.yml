@@ -99,6 +99,10 @@ jobs:
           done
           python3 scripts/build-studio-guard.py "$RUNNER_TEMP/guard-display-unknown.rbxlx" unknown-watch --displayed unknown
           python3 scripts/build-studio-guard.py "$RUNNER_TEMP/guard-display-max.rbxlx" cap-music --displayed max
+      - name: Build isolated two-player Studio fixture
+        run: |
+          python3 scripts/build-exhibition-studio-guard.py "$RUNNER_TEMP/exhibition-guard.rbxlx"
+          python3 scripts/build-exhibition-studio-guard.py "$RUNNER_TEMP/exhibition-recovery-guard.rbxlx" --server recovery
       - name: Verify serialized and decoded lighting
         run: |
           python3 tests/LightingXml.test.py "$RUNNER_TEMP/midnight-curio.rbxlx"
@@ -117,6 +121,10 @@ jobs:
           lune run tests/CurioThreeDayPinnedRecovery.test.luau
           lune run tests/CurioArrival.test.luau
           lune run tests/CurioPromptBinding.test.luau
+          lune run tests/CurioClientCompile.test.luau
+          lune run tests/CurioExhibition.test.luau
+          lune run tests/CurioThreeDayExhibition.test.luau src/server/CurioThreeDayServer.server.luau
+          lune run tests/CurioThreeDayExhibition.test.luau src/server/CurioRecoveryServer.server.luau
           lune run tests/CurioServer.mock.test.luau
           lune run tests/CurioMixedVersion.test.luau
           lune run tests/CurioClientRecovery.test.luau

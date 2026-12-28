@@ -15,6 +15,51 @@ local remote = Instance.new("RemoteFunction")
 remote.Name = "CurioAction"
 remote.Parent = ReplicatedStorage
 local sessions = {}
+local exhibition = Instance.new("RemoteEvent")
+exhibition.Name = "CurioExhibition"
+exhibition.Parent = ReplicatedStorage
+
+-- The projection is deliberately smaller than the private trade state.
+local function publishExhibitions()
+    for viewer in pairs(sessions) do
+        local items = {}
+        for owner, session in pairs(sessions) do
+            local current = session.state
+            if owner ~= viewer and session.sharing and not session.busy and not session.error
+                and current and current.phase == "closed" and current.result == "display"
+                and (current.itemId == "musicBox" or current.itemId == "pocketWatch") then
+                table.insert(items, {name = owner.DisplayName, item = current.itemId})
+            end
+        end
+        local own = sessions[viewer]
+        exhibition:FireClient(viewer, items, own.sharing == true)
+    end
+end
+
+exhibition.OnServerEvent:Connect(function(player, action, expectedVersion)
+    local session = sessions[player]
+    if not session or type(action) ~= "string" then return end
+    if action ~= "hide" then
+        local now = os.clock()
+        session.exhibitionTokens = math.min(4, (session.exhibitionTokens or 4) + (now - (session.exhibitionTime or now)))
+        session.exhibitionTime = now
+        if session.exhibitionTokens < 1 then return end
+        session.exhibitionTokens -= 1
+    end
+    if action == "hide" then
+        if session.sharing then session.sharing = false; publishExhibitions() end
+    elseif action == "show" then
+        local current = session.state
+        if not session.busy and not session.error and current and current.version == expectedVersion and current.phase == "closed"
+            and current.result == "display" and (current.itemId == "musicBox" or current.itemId == "pocketWatch") then
+            session.sharing = true
+        end
+        publishExhibitions()
+    elseif action == "view" then
+        publishExhibitions()
+    end
+end)
+
 
 local function copy(value)
 	if type(value) ~= "table" then return value end
@@ -71,7 +116,7 @@ local function loadPlayer(player)
 end
 
 Players.PlayerAdded:Connect(loadPlayer)
-Players.PlayerRemoving:Connect(function(player) sessions[player] = nil end)
+Players.PlayerRemoving:Connect(function(player) sessions[player] = nil; publishExhibitions() end)
 for _, player in Players:GetPlayers() do task.spawn(loadPlayer, player) end
 
 remote.OnServerInvoke = function(player, action, value, expectedVersion)
@@ -130,6 +175,7 @@ remote.OnServerInvoke = function(player, action, value, expectedVersion)
 	if action == "restart" and (session.trial.status ~= "complete" or session.state.phase ~= "closed" or value ~= nil) then
 		return {ok = false, state = copy(session.state), trial = copy(session.trial), message = "지금은 다시 시작할 수 없어요."}
 	end
+	if action == "next" or action == "restart" then session.sharing = false; publishExhibitions() end
 	session.busy = true
 	local nextState = copy(session.state)
 	local called, ok, message = pcall(Rules.apply, nextState, action == "restart" and "next" or action, value)
