@@ -29,19 +29,20 @@ assert(Envelope.afterLegacy(loaded, decoded, closed, "decline").status == "legac
 local waiting = copy(closed)
 assert(Rules.apply(waiting, "next"))
 local start = Envelope.afterLegacy(loaded, closed, waiting, "next")
-assert(start.status == "active" and start.day == 1 and start.customers == 0 and start.opportunities == 0)
+assert(start.status == "active" and start.day == 1 and start.customers == 0)
 assert(waiting.money == old.money and waiting.displayed == nil and same(waiting.unknown, old.unknown))
 local updated = assert(Envelope.encode(waiting, start, Rules, encoded))
 assert(updated.futureEnvelopeField.keep and updated.trade.unknown.nested.value == 17)
 assert(not Rules.validState(updated), "old servers must reject the wrapper")
 local resumed, resumedProgress = Envelope.decode(updated, Rules)
 assert(same(resumed, waiting) and same(resumedProgress, start))
-local bad = copy(updated) bad.progress.opportunities = 3
+local bad = copy(updated) bad.progress.customers = 4
 assert(Envelope.decode(bad, Rules) == nil)
 bad = copy(updated) bad.progress = {status = "complete", day = 2, customers = 3, opportunities = 2}
 assert(Envelope.decode(bad, Rules) == nil)
 local completed = {status = "complete", day = 3, customers = 3, opportunities = 2}
-assert(Envelope.decode(assert(Envelope.encode(waiting, completed, Rules)), Rules))
+assert(Envelope.encode(waiting, completed, Rules) == nil)
+assert(Envelope.decode(assert(Envelope.encode(closed, completed, Rules)), Rules))
 local tagged = copy(old) tagged.phase = "curio2:inspect"
 assert(Envelope.decode(tagged, Rules).phase == "inspect")
 -- Simulated exact-snapshot compare, including unknown fields and a lost response.

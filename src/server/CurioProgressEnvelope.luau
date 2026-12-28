@@ -1,4 +1,4 @@
--- Review-only codec: not connected to CurioServer or any DataStore.
+-- Versioned envelope for the three-day server; old servers reject the wrapper.
 -- The wrapper preserves every field in the original trade snapshot, including unknown keys.
 local Envelope = {}
 local marker = "curio-progress-envelope-v1"
@@ -16,12 +16,18 @@ local function validProgress(p)
     if type(p) ~= "table" then return false end
     if p.status == "legacy" then return true end
     if p.status ~= "active" and p.status ~= "complete" then return false end
-    if not integer(p.day, 1, 3) or not integer(p.customers, 0, 3) or not integer(p.opportunities, 0, 2) then return false end
+    if not integer(p.day, 1, 3) or not integer(p.customers, 0, 3) then return false end
     if p.status == "complete" then return p.day == 3 and p.customers == 3 end
     return not (p.day == 3 and p.customers == 3)
 end
+local function consistent(trade, progress)
+    if progress.status == "complete" or (progress.status == "active" and progress.customers == 3) then
+        return trade.phase == "closed"
+    end
+    return true
+end
 local function active()
-    return {status = "active", day = 1, customers = 0, opportunities = 0}
+    return {status = "active", day = 1, customers = 0}
 end
 function Envelope.fresh() return active() end
 
@@ -36,14 +42,14 @@ function Envelope.decode(raw, rules)
     end
     if not rules.validState(trade) then return nil end
     if wrapped then
-        if not validProgress(raw.progress) then return nil end
+        if not validProgress(raw.progress) or not consistent(trade, raw.progress) then return nil end
         return trade, copy(raw.progress)
     end
     return trade, {status = "legacy"}
 end
 
 function Envelope.encode(trade, progress, rules, previous)
-    if not rules.validState(trade) or not validProgress(progress) then return nil end
+    if not rules.validState(trade) or not validProgress(progress) or not consistent(trade, progress) then return nil end
     local result = type(previous) == "table" and previous.phase == nil and previous.format == marker and copy(previous) or {}
     result.format = marker
     result.trade = copy(trade)
@@ -55,7 +61,9 @@ end
 function Envelope.afterLegacy(progress, before, after, action)
     if type(progress) ~= "table" or progress.status ~= "legacy" then return nil end
     if before.phase == "waiting" or (before.phase == "closed" and action == "next" and after.phase == "waiting") then
-        return active()
+        local result = copy(progress)
+        result.status, result.day, result.customers = "active", 1, 0
+        return result
     end
     return copy(progress)
 end

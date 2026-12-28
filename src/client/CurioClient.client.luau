@@ -47,8 +47,9 @@ local customerStory
 local trial
 local function trialText()
 	if not trial then return "" end
-	if trial.complete then return "3일 체험 끝 · 재접속하면 초기화" end
-	return trial.day .. "일 · 손님 " .. trial.customers .. "/3 · 판매 기회 " .. trial.sales .. " (목표 2)\n체험 기록은 재접속하면 초기화"
+	if trial.status == "legacy" then return "이전 기록 확인 중" end
+	if trial.status == "complete" then return "3일 끝 · 손님 9명" end
+	return trial.day .. "일 · 손님 " .. trial.customers .. "/3"
 end
 local function recordSelectionScroll(node, retainPrior, guardScroll)
 	baselineGeneration = (baselineGeneration or 0) + 1
@@ -2788,7 +2789,7 @@ invoke = function(action, value)
 	local wasFound = action == "answer" and state and state.discovered[value.clue]
 	displayConfirmed = result.ok == true and type(result.state) == "table"
 	if result.state then state = result.state end
-	trial = result.ok and type(result.trial) == "table" and result.trial or nil
+	trial = type(result.trial) == "table" and result.trial or nil
 	-- A rejected, missing or discontinuous revision cannot confirm continuity.
 	if customerStory and (not result.ok or not state or (state.phase ~= "inspect" and state.phase ~= "negotiate" and state.phase ~= "counter")
 		or (state.itemId or "musicBox") ~= customerStory.itemId or state.day ~= customerStory.day
@@ -2894,11 +2895,11 @@ invoke = function(action, value)
 			arrivalMessage = "손님: 안녕하세요! 이 물건 좀 봐 주실래요?"
 			setOpen(true)
 		elseif result.message then arrivalMessage = result.message end
-	elseif action == "next" and result.ok then
+	elseif (action == "next" or action == "restart") and result.ok then
 		arrivalMessage = "손님: 안녕하세요! 이 물건 좀 봐 주실래요?"
 		setOpen(false)
 	end
-	if result.ok and state and state.phase == "waiting" and (initialRequest or action == "next" or (action == "get" and previousPhase == "closed")) then
+	if result.ok and state and state.phase == "waiting" and (initialRequest or action == "next" or action == "restart" or (action == "get" and previousPhase == "closed")) then
 		if stage.Visible then setOpen(false) end
 		arrival:start()
 	end
@@ -3102,7 +3103,11 @@ render = function()
 		button("SellCollector", "수집가에게 팔기\n500코인", function() invoke("sell", "collector") end, true)
 		button("Display", "가게에 전시", function() invoke("display") end)
 	elseif state.phase == "closed" then
-		button("Next", "다음 손님 맞기", function() invoke("next") end, true)
+		if trial and trial.status == "complete" then
+			button("Restart", "다시 시작", function() invoke("restart") end, true)
+		else
+			button("Next", "다음 손님 맞기", function() invoke("next") end, true)
+		end
 		button("Done", "가게로 돌아가기", function() setOpen(false) end)
 	else
 		button("Done", "가게로 돌아가기", function() setOpen(false) end, true)
