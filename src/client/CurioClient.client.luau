@@ -2644,19 +2644,6 @@ syncFeedbackVisibility = function()
 	updateHeaderNotice()
 end
 local render, restoredAction
-figma.openMarkFromPreview = function(position)
-	if pending or recovering or helpReading or not stage.Visible or not preview.Visible
-		or not state or state.phase ~= "inspect" or selectedClue or state.discovered.mark then return end
-	local watch = isWatch(state)
-	local marks = watch and visualMarks.watch or visualMarks.music
-	local normal = watch and -marks[1].CFrame.LookVector or marks[1].CFrame.UpVector
-	local localX, localY = position.X - preview.AbsolutePosition.X, position.Y - preview.AbsolutePosition.Y
-	if PreviewDrag.contains(previewCamera, preview.AbsoluteSize, marks, normal, localX, localY) then
-		selectedClue = "mark"
-		render()
-		focusContent()
-	end
-end
 local storySuffix, recoveryStory
 local requestNumber = 0
 local initializationFinished, waitingExpired = false, false
@@ -3121,5 +3108,19 @@ render = function()
 		GuiService.SelectedObject = target
 	end
 end
+figma.openMarkFromPreview = function(position)
+	if pending or recovering or helpReading or not stage.Visible or not preview.Visible
+		or not state or state.phase ~= "inspect" or selectedClue or state.discovered.mark then return end
+	local watch = isWatch(state)
+	local marks = watch and visualMarks.watch or visualMarks.music
+	local normal = watch and -marks[1].CFrame.LookVector or marks[1].CFrame.UpVector
+	local localX, localY = position.X - preview.AbsolutePosition.X, position.Y - preview.AbsolutePosition.Y
+	if PreviewDrag.contains(previewCamera, preview.AbsoluteSize, marks, normal, localX, localY) then
+		selectedClue = "mark"
+		render()
+		focusContent()
+	end
+end
+
 reflow()
 invoke("get")
