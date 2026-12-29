@@ -21,15 +21,18 @@ assert(summary({phase = 'closed', money = 8}, {status = 'active'}) == nil)
 assert(summary({phase = 'waiting', money = 8}, {status = 'complete'}) == nil)
 assert(summary({phase = 'closed'}, {status = 'complete'}) == nil)
 assert(summary(nil, nil) == nil)
-if (process.args[1] or ""):find("CurioInstanceClient", 1, true) then
+local instance = (process.args[1] or ""):find("CurioInstanceClient", 1, true)
+if instance then
  local text=assert(summary({phase="closed",money=0,displayed=nil},{status="complete"}))
- assert(text:find("계속·다시 시작: 같은 다음 3일", 1, true))
- assert(src:find('button("Continue", "가게 계속하기", function() invoke("continue") end', 1, true))
- assert(src:find('button("ContinueCarry", "계속하고 물건 처리", function() invoke("continue") end', 1, true))
- assert(src:find('button("RestartCarry", "다시 시작하고 물건 처리", function() invoke("restart") end', 1, true))
+ assert(text:find("보관 물건도 유지", 1, true))
+ assert(src:find('button("RestartCarry", "다음 3일 시작", function() invoke("restart") end', 1, true))
+ assert(src:find('button("Restart", "다음 3일 시작", function() invoke("restart") end', 1, true))
+ assert(not src:find('button("Continue"', 1, true) and not src:find('button("ContinueCarry"', 1, true))
+else
+ assert(src:find('button("Restart", "다시 시작", function() invoke("restart") end', 1, true))
 end
 local use = assert(src:find('if result.ok then\n\t\tlocal summary = figma.completedSummary(state, trial)', 1, true))
-assert(use and src:find('button("Restart", "다시 시작", function() invoke("restart") end', 1, true))
+assert(use)
 print('CurioCompletedSummary: confirmed completion, both items, zero balance and unknown count passed')
 -- Deterministic layout model with a conservative four-line message height; engine font/layout still needs Studio QA.
 local Layout = require('../src/shared/CurioLayout')
