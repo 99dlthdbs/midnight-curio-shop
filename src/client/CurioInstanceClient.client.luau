@@ -2900,6 +2900,14 @@ invoke = function(action, value)
 			customerStory = saved.story
 		end
 	end
+    -- Only a server-confirmed durable story token may reconstruct a new session's story.
+    if action == "get" and result.ok and result.storyPersisted == true
+        and type(result.storyToken) == "string" and result.storyToken ~= "" and state
+        and (state.phase == "inspect" or state.phase == "negotiate" or state.phase == "counter") then
+        local text = state.itemId == "musicBox" and "이 오르골 소리를 들으며 잠들곤 했어요."
+            or (state.itemId == "pocketWatch" and "소중한 약속이 떠올라요." or nil)
+        if text then customerStory = {text=text,itemId=state.itemId,day=state.day,token=result.storyToken} end
+    end
 	local clueResolved = selectedClue and state and result.state
 		and (state.phase ~= "inspect" or state.discovered[selectedClue])
 	if clueResolved then selectedClue = nil end
