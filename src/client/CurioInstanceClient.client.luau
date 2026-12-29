@@ -2768,7 +2768,7 @@ function figma.completedSummary(snapshot, progress)
 	if not snapshot or snapshot.phase ~= "closed" or not progress or progress.status ~= "complete" or type(snapshot.money) ~= "number" then return nil end
 	local display = type(snapshot.displayed) == "number" and ("전시 " .. tostring(snapshot.displayed)) or "전시 확인 안 됨"
 	local guests = type(progress.completedTotal) == "number" and ("완료 손님 " .. tostring(progress.completedTotal) .. "명") or "완료 손님 수 확인 안 됨"
-	return "3일 끝 · " .. guests .. "\n다시 시작해도 유지\n잔액 " .. tostring(snapshot.money) .. "코인 · " .. display .. "\n계속·다시 시작: 같은 다음 3일"
+	return "3일 끝 · " .. guests .. "\n다시 시작해도 유지\n잔액 " .. tostring(snapshot.money) .. "코인 · " .. display .. "\n보관 물건도 유지"
 end
 invoke = function(action, value)
 	if waitingExpired or pending or (recovering and action ~= "get") then return end
@@ -2976,7 +2976,7 @@ invoke = function(action, value)
 		speech.Text ..= "\n" .. trialText()
 	end
 	if result.ok and figma.carryFinal and trial then
-        speech.Text = trialText() .. "\n계속·다시 시작: 같은 다음 3일\n먼저 이 물건을 처리해요."
+        speech.Text = trialText() .. "\n잔액·전시·보관 물건 유지\n다음 3일에 이 물건부터 처리해요."
     end
 	if result.ok then
 		local summary = figma.completedSummary(state, trial)
@@ -3233,8 +3233,7 @@ render = function()
 		local rejectCounter = button("CounterReject", "다른 가격 말하기", function() invoke("counterReject") end)
 		rejectCounter:SetAttribute("Unavailable", quotaBlocked() and true or nil)
 	elseif figma.carryFinal then
-		button("ContinueCarry", "계속하고 물건 처리", function() invoke("continue") end, true)
-		button("RestartCarry", "다시 시작하고 물건 처리", function() invoke("restart") end)
+		button("RestartCarry", "다음 3일 시작", function() invoke("restart") end, true)
 	elseif state.phase == "night" then
 		if figma.canCarry then
             if figma.confirmClose then
@@ -3273,8 +3272,7 @@ render = function()
 		button("Display", "가게에 전시", function() invoke("display") end)
 	elseif state.phase == "closed" then
 		if trial and trial.status == "complete" then
-			button("Continue", "가게 계속하기", function() invoke("continue") end, true)
-			button("Restart", "다시 시작", function() invoke("restart") end)
+			button("Restart", "다음 3일 시작", function() invoke("restart") end, true)
 		else
 			button("Next", "다음 손님 맞기", function() invoke("next") end, true)
 		end
