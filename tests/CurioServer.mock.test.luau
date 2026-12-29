@@ -61,7 +61,7 @@ local services = {
 local env = {
 	workspace = { FindFirstChild = function() if customerPresent then return { FindFirstChild = function() return part end } end end },
 	game = { GetService = function(_, name) return services[name] end },
-	Instance = { new = function() remote = {} return remote end },
+	Instance = { new = function(kind) if kind == "RemoteEvent" then return {OnServerEvent = {Connect = function() end}, FireClient = function() end} end remote = {} return remote end },
 	require = function() return rules end,
 	os = { clock = function() return now end },
 	task = { spawn = function(fn, ...) fn(...) end },
@@ -476,4 +476,77 @@ assert(noToken.ok and noToken.storyToken == nil and noToken.state.version == 1 a
 assert(same(first.state, noToken.state) and first.message == noToken.message and same(savedWithToken, stored), "token issuance must not change trade or saved snapshot")
 assert(call("get").ok and call("get").storyToken == nil)
 failToken = false removing(player)
-print("CurioServer: mocked persistence, replay, concurrency and rate limit passed")
+-- Review-only day counts follow confirmed closures, never the persistent snapshot.
+stored = rules.newState(true)
+stored.itemId = nil
+stored.displayed = nil
+stored.unknown = {nested = "preserve"}
+added(player)
+local initial = call("get")
+assert(initial.trial.day == 1 and initial.trial.customers == 0 and initial.trial.sales == 0)
+local version = initial.state.version
+local function step(action, value)
+    local result = call(action, value, version)
+    assert(result.ok, result.message)
+    version = result.state.version
+    assert(stored.trial == nil and stored.unknown.nested == "preserve" and stored.displayed == nil)
+    return result
+end
+for customer = 1, 9 do
+    if customer > 1 then
+        local nextResult = step("next")
+        assert(nextResult.trial.day == math.floor((customer - 1) / 3) + 1)
+        assert(nextResult.trial.customers == (customer - 1) % 3)
+    end
+    step("start")
+    local closed
+    if customer <= 3 then
+        step("negotiate")
+        step("offer", 350)
+        step("observe")
+        assert(step("store").trial.sales == customer)
+        closed = step("sell", "collector")
+    else
+        closed = step("decline")
+    end
+    assert(closed.trial.customers == (customer - 1) % 3 + 1)
+    assert(closed.trial.sales == (customer <= 3 and customer or 0))
+    assert(closed.trial.complete == (customer == 9))
+    local duplicate = call(customer <= 3 and "sell" or "decline", customer <= 3 and "collector" or nil, version - 1)
+    assert(not duplicate.ok and call("get").trial.customers == closed.trial.customers)
+end
+step("next")
+assert(step("start").trial.complete)
+assert(step("decline").trial.customers == 3)
+removing(player)
+added(player)
+local resumed = call("get")
+assert(resumed.trial.day == 1 and resumed.trial.customers == 0 and not resumed.trial.complete)
+assert(resumed.state.phase == "closed" and resumed.state.unknown.nested == "preserve")
+removing(player)
+-- Resuming an already purchased item counts its open sell choice only in this session.
+stored = rules.newState()
+assert(rules.apply(stored, "negotiate"))
+assert(rules.apply(stored, "offer", 350))
+assert(rules.apply(stored, "observe"))
+assert(rules.apply(stored, "store"))
+added(player)
+assert(call("get").trial.sales == 1)
+removing(player)
+-- A conflicted or ambiguous write never publishes an unconfirmed tally.
+stored = rules.newState()
+added(player)
+stored.money = 900
+assert(not call("decline", nil, 0).ok and not call("get").ok)
+removing(player)
+stored = rules.newState()
+added(player)
+mode = "uncertain"
+assert(not call("decline", nil, 0).ok and stored.result == "declined")
+assert(not call("get").ok)
+mode = "normal"
+removing(player) added(player)
+local ambiguousResume = call("get")
+assert(ambiguousResume.state.result == "declined" and ambiguousResume.trial.customers == 0)
+removing(player)
+print("CurioServer: mocked persistence, replay, concurrency, rate limit and trial progress passed")

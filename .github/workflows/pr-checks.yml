@@ -82,17 +82,53 @@ jobs:
           echo "$RUNNER_TEMP/curio-tools" >> "$GITHUB_PATH"
       - name: Build Roblox place
         run: sh scripts/build-place.sh "$RUNNER_TEMP/midnight-curio.rbxlx"
+      - name: Build isolated mark inspection fixtures
+        run: |
+          python3 scripts/build-mark-studio-guard.py "$RUNNER_TEMP/mark-music.rbxlx" music
+          python3 scripts/build-mark-studio-guard.py "$RUNNER_TEMP/mark-watch.rbxlx" watch
+      - name: Build independent recovery place
+        run: sh scripts/build-recovery-place.sh "$RUNNER_TEMP/midnight-curio-recovery.rbxlx"
+      - name: Build guarded Studio-only scenarios
+        run: |
+          python3 tests/CurioStudioGuardBuild.test.py
+          for scenario in cap-music cap-watch unknown-music unknown-watch; do
+            python3 scripts/build-studio-guard.py "$RUNNER_TEMP/guard-$scenario.rbxlx" "$scenario"
+          done
+          for scenario in cap-music cap-watch unknown-music unknown-watch; do
+            python3 scripts/build-studio-guard.py "$RUNNER_TEMP/guard-recovery-$scenario.rbxlx" "$scenario" --server recovery
+          done
+          python3 scripts/build-studio-guard.py "$RUNNER_TEMP/guard-display-unknown.rbxlx" unknown-watch --displayed unknown
+          python3 scripts/build-studio-guard.py "$RUNNER_TEMP/guard-display-max.rbxlx" cap-music --displayed max
+      - name: Build isolated two-player Studio fixture
+        run: |
+          python3 scripts/build-exhibition-studio-guard.py "$RUNNER_TEMP/exhibition-guard.rbxlx"
+          python3 scripts/build-exhibition-studio-guard.py "$RUNNER_TEMP/exhibition-recovery-guard.rbxlx" --server recovery
+          python3 scripts/build-exhibition-studio-guard.py "$RUNNER_TEMP/exhibition-inspect.rbxlx" --inspection
+          python3 scripts/build-exhibition-studio-guard.py "$RUNNER_TEMP/exhibition-inspect-recovery.rbxlx" --inspection --server recovery
       - name: Verify serialized and decoded lighting
         run: |
           python3 tests/LightingXml.test.py "$RUNNER_TEMP/midnight-curio.rbxlx"
           "$RUNNER_TEMP/curio-reader/lune" run tests/LightingRead.test.luau "$RUNNER_TEMP/midnight-curio.rbxlx"
+          "$RUNNER_TEMP/curio-reader/lune" run tests/LightingRead.test.luau "$RUNNER_TEMP/midnight-curio-recovery.rbxlx"
       - name: Verify syncback guard on a disposable project
         run: python3 tests/LightingSyncback.test.py
       - name: Test trade, persistence, recovery and layout
         run: |
           lune run tests/CurioRules.test.luau
+          lune run tests/CurioProgressEnvelope.test.luau
+          lune run tests/CurioThreeDayServer.test.luau
+          lune run tests/CurioThreeDayRecovery.test.luau
+          lune run tests/CurioQuotaPresentation.test.luau
+          lune run tests/CurioQuotaBanner.test.luau
+          lune run tests/CurioThreeDayPinnedRecovery.test.luau
           lune run tests/CurioArrival.test.luau
           lune run tests/CurioPromptBinding.test.luau
+          lune run tests/CurioClientCompile.test.luau
+          lune run tests/CurioExhibitionPanel.test.luau
+          lune run tests/CurioExhibitionLayout.test.luau
+          lune run tests/CurioExhibition.test.luau
+          lune run tests/CurioThreeDayExhibition.test.luau src/server/CurioThreeDayServer.server.luau
+          lune run tests/CurioThreeDayExhibition.test.luau src/server/CurioRecoveryServer.server.luau
           lune run tests/CurioServer.mock.test.luau
           lune run tests/CurioMixedVersion.test.luau
           lune run tests/CurioClientRecovery.test.luau
@@ -121,6 +157,7 @@ jobs:
           lune run tests/CurioEntryNoticeLayout.test.luau
           lune run tests/CurioKeyboardEntry.test.luau
           lune run tests/CurioPreview.test.luau
+          lune run tests/CurioMarkTap.test.luau
           lune run tests/CurioNativeIcons.test.luau
           lune run tests/CurioToolHint.test.luau
           lune run tests/CurioRotationMode.test.luau

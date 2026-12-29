@@ -32,6 +32,7 @@ local env = {
     keyboardGuide = {Visible = false, AbsoluteSize = {X = 196}, Size = {Y = {Offset = 24}}, TextSize = 12, Font = "GothamBold"},
     selectedClue = nil, viewScrollRevision = 0, scrollRevision = 0, viewEpoch = 1,
     pending = false, recovering = false, statusMessage = "", recoveryDetail = "", retainedSpeech = nil,
+    quotaBlocked = function() return false end, quotaReason = function() return "" end,
     arrival = {start = function() end},
     speech = {Text = "원래 안내", TextSize = 16, Font = "GothamBold"},
     Vector2 = {zero = {X = 0, Y = 0}, new = function(x, y) return {X = x, Y = y} end},
