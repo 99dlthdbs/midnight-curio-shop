@@ -5,10 +5,11 @@ local start = assert(source:find("    local function reflowExhibition()", 1, tru
 local stop = assert(source:find("    reflowExhibition()", start, true))
 local panel, viewportMeasure = {Visible = false}, {AbsoluteSize = {X = 677, Y = 316}}
 local stage, help, open, split = {Visible = false}, {Visible = false}, {}, false
+local figma, state = {mode = false}, {phase = "closed"}
 local view, label = {}, {}
 local row = {IsA = function(_, kind) return kind == "Frame" end, FindFirstChild = function(_, name) return name == "ItemView" and view or label end}
 local list = {GetChildren = function() return {row, row} end}
-local env = {panel = panel, list = list, open = open, help = help, stage = stage, applyStageSplit = function(value) split = value end, viewportMeasure = viewportMeasure,
+local env = {panel = panel, list = list, open = open, help = help, figma = figma, state = state, stage = stage, applyStageSplit = function(value) split = value end, viewportMeasure = viewportMeasure,
     Vector2 = {new = function(x,y) return {X=x, Y=y} end},
     UDim2 = {new = function(xs,xo,ys,yo) return {xs=xs,xo=xo,ys=ys,yo=yo} end,
         fromOffset = function(x,y) return {xs=0,xo=x,ys=0,yo=y} end}}
@@ -27,6 +28,12 @@ assert(left == 232.5 and right == 432.5 and panel.Size.yo == 160)
 stage.Visible, panel.Visible = true, true
 left, right = bounds(565,338)
 assert(split and left == 353 and right == 553) -- stage reserves 220px, leaving an 8px gap
+panel.Visible, stage.Visible = false, true
+figma.mode, state.phase = true, "inspect"
+left, right = bounds(677,338)
+assert(open.Position.yo == 60 and open.Position.yo >= 12 + 44) -- balance ends at 56
+assert(open.Position.yo + 44 + 8 <= 112) -- first inspection tool starts at 112
+figma.mode, state.phase = false, "closed"
 stage.Visible, panel.Visible = false, false
 help.Visible = true
 left, right = bounds(565,260)
