@@ -148,6 +148,16 @@ for i,progress in {{status="active",day=1,customers=0,sales=0},{status="active",
  assert(#a.call(second,"get").pending==0 and a.call(second,"get").state.money==1000)
  a.leave(first) a.leave(second)
 end
+-- A successful carried trade is private to its owner and cannot alter another player.
+records.player_1180=assert(Codec.encode(bought("musicBox","sell"),{status="active",day=1,customers=2,sales=2},Rules,nil,full))
+local owner=a.join(1180) local witness=a.join(1181)
+local witnessBefore=a.call(witness,"get")
+local carried=a.call(owner,"carryDay",nil,0)
+assert(carried.ok and carried.state.itemId=="musicBox")
+local witnessAfter=a.call(witness,"get")
+assert(witnessAfter.ok and witnessAfter.state.money==witnessBefore.state.money and witnessAfter.state.version==witnessBefore.state.version and #witnessAfter.pending==0 and not witnessAfter.carryActive)
+assert(not a.call(witness,"carryDay",nil,witnessAfter.state.version).ok)
+a.leave(owner) a.leave(witness)
 -- Unknown item ID stays unknown: the current trade is never rewritten or inferred.
 local unknown=bought("musicBox","sell") unknown.itemId=nil
 records.player_998=assert(Codec.encode(unknown,{status="active",day=1,customers=2,sales=2},Rules,nil,full))
