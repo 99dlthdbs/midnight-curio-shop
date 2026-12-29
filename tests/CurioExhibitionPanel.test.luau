@@ -108,6 +108,21 @@ assert(list.CanvasSize.yo == 128 and stage.CanvasPosition.Y == 25)
 viewport.AbsoluteSize = {X=1200,Y=800} change:fire()
 assert(list.CanvasSize.yo == 168 and stage.Size.X.Offset == 0 and not stage.ClipsDescendants)
 remote.OnClientEvent:fire({}, false) assert(list.CanvasSize.yo == 0)
+-- Confirmed own types are visible before consent and older history remains explicitly unknown.
+local payload = {{name="A",item="musicBox",partial=true}}
+remote.OnClientEvent:fire(payload, false, true, {"pocketWatch"})
+assert(#payload == 1 and list.CanvasSize.yo == 168)
+local labels = {}
+for _, item in list:GetChildren() do
+    if item:IsA("Frame") then table.insert(labels, item:FindFirstChild("ItemLabel").Text) end
+end
+assert(#labels == 2 and labels[1]:find("이전 전시 미상",1,true) and labels[2]:find("내 전시",1,true))
+local status
+for _, child in panel:GetChildren() do if child:IsA("TextLabel") then status=child end end
+assert(status.Text == "비공개 · 이전 전시 미상")
+remote.OnClientEvent:fire({}, false, false, false) assert(status.Text == "전시 확인 중")
+remote.OnClientEvent:fire({}, false, false, "error") assert(status.Text == "다시 접속해 주세요")
+remote.OnClientEvent:fire({}, false) assert(status.Text == "내 전시 비공개") -- older server compatibility
 open.Activated:fire() assert(not panel.Visible and stage.Size.X.Offset == 0 and stage.Size.Y.Offset == -82)
 viewport.AbsoluteSize = {X=565,Y=338} change:fire()
 stage.Size, stage.ClipsDescendants = env.UDim2.new(0.8, -4, 1, -82), true
