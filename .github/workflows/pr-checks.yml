@@ -123,6 +123,13 @@ jobs:
           python3 scripts/build-instance-studio-guard.py "$RUNNER_TEMP/instance-recovery.rbxlx" --server recovery
           python3 scripts/build-instance-studio-guard.py "$RUNNER_TEMP/instance-active-inspection.rbxlx" --inspection
           python3 scripts/build-instance-studio-guard.py "$RUNNER_TEMP/instance-recovery-inspection.rbxlx" --server recovery --inspection
+      - name: Build isolated cap-deadlock fixtures
+        run: |
+          for server in active recovery; do
+            for phase in night sell; do
+              python3 scripts/build-instance-cap-guard.py "$RUNNER_TEMP/cap-$server-$phase.rbxlx" --server "$server" --phase "$phase"
+            done
+          done
       - name: Verify serialized and decoded lighting
         run: |
           python3 tests/LightingXml.test.py "$RUNNER_TEMP/midnight-curio.rbxlx"
