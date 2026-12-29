@@ -2878,8 +2878,9 @@ invoke = function(action, value)
 	local wasFound = action == "answer" and state and state.discovered[value.clue]
 	displayConfirmed = result.ok == true and type(result.state) == "table"
 	if result.state then state = result.state end
-	trial = type(result.trial) == "table" and result.trial or nil
-	if type(result.pending) == "table" then figma.pendingRecords = result.pending end
+	-- An unpaired response cannot replace the last confirmed day/counts.
+	if result.state then trial = type(result.trial) == "table" and result.trial or nil end
+	if result.state and type(result.pending) == "table" then figma.pendingRecords = result.pending end
 	if result.state then
 		figma.canCarry, figma.carryFinal, figma.carryActive = result.canCarry == true, result.carryFinal == true, result.carryActive == true
 	end
