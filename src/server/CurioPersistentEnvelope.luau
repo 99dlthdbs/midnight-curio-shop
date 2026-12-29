@@ -14,7 +14,8 @@ local function validLedger(ledger)
     end
     return true
 end
-function Persistent.freshLedger() return {version=1, historyUnknown=false, types={}} end
+-- A missing key does not prove that no earlier record ever existed.
+function Persistent.freshLedger() return {version=1, historyUnknown=true, types={}} end
 function Persistent.unknownLedger() return {version=1, historyUnknown=true, types={}} end
 function Persistent.fresh() return Base.fresh() end
 function Persistent.afterLegacy(...) return Base.afterLegacy(...) end

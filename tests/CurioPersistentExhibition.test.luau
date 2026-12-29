@@ -171,14 +171,14 @@ local idless=a.join(9) local witness=a.join(10)
 assert(a.call(idless,"display",nil,0).ok)
 a.send(idless,"show",1) assert(#a.messages[witness].items==0 and records.player_9.exhibition.historyUnknown)
 a.leave(idless) a.leave(witness)
--- A genuinely empty key records its first item without inventing unknown history.
+-- A missing key cannot prove that the account never had earlier records.
 local newPlayer=a.join(16) local newViewer=a.join(17)
 local sequence={{"start",nil},{"negotiate",nil},{"offer",350},{"observe",nil},{"store",nil},{"display",nil}}
 for index, step in sequence do assert(a.call(newPlayer,step[1],step[2],index-1).ok) end
-assert(records.player_16.format=="curio-progress-envelope-v3" and not records.player_16.exhibition.historyUnknown)
+assert(records.player_16.format=="curio-progress-envelope-v3" and records.player_16.exhibition.historyUnknown)
 assert(records.player_16.exhibition.types.musicBox and records.player_16.trade.money==650 and records.player_16.trade.version==6)
-a.send(newPlayer,"show",6) assert(#a.messages[newViewer].items==1 and not a.messages[newViewer].items[1].partial)
+a.send(newPlayer,"show",6) assert(#a.messages[newViewer].items==1 and a.messages[newViewer].items[1].partial)
 a.leave(newPlayer) a.leave(newViewer)
--- First-ever record is known empty, not inferred from old counts.
-local fresh=Persistent.freshLedger() assert(not fresh.historyUnknown and not fresh.types.musicBox)
+-- Missing storage is conservatively unknown, not asserted to be first-ever.
+local fresh=Persistent.freshLedger() assert(fresh.historyUnknown and not fresh.types.musicBox)
 print("Persistent exhibition atomic records, unknown history, fencing and isolation passed")
