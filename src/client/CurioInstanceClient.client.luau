@@ -55,7 +55,7 @@ end
 local function trialText()
 	if not trial then return "" end
 	if trial.status == "legacy" then return "이전 기록 확인 중" end
-	if trial.status == "complete" then return "3일 끝 · 손님 9명" end
+	if trial.status == "complete" then return "3일 끝 · " .. (type(trial.completedTotal) == "number" and ("완료 손님 " .. tostring(trial.completedTotal) .. "명") or "완료 손님 수 확인 안 됨") end
 	return trial.day .. "일 · 손님 " .. trial.customers .. "/3 · 판매 " .. (trial.sales == "unknown" and "확인 안 됨" or (tostring(trial.sales) .. "/2"))
 end
 local function recordSelectionScroll(node, retainPrior, guardScroll)
@@ -1765,6 +1765,7 @@ player.CharacterAdded:Connect(function(character)
 end)
 local function setOpen(open)
 	local wasOpen = stage.Visible
+	if not open then figma.confirmClose = false end
 	if open and arrival:isActive() then arrival:finish(false) end
 	if not open and keyboardEntry then keyboardEntry:cancel() end
 	if not open and dismissHelp then dismissHelp() end
@@ -2765,10 +2766,12 @@ end
 function figma.completedSummary(snapshot, progress)
 	if not snapshot or snapshot.phase ~= "closed" or not progress or progress.status ~= "complete" or type(snapshot.money) ~= "number" then return nil end
 	local display = type(snapshot.displayed) == "number" and ("전시 " .. tostring(snapshot.displayed)) or "전시 확인 안 됨"
-	return "3일 끝 · 손님 9명\n다시 시작해도 유지\n잔액 " .. tostring(snapshot.money) .. "코인 · " .. display
+	local guests = type(progress.completedTotal) == "number" and ("완료 손님 " .. tostring(progress.completedTotal) .. "명") or "완료 손님 수 확인 안 됨"
+	return "3일 끝 · " .. guests .. "\n다시 시작해도 유지\n잔액 " .. tostring(snapshot.money) .. "코인 · " .. display
 end
 invoke = function(action, value)
 	if waitingExpired or pending or (recovering and action ~= "get") then return end
+	figma.confirmClose = false
 	if figma then figma.hintNumber = (figma.hintNumber or 0) + 1 end
 	if dismissHelp then dismissHelp() end
 	if action == "get" or action == "decline" or action == "next" then customerStory = nil end
@@ -2936,6 +2939,9 @@ invoke = function(action, value)
 	if result.ok and state and state.phase == "closed" and trial and (not samePhase or Rules.saleSummary(state)) then
 		speech.Text ..= "\n" .. trialText()
 	end
+	if result.ok and figma.carryFinal and trial then
+        speech.Text = trialText() .. "\n다시 시작한 뒤 이 물건을 처리해요."
+    end
 	if result.ok then
 		local summary = figma.completedSummary(state, trial)
 		if summary then speech.Text = summary end
@@ -3096,6 +3102,8 @@ render = function()
 	local selectedName, selectedAnswerClue, keyboardToken
 	if selected and selected:IsDescendantOf(actions) then
 		selectedName, selectedAnswerClue = selected.Name, selected:GetAttribute("AnswerClue")
+        if selectedName == "CarryDay" and figma.confirmClose then selectedName = "ConfirmClose"
+        elseif selectedName == "CancelClose" and not figma.confirmClose then selectedName = "CarryDay" end
 		if keyboardEntry then keyboardToken = keyboardEntry:suspend(selected) end
 		GuiService.SelectedObject = nil
 	end
@@ -3190,7 +3198,18 @@ render = function()
 	elseif figma.carryFinal then
 		button("RestartCarry", "다시 시작하고 물건 처리", function() invoke("restart") end, true)
 	elseif state.phase == "night" then
-		if figma.canCarry then button("CarryDay", "내일 이 물건 처리", function() invoke("carryDay") end) end
+		if figma.canCarry then
+            if figma.confirmClose then
+                button("ConfirmClose", "남은 손님 없이 마감 확인", function() invoke("carryDay", "confirm-close") end, true)
+                button("CancelClose", "계속 열기", function() figma.confirmClose = false render() end)
+            else
+                button("CarryDay", "오늘 마감", function()
+                    figma.confirmClose = true
+                    speech.Text = "남은 손님은 받지 않고 마감해요. 물건은 그대로 남아요."
+                    render()
+                end)
+            end
+        end
 		if not figma.carryActive then button("Hold", "물건 보관하기", function() invoke("hold") end) end
 		if not state.observed then
 			button("Observe", watch and "시계 열기" or "뚜껑 열기", function() invoke("observe") end, true)
@@ -3198,7 +3217,18 @@ render = function()
 			button("Store", "진열장에 넣기", function() invoke("store") end, true)
 		end
 	elseif state.phase == "sell" then
-		if figma.canCarry then button("CarryDay", "내일 이 물건 처리", function() invoke("carryDay") end) end
+		if figma.canCarry then
+            if figma.confirmClose then
+                button("ConfirmClose", "남은 손님 없이 마감 확인", function() invoke("carryDay", "confirm-close") end, true)
+                button("CancelClose", "계속 열기", function() figma.confirmClose = false render() end)
+            else
+                button("CarryDay", "오늘 마감", function()
+                    figma.confirmClose = true
+                    speech.Text = "남은 손님은 받지 않고 마감해요. 물건은 그대로 남아요."
+                    render()
+                end)
+            end
+        end
 		if not figma.carryActive then button("Hold", "물건 보관하기", function() invoke("hold") end) end
 		button("SellGeneral", "손님에게 팔기\n350코인", function() invoke("sell", "general") end)
 		button("SellCollector", "수집가에게 팔기\n500코인", function() invoke("sell", "collector") end, true)

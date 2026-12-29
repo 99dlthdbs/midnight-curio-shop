@@ -31,7 +31,7 @@ def prepare_server(source, inspection=False):
     for _, step in {{{{"negotiate"}}, {{"offer", 350}}, {{"observe"}}, {{"store"}}, {{"display"}}}} do
         assert(Rules.apply(state, step[1], step[2]))
     end
-    sessions[player] = {{busy = false, state = state, error = nil, tokens = 5, lastRequest = os.clock(), trial = {{status = "legacy"}}, exhibitionLedger = {{version = 1, historyUnknown = true, types = {{}}, instances = {{version = 1, records = {{{{id = "fixture-one", item = state.itemId}}, {{id = "fixture-two", item = state.itemId}}}}}}, pending = {{version = 1, daySales = 0, records = {{}}}}}}}}
+    sessions[player] = {{busy = false, state = state, error = nil, tokens = 5, lastRequest = os.clock(), trial = {{status = "legacy"}}, exhibitionLedger = {{version = 1, historyUnknown = true, types = {{}}, instances = {{version = 1, records = {{{{id = "fixture-one", item = state.itemId}}, {{id = "fixture-two", item = state.itemId}}}}}}, pending = {{version = 1, daySales = 0, records = {{}}, earlyCloseLog = {{version = 1, cycle = 0, previousUnknown = true, entries = {{}}}}}}}}}}
 end
 
 '''

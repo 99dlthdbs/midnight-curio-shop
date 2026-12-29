@@ -8,12 +8,13 @@ local instance = luau.load(fs.readFile("src/server/CurioInstanceEnvelope.luau"),
 local PendingActions = require("../src/server/CurioPendingActions")
 local pendingCodec = luau.load(fs.readFile("src/server/CurioPendingEnvelope.luau"), {environment={game={GetService=function() return {WaitForChild=function() return "instance" end} end},require=function() return instance end}})()
 local carryCodec = luau.load(fs.readFile("src/server/CurioCarryEnvelope.luau"), {environment={game={GetService=function() return {WaitForChild=function() return "pending" end} end},require=function() return pendingCodec end}})()
+local earlyCodec = luau.load(fs.readFile("src/server/CurioEarlyCloseEnvelope.luau"), {environment={game={GetService=function() return {WaitForChild=function() return "carry" end} end},require=function() return carryCodec end}})()
 local source = fs.readFile(process.args[1])
 local function boot(studio)
  local added, removed, remote, handler, messages = nil, nil, nil, nil, {}
  local players={PlayerAdded={Connect=function(_, f) added=f end},PlayerRemoving={Connect=function(_, f) removed=f end},GetPlayers=function() return {} end}
  local services={Players=players,RunService={IsStudio=function() return studio end},ReplicatedStorage={WaitForChild=function(_, n) return n end},HttpService={GenerateGUID=function() return "token" end}}
- local env={game={GetService=function(_, n) assert(services[n],"unexpected service "..n) return services[n] end},workspace={},require=function(n) return n=="CurioCarryEnvelope" and carryCodec or (n=="CurioPendingEnvelope" and pendingCodec) or (n=="CurioPendingActions" and PendingActions) or (n=="CurioInstanceEnvelope" and instance) or (n=="CurioPersistentEnvelope" and persistent or (n=="CurioProgressEnvelope" and base or (n=="CurioRecoveryProgress" and recovery or rules))) end,os={clock=function() return 100 end},task={spawn=function(f,...) f(...) end},Instance={new=function(k)
+ local env={game={GetService=function(_, n) assert(services[n],"unexpected service "..n) return services[n] end},workspace={},require=function(n) return n=="CurioEarlyCloseEnvelope" and earlyCodec or n=="CurioCarryEnvelope" and carryCodec or (n=="CurioPendingEnvelope" and pendingCodec) or (n=="CurioPendingActions" and PendingActions) or (n=="CurioInstanceEnvelope" and instance) or (n=="CurioPersistentEnvelope" and persistent or (n=="CurioProgressEnvelope" and base or (n=="CurioRecoveryProgress" and recovery or rules))) end,os={clock=function() return 100 end},task={spawn=function(f,...) f(...) end},Instance={new=function(k)
   if k=="RemoteFunction" then remote={} return remote end
   return {OnServerEvent={Connect=function(_,f) handler=f end},FireClient=function(_,p,items,own,unknown) messages[p]={items=items,own=own,unknown=unknown} end}
  end}}
