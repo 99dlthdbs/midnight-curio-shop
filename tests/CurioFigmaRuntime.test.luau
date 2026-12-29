@@ -26,7 +26,8 @@ for _, dimensions in {{565, 338, 60}, {677, 338, 60}, {565, 280, 60}, {677, 280,
 			local stage = {Visible = true, AbsoluteSize = {X = width, Y = safeHeight - stageTop}, AbsolutePosition = {X = 0, Y = stageTop}, CanvasPosition = {Y = 37}}
 			local figma = {layout = FigmaLayout, inspectTool = inspect, answerPanel = {}, price = button("FigmaPrice"),
 				decor = {root = {}, window = {}, shelf = {}, lamp = {}, side = {}}}
-			local e = {stage = stage, gui = {}, helpPanel = {}, viewportMeasure = {AbsoluteSize = {X = width, Y = safeHeight}, AbsolutePosition = {Y = 0}},
+			local quotaFull = false
+			local e = {quotaBanner = {}, quotaBlocked = function() return quotaFull end, stage = stage, gui = {}, helpPanel = {}, viewportMeasure = {AbsoluteSize = {X = width, Y = safeHeight}, AbsolutePosition = {Y = 0}},
 				Layout = Layout, figma = figma, selectedClue = nil, helpReading = false,
 				state = {phase = "inspect", itemId = item, discovered = {mark = false, repair = false}},
 				purse = textNode("잔액"), speech = textNode("사연"), tip = textNode("안내"), decline = textNode(), found = textNode(), preview = textNode(),
@@ -52,10 +53,31 @@ for _, dimensions in {{565, 338, 60}, {677, 338, 60}, {565, 280, 60}, {677, 280,
 			if safeHeight == 338 then assert(figma.decor.window.Visible and figma.decor.shelf.Visible, "small decor appears outside controls") end
 			assert(e.preview.Parent == e.gui and e.preview.Position.X.Offset == width / 2 and math.abs(e.preview.Position.Y.Offset - math.max(plan.itemReference.y, stageTop)) < 0.001)
 			for _, node in figma.detailsNodes do assert(node.Parent == e.helpPanel, "details use the independent pane") end
+			quotaFull = true run()
+			assert(e.decline.Parent == stage and e.decline.Position.X.Offset == plan.priceHit.x and e.decline.Size.Y.Offset == 44, "decline is present before opening information")
+			assert(e.purse.Parent == e.helpPanel and e.speech.Parent == e.helpPanel, "information remains available")
+			quotaFull = false run()
 			assert(e.preview.Size.X.Offset == plan.itemReference.width and math.abs(e.preview.Size.Y.Offset - plan.itemReference.height) < 0.001)
 			assert(inspect.Position.X.Offset == width - 58 and inspect.Size.Y.Offset == 44)
-			local shift = math.max(0, stageTop - 72)
+			assert(inspect.Position.Y.Offset + stageTop >= 112, "inspection tools clear the 60–104px exhibition opener")
+			local shift = math.max(0, stageTop - 72, 40)
 			assert(inspect.Position.Y.Offset >= 0 and mark.Position.Y.Offset == 123 + shift - stageTop and repair.Position.Y.Offset == 174 + shift - stageTop)
+			-- Reserve the right pane without changing the GUI viewport: real Figma controls must reflow.
+			stage.AbsoluteSize.X = width - 220
+			e.GuiService.SelectedObject = inspect
+			run()
+			local narrowWidth = width - 220
+			assert(figma.mode and inspect.Visible and mark.Visible and repair.Visible)
+			for _, tool in {inspect, mark, repair} do
+				assert(tool.Position.X.Offset >= 0 and tool.Position.X.Offset + tool.Size.X.Offset <= narrowWidth)
+				assert(tool.Size.X.Offset >= 44 and tool.Size.Y.Offset >= 44)
+			end
+			assert(e.GuiService.SelectedObject == inspect, "a focused tool stays inside the reflowed stage")
+			assert(e.preview.Size.X.Offset >= 44 and e.preview.Position.X.Offset - e.preview.Size.X.Offset / 2 >= 121)
+			assert(e.preview.Position.X.Offset + e.preview.Size.X.Offset / 2 <= inspect.Position.X.Offset - 8)
+			assert(stage.CanvasSize.Y.Offset >= repair.Position.Y.Offset + repair.Size.Y.Offset)
+			stage.AbsoluteSize.X = width e.GuiService.SelectedObject = nil run()
+			assert(figma.mode and inspect.Position.X.Offset == width - 58 and e.preview.Position.X.Offset == width / 2)
 			assert(price.Position.X.Offset == 14 and price.Position.Y.Offset == math.max(safeHeight - 55, stageTop) - stageTop and price.Size.Y.Offset == 44)
 			local symbols = item == "musicBox" and clue == "mark"
 			local a, b, c = button("Answer1", clue, symbols, 1, "보기 1"), button("Answer2", clue, symbols, 2, "보기 2"), button("Answer3", clue, symbols, 3, "보기 3")
@@ -66,6 +88,19 @@ for _, dimensions in {{565, 338, 60}, {677, 338, 60}, {565, 280, 60}, {677, 280,
 			children = {inspect, a, b, c}
 			run()
 			assert(figma.mode and not figma.layoutPending and not inspect.Visible and figma.answerPanel.Visible and figma.price.Visible and stage.CanvasPosition.Y == 37)
+			stage.AbsoluteSize.X = width - 220 run()
+			assert(figma.mode and a.Position.X.Offset >= 0 and a.Position.X.Offset + a.Size.X.Offset <= stage.AbsoluteSize.X)
+			assert(e.preview.Size.X.Offset >= 44 and e.preview.Position.X.Offset + e.preview.Size.X.Offset / 2 <= figma.answerPanel.Position.X.Offset - 8)
+			stage.AbsoluteSize.X = width run()
+			quotaFull = true run()
+			assert(not figma.price.Visible and not figma.decor.window.Visible, "price and header decoration must clear for the limit notice")
+			assert(e.decline.Parent == stage and e.decline.Position.X.Offset == plan.priceHit.x and e.decline.Size.Y.Offset == 44, "decline stays directly available while choosing a clue")
+			setHelp(true) run()
+			assert(e.decline.Parent == e.helpPanel, "decline remains available when details are open")
+			setHelp(false) run()
+			assert(e.decline.Parent == stage)
+			quotaFull = false run()
+			assert(figma.price.Visible)
 			setHelp(true)
 			run()
 			assert(figma.decor.window.Visible and not figma.decor.side.Visible and stage.CanvasPosition.Y == 37,
@@ -144,19 +179,34 @@ do
 	local node = function() return {Size = dim(1, -178, 0, 42), Position = dim(0.5, 21, 0, 12)} end
 	local figma = {mode = true, detailsTop = 232, board = {}, title = {}, storyButton = {}, scrollCue = {}, mark = {}, repair = {}, decor = {root = {}},
 		markMissing = {}, markFound = {}, repairMissing = {}, repairFound = {}, balance = {TextSize = 12, Font = "font"}}
-	local e = {stage = stage, viewportMeasure = {AbsoluteSize = {Y = 338}}, figma = figma, state = {phase = "inspect", money = 617, discovered = {mark = false, repair = false}},
+	local e = {stage = stage, viewportMeasure = {AbsoluteSize = {Y = 338}}, figma = figma, state = {phase = "inspect", money = 617, displayed = 0, discovered = {mark = false, repair = false}}, displayConfirmed = true,
 		pending = false, recovering = false, helpReading = false, statusMessage = "", recoveryNotice = {}, help = {},
 		scrollHint = node(), scrollHintText = {}, scrollHintLimit = {MaxSize = {X = 360}}, feedback = {Visible = false, Size = dim(1, -178, 0, 42)},
 		keyboardGuide = {}, customerBubble = {}, GuiService = {GuiNavigationEnabled = true},
 		UserInputService = {GetLastInputType = function() return "Mouse" end}, isGamepadInput = function() return false end,
 		compactClueHeader = function() return 406, 89 end,
-		TextService = {GetTextSize = function(_, text) return {X = #text * 6, Y = 14} end},
+		TextService = {GetTextSize = function(_, text, size)
+			local longest, lines = 0, 0
+			for line in (text .. "\n"):gmatch("(.-)\n") do longest = math.max(longest, utf8.len(line) or 0); lines += 1 end
+			return {X = longest * (size or 12), Y = lines * (size or 12)}
+		end},
 		Vector2 = {zero = {X = 0, Y = 0}, new = function(x, y) return {X = x, Y = y} end},
 		UDim = {new = function(scale, offset) return {Scale = scale, Offset = offset} end}, UDim2 = {new = dim, fromOffset = function(x, y) return dim(0, x, 0, y) end}}
-	local update, setBusy, setHelp = luau.load(source:sub(a, b - 1)
-		.. "\nreturn updateHeaderNotice, function(p,r) pending,recovering=p,r end, function(h) helpReading=h end", {environment = e})()
+	local update, setBusy, setHelp, setConfirmed = luau.load(source:sub(a, b - 1)
+		.. "\nreturn updateHeaderNotice, function(p,r) pending,recovering=p,r end, function(h) helpReading=h end, function(v) displayConfirmed=v end", {environment = e})()
 	update()
-	assert(figma.board.Visible and figma.storyButton.Visible and figma.balance.Visible and figma.balance.Text == "617코인" and figma.decor.root.Visible)
+	assert(figma.board.Visible and figma.storyButton.Visible and figma.balance.Visible and figma.balance.Text == "617코인\n전시 0" and figma.decor.root.Visible)
+	e.state.displayed = nil update()
+	assert(figma.balance.Text == "617코인\n전시 확인 안 됨")
+	e.state.displayed = 0 setConfirmed(false) update()
+	assert(figma.balance.Text == "617코인\n전시 확인 안 됨")
+	setConfirmed(true)
+	e.state.displayed = 1000000000 e.state.money = 1000000000 update()
+	assert(figma.balance.Text == "1000000000코인\n전시 1000000000")
+	assert(figma.balance.Size.X.Offset <= 145 and figma.balance.Size.Y.Offset <= 44)
+	local maxSize = e.TextService:GetTextSize(figma.balance.Text, figma.balance.TextSize)
+	assert(maxSize.X <= figma.balance.Size.X.Offset - 12 and maxSize.Y <= figma.balance.Size.Y.Offset - 8)
+	e.state.displayed, e.state.money = 0, 617 update()
 	assert(figma.mark.Text:find("아직 못 찾음", 1, true) and figma.repair.Text:find("아직 못 찾음", 1, true))
 	assert(figma.markMissing.Visible and not figma.markFound.Visible and figma.repairMissing.Visible and not figma.repairFound.Visible)
 	assert(e.customerBubble.Visible and figma.scrollCue.Visible and not e.help.Visible)

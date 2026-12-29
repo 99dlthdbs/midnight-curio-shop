@@ -16,7 +16,7 @@ local function scenario(mode, checks, prelude)
     local env = {
         task = { delay = function(delay, fn) table.insert(queue, { at = now + delay, fn = fn }) end },
         speech = { Text = "" }, stage = {}, Vector2 = { zero = 0 }, GuiService = {}, testedRestoreAction = testedRestoreAction,
-        setInteractive = function() end, setOpen = function() end,
+        setInteractive = function() end, setOpen = function() end, quotaBlocked = function() return false end, quotaReason = function() return "" end,
         updateHeaderNotice = function() end, os = { clock = function() return now end },
         focusInitial = function() initialFocusCount += 1 end,
         focusContent = function() contentFocusCount += 1 end,
@@ -858,7 +858,7 @@ luau.load(displayCode .. [[
     for _, item in {"musicBox", "pocketWatch"} do
       for _, width in {565, 677, 1081} do
        for _, customer in {1, 2} do
-        for _, phase in {"negotiate", "counter"} do
+        for _, phase in {"inspect", "negotiate", "counter"} do
          for _, count in {-1, 0, 1, 1000000000} do
           for _, status in {"ready", "pending", "recovering"} do
             local recorded = count
@@ -868,11 +868,11 @@ luau.load(displayCode .. [[
             pending, recovering, displayConfirmed = status == "pending", status == "recovering", true
             stage.Visible = true
             updateDisplay()
-            assert(not displayBillboard.Enabled, "trade must hide the world label")
+            assert(not displayBillboard.Enabled, "appraisal must hide the world label")
             assert((displayModel.Parent == displayFolder) == (not uncertain and count > 0))
-            if uncertain or count == -1 then assert(displayLabel.Text == "전시 기록 확인 안 됨")
-            elseif count == 0 then assert(displayLabel.Text == "기록된 전시 수: 0")
-            else assert(displayLabel.Text == "전시 수: " .. count .. " · 예시품") end
+            if uncertain or count == -1 then assert(displayLabel.Text == "전시 기록 확인 안 됨" and purse.Text:find("전시 기록 확인 안 됨", 1, true))
+            elseif count == 0 then assert(displayLabel.Text == "기록된 전시 수: 0" and purse.Text:find("기록된 전시 수: 0", 1, true))
+            else assert(displayLabel.Text == "전시 수: " .. count .. " · 예시품" and purse.Text:find("기록된 전시 수: " .. count, 1, true)) end
             stage.Visible = false
             updateDisplay()
             assert(displayBillboard.Enabled == (uncertain or count <= 0), "shop visibility must be restored")
@@ -935,7 +935,7 @@ local helpSelectionEnv = {
 }
 luau.load(string.sub(source, interactiveStart, interactiveEnd - 1) .. "\nsetInteractive()", {environment = helpSelectionEnv})()
 assert(helpService.SelectedObject == safeClose and helpTransfers == 1)
-assert(string.find(source, 'accept:SetAttribute("Unavailable", state.money < state.counter)', 1, true))
+assert(string.find(source, 'accept:SetAttribute("Unavailable", state.money < state.counter or quotaBlocked())', 1, true))
 local activeArrival = true
 local startButton = {IsA = function(_, name) return name == "TextButton" end, GetAttribute = function() return false end}
 local arrivalEnv = {
