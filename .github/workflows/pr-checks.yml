@@ -83,7 +83,9 @@ jobs:
       - name: Build Roblox place
         run: sh scripts/build-place.sh "$RUNNER_TEMP/midnight-curio.rbxlx"
       - name: Build isolated two-player Studio fixture
-        run: python3 scripts/build-exhibition-studio-guard.py "$RUNNER_TEMP/exhibition-guard.rbxlx"
+        run: |
+          python3 scripts/build-exhibition-studio-guard.py "$RUNNER_TEMP/exhibition-guard.rbxlx"
+          python3 scripts/build-exhibition-studio-guard.py "$RUNNER_TEMP/exhibition-inspect.rbxlx" --inspection
       - name: Verify serialized and decoded lighting
         run: |
           python3 tests/LightingXml.test.py "$RUNNER_TEMP/midnight-curio.rbxlx"
