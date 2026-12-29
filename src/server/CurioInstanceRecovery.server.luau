@@ -189,6 +189,8 @@ remote.OnServerInvoke = function(player, action, value, expectedVersion)
 	if session.tokens < 1 then return { ok = false, message = "요청이 너무 많아요. 잠시 후 다시 시도하세요." } end
 	session.tokens -= 1
 	if type(action) ~= "string" or #action > 32 then return { ok = false, message = "알 수 없는 요청이에요." } end
+	-- Review option A uses the exact same atomic transition as restart.
+	if action == "continue" then action = "restart" end
 	if action == "get" then
 		local object = Rules.itemObject(session.state)
 		local messages = { held = object .. " 보관했어요.", general = object .. " 팔았어요!", collector = object .. " 팔았어요!", display = object .. " 가게에 전시했어요!", declined = "이번에는 사지 않았어요." }
