@@ -141,6 +141,10 @@ jobs:
               done
             done
           done
+      - name: Build malformed-load review guards
+        run: |
+          python3 scripts/build-malformed-v10-guard.py "$RUNNER_TEMP/malformed-active.rbxlx"
+          python3 scripts/build-malformed-v10-guard.py "$RUNNER_TEMP/malformed-recovery.rbxlx" --server recovery
       - name: Verify serialized and decoded lighting
         run: |
           python3 tests/LightingXml.test.py "$RUNNER_TEMP/midnight-curio.rbxlx"
@@ -158,6 +162,7 @@ jobs:
           lune run tests/CurioRetained.test.luau
           lune run tests/CurioStoryEnvelope.test.luau
           lune run tests/CurioLossless.test.luau
+          lune run tests/CurioMalformedV10.test.luau
           lune run tests/CurioLinkedSessionAudit.test.luau
           lune run tests/CurioCarry.test.luau
           lune run tests/CurioPendingUi.test.luau

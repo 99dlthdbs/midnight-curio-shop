@@ -18,7 +18,8 @@ local function expand(raw)
     if type(raw)~="table" or raw.format~=marker or type(raw.source)~="table"
         or raw.source.format~="curio-progress-envelope-v9" or type(raw.refs)~="table" then return nil end
     local source=copy(raw.source)
-    local rows=source.exhibition and source.exhibition.pending and source.exhibition.pending.records
+    if type(source.exhibition)~="table" or type(source.exhibition.pending)~="table" then return nil end
+    local rows=source.exhibition.pending.records
     if type(rows)~="table" then return nil end
     local count=#raw.refs
     local seen={}
@@ -33,11 +34,15 @@ local function expand(raw)
 end
 Envelope.fresh,Envelope.freshLedger,Envelope.afterLegacy,Envelope.record=Previous.fresh,Previous.freshLedger,Previous.afterLegacy,Previous.record
 function Envelope.decode(raw,rules)
-    local prior=raw
-    if type(raw)=="table" and raw.phase==nil and raw.format==marker then
-        prior=expand(raw) if not prior then return nil end
-    end
-    return Previous.decode(prior,rules)
+    local ok,trade,trial,ledger,token=pcall(function()
+        local prior=raw
+        if type(raw)=="table" and raw.phase==nil and raw.format==marker then
+            prior=expand(raw) if not prior then return nil end
+        end
+        return Previous.decode(prior,rules)
+    end)
+    if not ok then return nil end
+    return trade,trial,ledger,token
 end
 function Envelope.encode(trade,trial,rules,previous,ledger,token,forceCompact)
     if previous~=nil and not Envelope.decode(previous,rules) then return nil end
@@ -47,7 +52,8 @@ function Envelope.encode(trade,trial,rules,previous,ledger,token,forceCompact)
     local out=Previous.encode(trade,trial,rules,prior,ledger,token)
     if not out then return nil end
     if not wasWrapped and not forceCompact then return out end
-    local rows=out.exhibition and out.exhibition.pending and out.exhibition.pending.records
+    if type(out.exhibition)~="table" or type(out.exhibition.pending)~="table" then return nil end
+    local rows=out.exhibition.pending.records
     if type(rows)~="table" then return nil end
     local refs={}
     for index,row in ipairs(rows) do
