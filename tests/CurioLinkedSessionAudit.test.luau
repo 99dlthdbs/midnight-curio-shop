@@ -126,7 +126,7 @@ local help=source:sub(helpStart,helpEnd-1)
 local tests=0
 for i,current in {a,r} do
  for j,item in {"musicBox","pocketWatch"} do
-  for _,day in {1,3} do
+  for _,day in {1,2,3} do
    for k,outcome in {"before","committed","late"} do
     for q,route in {"same","other"} do
     tests+=1
