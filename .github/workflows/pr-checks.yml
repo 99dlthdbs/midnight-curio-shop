@@ -155,6 +155,7 @@ jobs:
           lune run tests/CurioPersistentExhibition.test.luau
           lune run tests/CurioInstanceExhibition.test.luau
           lune run tests/CurioPending.test.luau
+          lune run tests/CurioRetained.test.luau
           lune run tests/CurioCarry.test.luau
           lune run tests/CurioPendingUi.test.luau
           lune run tests/CurioInstanceClientCompile.test.luau
@@ -176,7 +177,7 @@ jobs:
           lune run tests/CurioServer.mock.test.luau
           lune run tests/CurioMixedVersion.test.luau
           lune run tests/CurioClientRecovery.test.luau
-          lune run tests/CurioClientRecovery.test.luau src/client/CurioInstanceClient.client.luau
+          lune run tests/CurioInstanceNoRetry.test.luau
           lune run tests/CurioDiscoverySummary.test.luau
           lune run tests/CurioCompactClueActions.test.luau
           lune run tests/CurioHelpScroll.test.luau

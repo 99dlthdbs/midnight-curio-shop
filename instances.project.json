@@ -1763,6 +1763,9 @@
       },
       "CurioEarlyCloseEnvelope": {
         "$path": "src/server/CurioEarlyCloseEnvelope.luau"
+      },
+      "CurioRetainedEnvelope": {
+        "$path": "src/server/CurioRetainedEnvelope.luau"
       }
     },
     "ServerScriptService": {
