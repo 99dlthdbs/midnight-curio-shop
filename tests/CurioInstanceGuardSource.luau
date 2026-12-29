@@ -29,11 +29,12 @@ local function boot(studio)
  added(a) added(b)
  local x,y=remote.OnServerInvoke(a,"get"),remote.OnServerInvoke(b,"get")
  assert(x.ok and y.ok and x.state.itemId=="musicBox" and y.state.itemId=="pocketWatch")
- assert(x.state.phase==(process.args[2]=="inspection" and "inspect" or "closed"))
+ assert(x.state.phase==(process.args[2]=="context" and "waiting" or (process.args[2]=="inspection" and "inspect" or "closed")))
+ if process.args[2]=="context" then assert(x.trial.day==tonumber(process.args[3]) and y.trial.day==tonumber(process.args[3])) end
  handler(a,"show",0) assert(#messages[b].items==2 and messages[b].items[1].item=="musicBox" and messages[b].items[1].quantity==2 and messages[b].items[2].ordinal==2)
  handler(b,"show",0) assert(#messages[a].items==2 and messages[a].items[1].item=="pocketWatch")
  handler(a,"hide") assert(#messages[b].items==0 and #messages[a].items==2)
- if process.args[2]~="inspection" then
+ if process.args[2]=="display" then
   handler(a,"show",0) assert(remote.OnServerInvoke(a,"next",nil,0).ok and #messages[b].items==0)
   handler(a,"show",1) assert(#messages[b].items==2) -- persisted items, new consent
  end
