@@ -2624,6 +2624,18 @@ requestDisplayRefresh = function()
 end
 requestDisplayRefresh()
 
+-- Review-only present-tense greeting; no new facts or story history are stored.
+function figma.customerContext(snapshot, progress)
+	if not snapshot or snapshot.phase ~= "waiting" or not progress or progress.status ~= "active" then return nil end
+	local day = progress.day
+	if day ~= 1 and day ~= 2 and day ~= 3 then return nil end
+	if snapshot.itemId == "musicBox" then
+		return ({"손님: 이 오르골을 살펴봐 주세요.", "손님: 오르골의 표시도 봐 주실래요?", "손님: 오르골에 손본 곳이 있는지 봐 주세요."})[day]
+	elseif snapshot.itemId == "pocketWatch" then
+		return ({"손님: 이 시계를 살펴봐 주세요.", "손님: 시계의 표시도 봐 주실래요?", "손님: 시계에 손본 곳이 있는지 봐 주세요."})[day]
+	end
+	return nil
+end
 setInteractive = function()
     if figma and figma.updateDelete then figma.updateDelete() end
 	if (pending or recovering) and arrival:isActive() then arrival:finish(false) end
@@ -2631,7 +2643,7 @@ setInteractive = function()
 	local enabled = not pending and not recovering
 	local uncertainTrade = not enabled and state and (state.phase == "negotiate" or state.phase == "counter")
 	start.Text = arrival:isActive() and "바로 도착" or "물건 살펴보기"
-	intro.Text = pending and "처리하고 있어요. 잠시 기다려 주세요." or (recovering and recoveryDetail or (arrival:isActive() and "손님이 들어오고 있어요." or (state and state.phase == "waiting" and arrivalMessage or "진행 중인 거래를 살펴보세요.")))
+	intro.Text = pending and "처리하고 있어요. 잠시 기다려 주세요." or (recovering and recoveryDetail or (arrival:isActive() and "손님이 들어오고 있어요." or (state and state.phase == "waiting" and ((figma and figma.customerContext and figma.customerContext(state, trial)) or arrivalMessage) or "진행 중인 거래를 살펴보세요.")))
 	if enabled and trial then intro.Text ..= "\n" .. trialText() end
 	if not enabled then stopDrag() if rotationMode then rotationMode:blur() end end
 	for _, node in gui:GetDescendants() do

@@ -122,6 +122,8 @@ jobs:
           python3 scripts/build-instance-studio-guard.py "$RUNNER_TEMP/instance-active.rbxlx"
           python3 scripts/build-instance-studio-guard.py "$RUNNER_TEMP/instance-recovery.rbxlx" --server recovery
           python3 scripts/build-instance-studio-guard.py "$RUNNER_TEMP/instance-active-inspection.rbxlx" --inspection
+          python3 scripts/build-instance-studio-guard.py "$RUNNER_TEMP/instance-context-active.rbxlx" --inspection --context-day 2 --server active
+          python3 scripts/build-instance-studio-guard.py "$RUNNER_TEMP/instance-context-recovery.rbxlx" --inspection --context-day 2 --server recovery
           python3 scripts/build-instance-studio-guard.py "$RUNNER_TEMP/instance-recovery-inspection.rbxlx" --server recovery --inspection
       - name: Build isolated cap-deadlock fixtures
         run: |
@@ -178,6 +180,8 @@ jobs:
           lune run tests/CurioThreeDayRecovery.test.luau
           lune run tests/CurioCompletedSummary.test.luau
           lune run tests/CurioCompletedSummary.test.luau src/client/CurioInstanceClient.client.luau
+          lune run tests/CurioCustomerContext.test.luau
+          lune run tests/CurioContextLayout.test.luau
           lune run tests/CurioQuotaPresentation.test.luau
           lune run tests/CurioQuotaBanner.test.luau
           lune run tests/CurioThreeDayPinnedRecovery.test.luau
