@@ -113,6 +113,12 @@ jobs:
           python3 scripts/build-persistent-studio-guard.py "$RUNNER_TEMP/persistent-inspection.rbxlx" --inspection
           python3 scripts/build-persistent-studio-guard.py "$RUNNER_TEMP/persistent-recovery-guard.rbxlx" --server recovery
           python3 scripts/build-persistent-studio-guard.py "$RUNNER_TEMP/persistent-recovery-inspection.rbxlx" --server recovery --inspection
+      - name: Build review-only instance exhibition guards
+        run: |
+          python3 scripts/build-instance-studio-guard.py "$RUNNER_TEMP/instance-active.rbxlx"
+          python3 scripts/build-instance-studio-guard.py "$RUNNER_TEMP/instance-recovery.rbxlx" --server recovery
+          python3 scripts/build-instance-studio-guard.py "$RUNNER_TEMP/instance-active-inspection.rbxlx" --inspection
+          python3 scripts/build-instance-studio-guard.py "$RUNNER_TEMP/instance-recovery-inspection.rbxlx" --server recovery --inspection
       - name: Verify serialized and decoded lighting
         run: |
           python3 tests/LightingXml.test.py "$RUNNER_TEMP/midnight-curio.rbxlx"
@@ -125,6 +131,8 @@ jobs:
           lune run tests/CurioRules.test.luau
           lune run tests/CurioProgressEnvelope.test.luau
           lune run tests/CurioPersistentExhibition.test.luau
+          lune run tests/CurioInstanceExhibition.test.luau
+          lune run tests/CurioInstanceClientCompile.test.luau
           lune run tests/CurioThreeDayServer.test.luau
           lune run tests/CurioThreeDayRecovery.test.luau
           lune run tests/CurioQuotaPresentation.test.luau
