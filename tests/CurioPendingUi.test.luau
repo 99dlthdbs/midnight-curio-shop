@@ -8,7 +8,7 @@ local function signal()
     return {Connect = function(_, fn) table.insert(callbacks, fn) end, fire = function(_, ...) for _, fn in callbacks do fn(...) end end}
 end
 local function node(kind)
-    local data = {kind=kind, children={}, Activated=signal(), SelectionGained=signal(), signals={}, attrs={}}
+    local data = {kind=kind, children={}, Activated=signal(), SelectionGained=signal(), signals={}, attrs={}, AbsoluteContentSize={Y=0}}
     local object = {}
     return setmetatable(object, {
         __index = function(_, key)
@@ -33,6 +33,8 @@ local function node(kind)
 end
 local gui = node("ScreenGui")
 local calls = {}
+local deleteCalls = {}
+local deleteMode = false
 local records = {
     {id="one",ready=true,trade={itemId="musicBox",phase="sell"}},
     {id="two",ready=false,trade={itemId="pocketWatch",phase="night"}},
@@ -44,9 +46,17 @@ local env = {
     UDim={new=function(x,y) return {x=x,y=y} end},
     UDim2={new=function(xs,xo,ys,yo) return {xs=xs,xo=xo,ys=ys,yo=yo} end,
         fromOffset=function(x,y) return {xo=x,yo=y} end},
-    Enum={SortOrder={LayoutOrder="layout"}, GuiNavigationDirection={None="none"}},
+    Enum={SortOrder={LayoutOrder="layout"}, GuiNavigationDirection={None="none"},TextYAlignment={Top="top"}},
+    state={version=7}, pending=false, recovering=false,
     setInteractive=function() end,
-    invoke=function(action,id) table.insert(calls,{action,id}) end,
+    invoke=function(action,id)
+        if not deleteMode then table.insert(calls,{action,id}) return end
+        table.insert(deleteCalls,{action,id})
+        if action=="deleteList" then figma.deleteRecords={{id="private-item",item="musicBox"}} end
+        if action=="deletePrepare" then figma.deleteProposal={id=id,item="musicBox",nonce="nonce",requestId="request",count=2} end
+        if action=="deleteConfirm" then figma.deleteProposal=nil end
+        if figma.updateDelete then figma.updateDelete() end
+    end,
 }
 luau.load(source:sub(marker),{environment=env})()
 local panel, open = gui:FindFirstChild("PendingPanel"), gui:FindFirstChild("PendingOpen")
@@ -85,3 +95,20 @@ assert(source:find('if not figma.carryActive then button("Hold"',1,true))
 figma.pendingRecords={} figma.updatePending()
 assert(not open.Visible and not panel.Visible)
 print("Pending UI: private item IDs, selection actions and readiness guards passed with doubles")
+-- Private deletion requires an explicit selection, impact screen and separate confirmation.
+deleteMode=true
+local deleteOpen=gui:FindFirstChild("DeleteOpen") local deletePane=gui:FindFirstChild("DeletePanel")
+deleteOpen.Activated:fire()
+local cancel=deletePane:FindFirstChild("DeleteCancel") local confirm=deletePane:FindFirstChild("DeleteConfirm")
+local impact=deletePane:FindFirstChild("DeleteImpact") local deleteList=deletePane:FindFirstChild("DeleteList")
+assert(deletePane.Visible and not confirm.Visible and deleteCalls[1][1]=="deleteList")
+confirm.Activated:fire() assert(#deleteCalls==1,"no deletion before selection and review")
+local choice=deleteList:FindFirstChild("DeleteChoice") assert(choice and choice.Text:find("private-item",1,true))
+choice.Activated:fire()
+assert(deleteCalls[2][1]=="deletePrepare" and deleteCalls[2][2]=="private-item" and confirm.Visible)
+assert(impact.Text:find("private-item",1,true) and impact.Text:find("복구할 수 없습니다",1,true) and impact.Text:find("비교",1,true) and selection.SelectedObject==cancel)
+cancel.Activated:fire() assert(not deletePane.Visible and #deleteCalls==2)
+deleteOpen.Activated:fire() choice=deleteList:FindFirstChild("DeleteChoice") choice.Activated:fire()
+confirm.Activated:fire()
+local request=deleteCalls[#deleteCalls] assert(request[1]=="deleteConfirm" and request[2].id=="private-item" and request[2].nonce=="nonce" and request[2].requestId=="request")
+print("Delete UI: owner selection, impact, cancel and separate confirmation passed with doubles")

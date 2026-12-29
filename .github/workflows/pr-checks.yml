@@ -145,6 +145,10 @@ jobs:
         run: |
           python3 scripts/build-malformed-v10-guard.py "$RUNNER_TEMP/malformed-active.rbxlx"
           python3 scripts/build-malformed-v10-guard.py "$RUNNER_TEMP/malformed-recovery.rbxlx" --server recovery
+      - name: Build ephemeral deletion review guards
+        run: |
+          python3 scripts/build-delete-studio-guard.py "$RUNNER_TEMP/delete-active.rbxlx"
+          python3 scripts/build-delete-studio-guard.py "$RUNNER_TEMP/delete-recovery.rbxlx" --server recovery
       - name: Verify serialized and decoded lighting
         run: |
           python3 tests/LightingXml.test.py "$RUNNER_TEMP/midnight-curio.rbxlx"
@@ -163,6 +167,8 @@ jobs:
           lune run tests/CurioStoryEnvelope.test.luau
           lune run tests/CurioLossless.test.luau
           lune run tests/CurioMalformedV10.test.luau
+          lune run tests/CurioDeletion.test.luau
+          lune run tests/CurioDeletionRestoreModel.test.luau
           lune run tests/CurioLinkedSessionAudit.test.luau
           lune run tests/CurioCarry.test.luau
           lune run tests/CurioPendingUi.test.luau

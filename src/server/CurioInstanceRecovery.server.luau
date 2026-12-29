@@ -5,7 +5,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Rules = require(ReplicatedStorage:WaitForChild("CurioPendingRules"))
-local Envelope = require(ReplicatedStorage:WaitForChild("CurioLosslessEnvelope"))
+local Envelope = require(ReplicatedStorage:WaitForChild("CurioDeletionEnvelope"))
 local PendingActions = require(ReplicatedStorage:WaitForChild("CurioPendingActions"))
 local RecoveryProgress = require(ReplicatedStorage:WaitForChild("CurioRecoveryProgress"))
 local store
@@ -144,24 +144,26 @@ local function loadPlayer(player)
 	sessions[player] = session
 	if RunService:IsStudio() then
 		session.state = Rules.newState(true)
+        session.deleted = {}
 	else
 		local success, value = pcall(function()
 			return store:GetAsync("player_" .. player.UserId)
 		end)
-		local decoded, progress, ledger, storyToken, saved
+		local decoded, progress, ledger, storyToken, deleted, saved
         if success and value ~= nil then
-            local ok, a, b, c, d, snapshot = pcall(function()
-                local trade, trial, exhibition, token = Envelope.decode(value, Rules)
+            local ok, a, b, c, d, e, snapshot = pcall(function()
+                local trade, trial, exhibition, token, tombstones = Envelope.decode(value, Rules)
                 if not trade then return nil end
-                return trade, trial, exhibition, token, copy(value)
+                return trade, trial, exhibition, token, tombstones, copy(value)
             end)
-            if ok then decoded, progress, ledger, storyToken, saved = a, b, c, d, snapshot end
+            if ok then decoded, progress, ledger, storyToken, deleted, saved = a, b, c, d, e, snapshot end
         end
 		if success and (value == nil or decoded ~= nil) then
 			session.state = decoded or Rules.newState(true)
 			session.trial = progress or Envelope.fresh()
 			session.exhibitionLedger = ledger or Envelope.freshLedger()
             session.storyToken = storyToken
+            session.deleted = deleted or {}
 			session.hadRecord = value ~= nil
 			session.saved = saved
 		else
@@ -196,11 +198,50 @@ remote.OnServerInvoke = function(player, action, value, expectedVersion)
 		elseif not message and session.state.phase == "sell" then
 			message = object .. " 팔거나 가게에 전시할지 골라보세요."
 		end
-		return { ok = true, state = copy(session.state), message = message or ("손님의 " .. object .. " 살펴보세요."), storyToken = session.storyToken, storyPersisted = session.storyToken ~= nil and not RunService:IsStudio(), trial = publicTrial(session), pending = copy(session.exhibitionLedger.pending.records), canCarry = canCarry(session), carryFinal = carryFinal(session), carryActive = carryActive(session) }
+		return { ok = true, state = copy(session.state), message = message or ("손님의 " .. object .. " 살펴보세요."), storyToken = session.storyToken, storyPersisted = session.storyToken ~= nil and not RunService:IsStudio(), trial = publicTrial(session), deleted = copy(session.deleted or {}), pending = copy(session.exhibitionLedger.pending.records), canCarry = canCarry(session), carryFinal = carryFinal(session), carryActive = carryActive(session) }
 	end
 	if expectedVersion ~= session.state.version then
 		return { ok = false, state = copy(session.state), pending = copy(session.exhibitionLedger.pending.records), canCarry = canCarry(session), carryFinal = carryFinal(session), carryActive = carryActive(session), trial = publicTrial(session), message = "상태가 변경되어 화면을 새로 고쳤습니다." }
 	end
+    if action == "deleteList" then
+        local list={}
+        for _,record in ipairs(session.exhibitionLedger.instances.records) do
+            table.insert(list,{id=record.id,item=record.item})
+        end
+        return {ok=true,state=copy(session.state),trial=publicTrial(session),deleteRecords=list}
+    end
+    if action == "deletePrepare" then
+        session.deleteProposal=nil
+        if type(value)~="string" or #value==0 or #value>80 then return {ok=false,state=copy(session.state),trial=publicTrial(session),message="물건을 선택해 주세요."} end
+        local l=session.exhibitionLedger local count=#l.instances.records local target
+        for _,record in ipairs(l.instances.records) do if record.id==value then target=record break end end
+        if not target or l.historyUnknown or type(session.state.displayed)~="number" or session.state.displayed~=count
+            or count<1 or (session.state.phase=="closed" and session.state.result=="display" and count==1) then
+            return {ok=false,state=copy(session.state),trial=publicTrial(session),message="이 기록의 삭제 영향을 확인할 수 없어요."}
+        end
+        local ok,nonce=pcall(function() return HttpService:GenerateGUID(false) end)
+        local issued,request=pcall(function() return HttpService:GenerateGUID(false) end)
+        if not ok or not issued or type(nonce)~="string" or type(request)~="string" or #nonce==0 or #request==0 or #nonce>80 or #request>80 then
+            return {ok=false,state=copy(session.state),trial=publicTrial(session),message="삭제 확인을 준비할 수 없어요."}
+        end
+        session.deleteProposal={id=value,item=target.item,nonce=nonce,requestId=request,version=session.state.version,count=count}
+        return {ok=true,state=copy(session.state),trial=publicTrial(session),deleteProposal=copy(session.deleteProposal)}
+    end
+    if action == "deleteConfirm" then
+        if RunService:IsStudio() or type(value)~="table" or type(value.id)~="string" or type(value.nonce)~="string" or type(value.requestId)~="string" then
+            return {ok=false,state=copy(session.state),trial=publicTrial(session),message="삭제 확인을 검증할 수 없어요."}
+        end
+        for _,t in ipairs(session.deleted or {}) do
+            if t.id==value.id or (t.requestId and t.requestId==value.requestId) then
+                return {ok=false,state=copy(session.state),trial=publicTrial(session),message="이미 처리되었거나 요청을 확인할 수 없어요."}
+            end
+        end
+        local proposal=session.deleteProposal
+        if not proposal or value.id~=proposal.id or value.nonce~=proposal.nonce or value.requestId~=proposal.requestId
+            or proposal.version~=session.state.version then
+            return {ok=false,state=copy(session.state),trial=publicTrial(session),message="삭제 확인이 만료됐어요."}
+        end
+    end
 	if action == "start" and session.state.phase == "waiting" then
 		local customer = workspace:FindFirstChild("Customer")
 		local body = customer and customer:FindFirstChild("Body")
@@ -227,7 +268,7 @@ remote.OnServerInvoke = function(player, action, value, expectedVersion)
 			or "오늘 판매 기회를 다 썼어요. 살펴보고 안 살래요를 눌러요."
 		return {ok = false, state = copy(session.state), pending = copy(session.exhibitionLedger.pending.records), canCarry = canCarry(session), carryFinal = carryFinal(session), carryActive = carryActive(session), trial = publicTrial(session), message = reason}
 	end
-	if (session.trial.status == "complete" or carryFinal(session)) and action ~= "restart" and action ~= "compactLossless" then
+	if (session.trial.status == "complete" or carryFinal(session)) and action ~= "restart" and action ~= "compactLossless" and action ~= "deleteConfirm" then
 		return {ok = false, state = copy(session.state), pending = copy(session.exhibitionLedger.pending.records), canCarry = canCarry(session), carryFinal = carryFinal(session), carryActive = carryActive(session), trial = publicTrial(session), message = "3일 결과를 확인하고 다시 시작해요."}
 	end
 	if action == "restart" and not carryFinal(session) and (session.trial.status ~= "complete" or session.state.phase ~= "closed" or value ~= nil) then
@@ -237,7 +278,7 @@ remote.OnServerInvoke = function(player, action, value, expectedVersion)
 	if action == "carryDay" and (value ~= "confirm-close" or not canCarry(session)) then
 		return {ok=false, state=copy(session.state), pending=copy(session.exhibitionLedger.pending.records), canCarry=canCarry(session), carryFinal=carryFinal(session), carryActive=carryActive(session), trial=publicTrial(session), message="지금은 다음 날로 넘길 수 없어요."}
 	end
-	if currentCarry and not currentCarry.final and action ~= "observe" and action ~= "store" and action ~= "sell" and action ~= "display" and action ~= "compactLossless" then
+	if currentCarry and not currentCarry.final and action ~= "observe" and action ~= "store" and action ~= "sell" and action ~= "display" and action ~= "compactLossless" and action ~= "deleteConfirm" then
 		return {ok=false, state=copy(session.state), pending=copy(session.exhibitionLedger.pending.records), canCarry=false, carryFinal=false, carryActive=true, trial=publicTrial(session), message="먼저 현재 물건을 처리해 주세요."}
 	end
 	if currentCarry and currentCarry.final and action == "restart" and value ~= nil then
@@ -249,8 +290,7 @@ remote.OnServerInvoke = function(player, action, value, expectedVersion)
     if action == "compactLossless" and value ~= "confirm" then
         return {ok=false, state=copy(session.state), trial=publicTrial(session), message="정확히 같은 기록만 줄일 수 있어요. 확인 후 선택해 주세요."}
     end
-    if action == "compactLossless" and type(session.saved) == "table"
-        and session.saved.format == "curio-progress-envelope-v10" and #session.saved.refs > 0 then
+    if action == "compactLossless" and Envelope.hasCompaction(session.saved) then
         return {ok=true, state=copy(session.state), trial=publicTrial(session), pending=copy(session.exhibitionLedger.pending.records),
             canCarry=canCarry(session), carryFinal=carryFinal(session), carryActive=carryActive(session),
             message="같은 기록을 보존하고 있어요. 물건과 잔액은 그대로예요."}
@@ -261,7 +301,19 @@ remote.OnServerInvoke = function(player, action, value, expectedVersion)
 	end
 	session.busy = true
 	local nextState, trial, ledger, message
-    if action == "compactLossless" then
+    local deleted=copy(session.deleted or {})
+    if action == "deleteConfirm" then
+        nextState,trial,ledger=copy(session.state),copy(session.trial),copy(session.exhibitionLedger)
+        local proposal=session.deleteProposal local found
+        for index,record in ipairs(ledger.instances.records) do if record.id==proposal.id and record.item==proposal.item then found=index break end end
+        if not found or #ledger.instances.records~=proposal.count or nextState.displayed~=proposal.count then
+            session.busy=false session.deleteProposal=nil
+            return {ok=false,state=copy(session.state),trial=publicTrial(session),message="삭제 영향을 다시 확인해 주세요."}
+        end
+        table.remove(ledger.instances.records,found) nextState.displayed-=1
+        table.insert(deleted,{id=proposal.id,requestId=proposal.requestId})
+        message="선택한 전시 기록을 영구 삭제했어요."
+    elseif action == "compactLossless" then
         nextState,trial,ledger=copy(session.state),copy(session.trial),copy(session.exhibitionLedger)
         message="기록 표현을 확인했어요. 물건과 잔액은 그대로예요."
 	elseif action == "carryDay" then
@@ -367,7 +419,7 @@ remote.OnServerInvoke = function(player, action, value, expectedVersion)
     end
 	if not RunService:IsStudio() then
 		-- Compare the exact encoded or legacy snapshot loaded for this session.
-        local encoded, savedNext = pcall(Envelope.encode, nextState, trial, Rules, session.saved, ledger, nextStoryToken, action == "compactLossless")
+        local encoded, savedNext = pcall(Envelope.encode, nextState, trial, Rules, session.saved, ledger, nextStoryToken, action == "compactLossless", deleted)
         if not encoded then
             session.busy=false
             session.error="저장 데이터를 확인하지 못했어요. 다시 접속해 주세요."
@@ -418,11 +470,15 @@ remote.OnServerInvoke = function(player, action, value, expectedVersion)
 		session.hadRecord = true
 		session.saved = savedNext
 	end
+    session.deleted = deleted
+    session.deleteProposal = nil
+	if action == "deleteConfirm" and session.sharing then session.sharing=false end
 	session.trial = trial
 	session.exhibitionLedger = ledger
 	session.state = nextState
 	session.storyToken = nextStoryToken
 	session.busy = false
+    if action == "deleteConfirm" then publishExhibitions() end
 	if session.sharing then
         -- Renew consent after any newly completed display or next trade.
         if action == "next" or action == "restart" or action == "display" or action == "pendingDisplay" then session.sharing = false end

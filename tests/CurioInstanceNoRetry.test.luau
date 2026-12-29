@@ -211,3 +211,24 @@ for _,item in {"musicBox","pocketWatch"} do
  ]])
 end
 print("Instance recovery: 12 lost/malformed/conflict/unknown cases, no retries and confirmed response passed")
+-- A selected display disappears locally only after a confirmed deletion snapshot.
+for _,outcome in {"success","lost","unknown"} do
+ scenario(function(action,count)
+  if count==1 then return {ok=true,state=snapshot,deleted={}} end
+  if outcome=="lost" then error("synthetic lost response") end
+  if outcome=="unknown" then return {ok=false,message="마지막 확인 상태예요. 방금 거래 결과는 알 수 없어요. 다시 접속해 확인해 주세요."} end
+  local nextState=table.clone(snapshot) nextState.version=8
+  return {ok=true,state=nextState,message="선택한 전시 기록을 영구 삭제했어요."}
+ end, [[
+  invoke("get") figma.deleteRecords={{id="chosen"},{id="other"}} figma.deleteProposal={id="chosen"}
+  invoke("deleteConfirm",{id="chosen",nonce="nonce",requestId="request"})
+  if ]]..string.format('%q',outcome)..[[=="success" then
+   assert(not recovering and #figma.deleteRecords==1 and figma.deleteRecords[1].id=="other")
+   assert(#figma.deletedRecords==1 and figma.deletedRecords[1].id=="chosen")
+  else
+   assert(recovering and waitingExpired and #figma.deleteRecords==2 and #figma.deletedRecords==0)
+   local n=calls() advance(30) invoke("get") assert(calls()==n)
+  end
+ ]])
+end
+print("Deletion UI state: removal only after confirmed snapshot, uncertain response stops")
