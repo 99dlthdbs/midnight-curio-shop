@@ -11,6 +11,7 @@ local pendingCodec = luau.load(fs.readFile("src/server/CurioPendingEnvelope.luau
 local carryCodec = luau.load(fs.readFile("src/server/CurioCarryEnvelope.luau"), {environment={game={GetService=function() return {WaitForChild=function() return "pending" end} end},require=function() return pendingCodec end}})()
 local earlyCodec = luau.load(fs.readFile("src/server/CurioEarlyCloseEnvelope.luau"), {environment={game={GetService=function() return {WaitForChild=function() return "carry" end} end},require=function() return carryCodec end}})()
 local retainedCodec = luau.load(fs.readFile("src/server/CurioRetainedEnvelope.luau"), {environment={game={GetService=function() return {WaitForChild=function() return "early" end} end},require=function() return earlyCodec end}})()
+local storyCodec = luau.load(fs.readFile("src/server/CurioStoryEnvelope.luau"), {environment={game={GetService=function() return {WaitForChild=function() return "retained" end} end},require=function() return retainedCodec end}})()
 local source, phase = fs.readFile(process.args[1]), process.args[2]
 assert(not source:find("DataStoreService", 1, true) and not source:find("GetAsync", 1, true) and not source:find("UpdateAsync", 1, true))
 local function boot(studio)
@@ -18,7 +19,7 @@ local function boot(studio)
  local messages = {}
  local players={PlayerAdded={Connect=function(_, f) added=f end},PlayerRemoving={Connect=function() end},GetPlayers=function() return {} end}
  local services={Players=players,RunService={IsStudio=function() return studio end},ReplicatedStorage={WaitForChild=function(_, n) return n end},HttpService={GenerateGUID=function() return "token" end}}
- local env={game={GetService=function(_, n) assert(services[n], "unexpected service "..n) return services[n] end},workspace={},require=function(n) return n=="CurioRetainedEnvelope" and retainedCodec or n=="CurioEarlyCloseEnvelope" and earlyCodec or n=="CurioCarryEnvelope" and carryCodec or (n=="CurioPendingEnvelope" and pendingCodec) or (n=="CurioPendingActions" and PendingActions) or (n=="CurioInstanceEnvelope" and instance) or (n=="CurioPersistentEnvelope" and persistent or (n=="CurioProgressEnvelope" and base or (n=="CurioRecoveryProgress" and recovery or rules))) end,os={clock=function() now+=3 return now end},task={spawn=function(f,...) f(...) end},Instance={new=function(k)
+ local env={game={GetService=function(_, n) assert(services[n], "unexpected service "..n) return services[n] end},workspace={},require=function(n) return n=="CurioStoryEnvelope" and storyCodec or n=="CurioRetainedEnvelope" and retainedCodec or n=="CurioEarlyCloseEnvelope" and earlyCodec or n=="CurioCarryEnvelope" and carryCodec or (n=="CurioPendingEnvelope" and pendingCodec) or (n=="CurioPendingActions" and PendingActions) or (n=="CurioInstanceEnvelope" and instance) or (n=="CurioPersistentEnvelope" and persistent or (n=="CurioProgressEnvelope" and base or (n=="CurioRecoveryProgress" and recovery or rules))) end,os={clock=function() now+=3 return now end},task={spawn=function(f,...) f(...) end},Instance={new=function(k)
   if k=="RemoteFunction" then remote={} return remote end
   return {OnServerEvent={Connect=function(_,f) handler=f end},FireClient=function(_,p,items,own,unknown,mine) messages[p]={mine=mine} end}
  end}}

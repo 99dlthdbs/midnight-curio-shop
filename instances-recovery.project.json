@@ -1769,6 +1769,9 @@
       },
       "CurioRetainedEnvelope": {
         "$path": "src/server/CurioRetainedEnvelope.luau"
+      },
+      "CurioStoryEnvelope": {
+        "$path": "src/server/CurioStoryEnvelope.luau"
       }
     },
     "ServerScriptService": {

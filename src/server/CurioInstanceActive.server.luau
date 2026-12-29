@@ -5,7 +5,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Rules = require(ReplicatedStorage:WaitForChild("CurioPendingRules"))
-local Envelope = require(ReplicatedStorage:WaitForChild("CurioRetainedEnvelope"))
+local Envelope = require(ReplicatedStorage:WaitForChild("CurioStoryEnvelope"))
 local PendingActions = require(ReplicatedStorage:WaitForChild("CurioPendingActions"))
 local store
 if not RunService:IsStudio() then
@@ -137,12 +137,13 @@ local function loadPlayer(player)
 		local success, value = pcall(function()
 			return store:GetAsync("player_" .. player.UserId)
 		end)
-		local decoded, progress, ledger
-		if success and value ~= nil then decoded, progress, ledger = Envelope.decode(value, Rules) end
+		local decoded, progress, ledger, storyToken
+		if success and value ~= nil then decoded, progress, ledger, storyToken = Envelope.decode(value, Rules) end
 		if success and (value == nil or decoded ~= nil) then
 			session.state = decoded or Rules.newState(true)
 			session.trial = progress or Envelope.fresh()
 			session.exhibitionLedger = ledger or Envelope.freshLedger()
+            session.storyToken = storyToken
 			session.hadRecord = value ~= nil
 			session.saved = copy(value)
 		else
@@ -176,7 +177,7 @@ remote.OnServerInvoke = function(player, action, value, expectedVersion)
 		elseif not message and session.state.phase == "sell" then
 			message = object .. " 팔거나 가게에 전시할지 골라보세요."
 		end
-		return { ok = true, state = copy(session.state), message = message or ("손님의 " .. object .. " 살펴보세요."), storyToken = session.storyToken, trial = publicTrial(session), pending = copy(session.exhibitionLedger.pending.records), canCarry = canCarry(session), carryFinal = carryFinal(session), carryActive = carryActive(session) }
+		return { ok = true, state = copy(session.state), message = message or ("손님의 " .. object .. " 살펴보세요."), storyToken = session.storyToken, storyPersisted = session.storyToken ~= nil and not RunService:IsStudio(), trial = publicTrial(session), pending = copy(session.exhibitionLedger.pending.records), canCarry = canCarry(session), carryFinal = carryFinal(session), carryActive = carryActive(session) }
 	end
 	if expectedVersion ~= session.state.version then
 		return { ok = false, state = copy(session.state), pending = copy(session.exhibitionLedger.pending.records), canCarry = canCarry(session), carryFinal = carryFinal(session), carryActive = carryActive(session), trial = publicTrial(session), message = "상태가 변경되어 화면을 새로 고쳤습니다." }
@@ -337,9 +338,20 @@ remote.OnServerInvoke = function(player, action, value, expectedVersion)
         if session.sharing then publishExhibitions() end
 		return { ok = false, state = copy(session.state), pending = copy(session.exhibitionLedger.pending.records), canCarry = canCarry(session), carryFinal = carryFinal(session), carryActive = carryActive(session), trial = publicTrial(session), message = "이 행동을 처리할 수 없어요." }
 	end
+    local nextStoryToken = session.storyToken
+    if action == "start" and nextState.phase == "inspect" and (nextState.itemId == "musicBox" or nextState.itemId == "pocketWatch") then
+        local issued, token = pcall(function() return HttpService:GenerateGUID(false) end)
+        if not issued or type(token) ~= "string" or #token == 0 or #token > 80 then
+            session.busy=false
+            return {ok=false, state=copy(session.state), trial=publicTrial(session), message="손님 이야기를 준비할 수 없어요."}
+        end
+        nextStoryToken=token
+    elseif nextState.phase ~= "inspect" and nextState.phase ~= "negotiate" and nextState.phase ~= "counter" then
+        nextStoryToken=nil
+    end
 	if not RunService:IsStudio() then
 		-- Compare the exact encoded or legacy snapshot loaded for this session.
-		local savedNext = Envelope.encode(nextState, trial, Rules, session.saved, ledger)
+		local savedNext = Envelope.encode(nextState, trial, Rules, session.saved, ledger, nextStoryToken)
 		if not savedNext then
 			session.busy = false
             if session.sharing then publishExhibitions() end
@@ -369,12 +381,7 @@ remote.OnServerInvoke = function(player, action, value, expectedVersion)
 	session.trial = trial
 	session.exhibitionLedger = ledger
 	session.state = nextState
-	if action == "start" and nextState.phase == "inspect" then
-		local issued, token = pcall(function() return HttpService:GenerateGUID(false) end)
-		session.storyToken = issued and type(token) == "string" and token ~= "" and token or nil
-	elseif nextState.phase ~= "inspect" and nextState.phase ~= "negotiate" and nextState.phase ~= "counter" then
-		session.storyToken = nil
-	end
+	session.storyToken = nextStoryToken
 	session.busy = false
 	if session.sharing then
         -- Renew consent after any newly completed display or next trade.
