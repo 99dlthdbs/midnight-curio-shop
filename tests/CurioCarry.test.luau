@@ -325,3 +325,69 @@ for i,current in {a,r} do
  current.leave(p)
 end
 print("Carry candidate: both items, servers, day boundaries, conflicts and response loss passed")
+
+-- Continue is an explicit second choice for the existing atomic restart transition.
+for _, item in {"musicBox", "pocketWatch"} do
+ for _, current in {a, r} do
+  local other = current == a and r or a
+  local closed = Rules.newState(false) closed.itemId = item closed.money = 0 closed.displayed = nil closed.future = {keep = "trade"}
+  assert(Rules.apply(closed, "decline"))
+  local ledger = Codec.freshLedger() ledger.pending.earlyCloseLog.previousUnknown = true
+  local one = assert(Codec.encode(closed, {status="complete", day=3, customers=3, sales=2}, Rules, nil, ledger))
+  one.future = {keep="envelope"}
+  records.player_9701, records.player_9702 = clone(one), clone(one)
+  local p, q = current.join(9701), current.join(9702)
+  local c = current.call(p, "continue", nil, 0)
+  local t = current.call(q, "restart", nil, 0)
+  assert(c.ok and t.ok and equal(records.player_9701, records.player_9702))
+  assert(c.state.money == 0 and c.state.displayed == nil and c.state.future.keep == "trade" and c.trial.day == 1)
+  assert(not current.call(p, "continue", nil, 0).ok and not current.call(p, "restart", nil, 0).ok)
+  current.leave(p) current.leave(q)
+  p = other.join(9701) c = other.call(p, "get")
+  assert(c.ok and c.trial.day == 1 and records.player_9701.future.keep == "envelope")
+  other.leave(p)
+ end
+end
+-- Final carry with full synthetic ledgers survives a lost response and is processed once.
+for i,current in {a,r} do
+ for j,item in {"musicBox","pocketWatch"} do
+  local id = 9800 + i * 10 + j
+  records["player_"..id] = assert(Codec.encode(bought(item,"sell"), {status="active",day=3,customers=2,sales=2}, Rules, nil, full))
+  local p = current.join(id) local ended = current.call(p,"carryDay","confirm-close",0)
+  assert(ended.ok and ended.carryFinal)
+  mode="lost" assert(not current.call(p,"continue",nil,ended.state.version).ok) mode="normal"
+  current.leave(p)
+  local other = current == a and r or a
+  p = other.join(id) local loaded=other.call(p,"get")
+  assert(loaded.ok and loaded.carryActive and not loaded.carryFinal and loaded.state.owned and loaded.trial.day==1)
+  assert(not other.call(p,"continue",nil,ended.state.version).ok)
+  assert(other.call(p,"sell","general",loaded.state.version).ok)
+  other.leave(p)
+ end
+end
+print("Continue: restart equivalence, unknown fields, full ledgers, cross-server lost response passed")
+-- Two consecutive three-day periods, independent second user, stale snapshots and conflicts.
+do
+ local s = Rules.newState(false) assert(Rules.apply(s,"decline"))
+ records.player_9901=assert(Codec.encode(s,{status="complete",day=3,customers=3,sales=2},Rules,nil,Codec.freshLedger()))
+ records.player_9902=assert(Codec.encode(s,{status="complete",day=3,customers=3,sales=2},Rules,nil,Codec.freshLedger()))
+ local p,q=a.join(9901),a.join(9902)
+ local ready=a.call(p,"continue",nil,0) assert(ready.ok and a.call(q,"get").trial.status=="complete")
+ local v=ready.state.version
+ for customer=1,9 do
+  local started=a.call(p,"start",nil,v) assert(started.ok) v=started.state.version
+  local closed=a.call(p,"decline",nil,v) assert(closed.ok) v=closed.state.version
+  assert(closed.trial.day==math.floor((customer-1)/3)+1 and closed.trial.customers==(customer-1)%3+1)
+  if customer<9 then local nextState=a.call(p,"next",nil,v) assert(nextState.ok) v=nextState.state.version
+  else assert(closed.trial.status=="complete") end
+ end
+ local rival=r.join(9901) local snapshot=r.call(rival,"get") assert(snapshot.ok)
+ records.player_9901.future={unseen="keep"}
+ assert(not r.call(rival,"continue",nil,v).ok and records.player_9901.future.unseen=="keep")
+ r.leave(rival) a.leave(p) a.leave(q)
+ local rejoined=r.join(9901) local updated=r.call(rejoined,"get") assert(updated.ok)
+ local continued=r.call(rejoined,"continue",nil,updated.state.version) assert(continued.ok and continued.trial.day==1)
+ assert(not r.call(rejoined,"restart",nil,updated.state.version).ok)
+ r.leave(rejoined)
+end
+print("Continue: nine-customer next period, two users and snapshot conflict passed")
