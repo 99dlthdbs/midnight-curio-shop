@@ -1,8 +1,10 @@
 -- Actual candidate servers, isolated in-memory store and two-user event projections.
 local fs, luau = require("@lune/fs"), require("@lune/luau")
-local Rules = require("../src/shared/CurioRules")
+local BaseRules = require("../src/shared/CurioRules")
+local Rules = luau.load(fs.readFile("src/server/CurioPendingRules.luau"), {environment={game={GetService=function() return {WaitForChild=function() return "rules" end} end}, require=function() return BaseRules end}})()
 local Base = require("../src/server/CurioProgressEnvelope")
 local Recovery = require("../src/server/CurioRecoveryProgress")
+local PendingActions = require("../src/server/CurioPendingActions")
 local Persistent = luau.load(fs.readFile("src/server/CurioPersistentEnvelope.luau"), {environment={game={GetService=function() return {WaitForChild=function() return "base" end} end}, require=function() return Base end}})()
 local function clone(v) if type(v) ~= "table" then return v end local x={} for k,y in v do x[k]=clone(y) end return x end
 local function sell(item)
@@ -29,7 +31,7 @@ local function server(path, codec)
  local position=setmetatable({}, {__sub=function() return {Magnitude=0} end})
  local part={Position=position,IsA=function(_,kind) return kind=="BasePart" end}
  local workspace={FindFirstChild=function() return {FindFirstChild=function() return part end} end}
- local env={game={GetService=function(_, n) return services[n] end},workspace=workspace,os={clock=function() return now end},task={spawn=function(f,...) f(...) end},require=function(name) return (name == "CurioInstanceEnvelope" or name == "CurioPersistentEnvelope") and codec or (name == "CurioProgressEnvelope" and Base or (name == "CurioRecoveryProgress" and Recovery or Rules)) end,Instance={new=function(kind)
+ local env={game={GetService=function(_, n) return services[n] end},workspace=workspace,os={clock=function() return now end},task={spawn=function(f,...) f(...) end},require=function(name) return (name == "CurioPendingEnvelope" or name == "CurioInstanceEnvelope" or name == "CurioPersistentEnvelope") and codec or (name == "CurioPendingActions" and PendingActions) or (name == "CurioProgressEnvelope" and Base or (name == "CurioRecoveryProgress" and Recovery or Rules)) end,Instance={new=function(kind)
   if kind == "RemoteFunction" then remote={} return remote end
   return {OnServerEvent={Connect=function(_, f) handler=f end},FireClient=function(_, p, items, own, unknown, mine) messages[p]={items=clone(items),own=own,unknown=unknown,mine=clone(mine)} end}
  end}}
@@ -38,7 +40,8 @@ local function server(path, codec)
   call=function(p,a,v,version) now+=3 return remote.OnServerInvoke(p,a,v,version) end,
   send=function(p,a,version) now+=2 handler(p,a,version) end, messages=messages}
 end
-local InstanceCodec = luau.load(fs.readFile("src/server/CurioInstanceEnvelope.luau"), {environment={game={GetService=function() return {WaitForChild=function() return "persistent" end} end}, require=function() return Persistent end}})()
+local V4Codec = luau.load(fs.readFile("src/server/CurioInstanceEnvelope.luau"), {environment={game={GetService=function() return {WaitForChild=function() return "persistent" end} end}, require=function() return Persistent end}})()
+local InstanceCodec = luau.load(fs.readFile("src/server/CurioPendingEnvelope.luau"), {environment={game={GetService=function() return {WaitForChild=function() return "v4" end} end}, require=function() return V4Codec end}})()
 local a=server("src/server/CurioInstanceActive.server.luau",InstanceCodec)
 local r=server("src/server/CurioInstanceRecovery.server.luau",InstanceCodec)
 local v3=server("src/server/CurioPersistentActive.server.luau",Persistent)
@@ -53,7 +56,7 @@ a.send(p,"show",0) assert(#a.messages[q].items==1 and a.messages[q].items[1].kin
 local count=writes mode="retry"
 assert(a.call(p,"display",nil,0).ok) mode="normal"
 assert(writes==count+1 and #records.player_1.exhibition.instances.records==1)
-assert(records.player_1.format=="curio-progress-envelope-v4" and records.player_1.trade.money==650 and records.player_1.exhibition.types.musicBox)
+assert(records.player_1.format=="curio-progress-envelope-v5" and records.player_1.trade.money==650 and records.player_1.exhibition.types.musicBox)
 assert(records.player_1.future.keep and records.player_1.progress.future.keep and records.player_1.exhibition.future.keep and records.player_1.trade.future.nested.keep=="trade")
 assert(#a.messages[q].items==0 and not a.call(p,"display",nil,0).ok)
 a.send(p,"show",1) assert(#a.messages[q].items==2 and a.messages[q].items[1].kindOnly and a.messages[q].items[2].quantity==1 and a.messages[q].items[2].ordinal==1)

@@ -1,0 +1,79 @@
+-- Execute the real panel wiring with service and UI doubles, not a rendered Studio view.
+local fs = require("@lune/fs")
+local luau = require("@lune/luau")
+local source = fs.readFile("src/client/CurioInstanceClient.client.luau")
+local marker = assert(source:find("-- Private pending purchases;", 1, true))
+local function signal()
+    local callbacks = {}
+    return {Connect = function(_, fn) table.insert(callbacks, fn) end, fire = function(_, ...) for _, fn in callbacks do fn(...) end end}
+end
+local function node(kind)
+    local data = {kind=kind, children={}, Activated=signal(), SelectionGained=signal(), signals={}, attrs={}}
+    local object = {}
+    return setmetatable(object, {
+        __index = function(_, key)
+            if key == "SetAttribute" then return function(_, name, value) data.attrs[name]=value end end
+            if key == "GetAttribute" then return function(_, name) return data.attrs[name] end end
+            if key == "GetPropertyChangedSignal" then return function(_, name) data.signals[name] = data.signals[name] or signal() return data.signals[name] end end
+            if key == "IsDescendantOf" then return function(_, ancestor) local at=data.Parent while at do if at == ancestor then return true end at=at.Parent end return false end end
+            if key == "IsA" then return function(_, class) return data.kind == class or (class == "GuiObject" and (data.kind == "TextButton" or data.kind == "Frame" or data.kind == "TextLabel" or data.kind == "ScrollingFrame")) end end
+            if key == "GetChildren" then return function() return table.clone(data.children) end end
+            if key == "_add" then return function(_, child) table.insert(data.children, child) end end
+            if key == "_remove" then return function(_, child) for i=#data.children,1,-1 do if data.children[i] == child then table.remove(data.children,i) end end end end
+            if key == "FindFirstChild" then return function(_, name) for _, child in data.children do if child.Name == name then return child end end end end
+            if key == "Destroy" then return function() data.destroyed = true; if data.Parent then data.Parent:_remove(object) end end end
+            return data[key]
+        end,
+        __newindex = function(_, key, value)
+            data[key] = value
+            if key == "Parent" and value and value._add then value:_add(object) end
+            if data.signals[key] then data.signals[key]:fire() end
+        end,
+    })
+end
+local gui = node("ScreenGui")
+local calls = {}
+local records = {
+    {id="one",ready=true,trade={itemId="musicBox",phase="sell"}},
+    {id="two",ready=false,trade={itemId="pocketWatch",phase="night"}},
+}
+local figma, selection = {pendingRecords=records}, {SelectedObject=nil}
+local env = {
+    task={spawn=function(fn) fn() end}, Instance={new=node}, gui=gui, figma=figma,
+    GuiService=selection, palette={cream=1,ink=2,muted=3}, statusMessage="", speech={Text=""},
+    UDim={new=function(x,y) return {x=x,y=y} end},
+    UDim2={new=function(xs,xo,ys,yo) return {xs=xs,xo=xo,ys=ys,yo=yo} end,
+        fromOffset=function(x,y) return {xo=x,yo=y} end},
+    Enum={SortOrder={LayoutOrder="layout"}, GuiNavigationDirection={None="none"}},
+    setInteractive=function() end,
+    invoke=function(action,id) table.insert(calls,{action,id}) end,
+}
+luau.load(source:sub(marker),{environment=env})()
+local panel, open = gui:FindFirstChild("PendingPanel"), gui:FindFirstChild("PendingOpen")
+assert(open and open.Visible and panel and not panel.Visible)
+open.Activated:fire()
+assert(panel.Visible)
+local list=panel:FindFirstChild("PendingList")
+local general, collector, display, prepare
+for _,child in list:GetChildren() do
+    if child:IsA("TextButton") then
+        if child.Name=="pendingSellGeneral" then general=child end
+        if child.Name=="pendingSellCollector" then collector=child end
+        if child.Name=="pendingDisplay" then display=child end
+        if child.Name=="pendingPrepare" then prepare=child end
+    end
+end
+assert(general and collector and display and prepare)
+assert(general.Size.yo==44 and prepare.Size.yo==44)
+general.Activated:fire() collector.Activated:fire() display.Activated:fire()
+assert(#calls==3 and calls[1][1]=="pendingSellGeneral" and calls[1][2]=="one")
+assert(calls[2][1]=="pendingSellCollector" and calls[3][1]=="pendingDisplay")
+prepare.Activated:fire()
+assert(#calls==3, "not-ready item must not send an action")
+records[2].ready=true figma.updatePending()
+for _,child in list:GetChildren() do if child.Name=="pendingPrepare" then prepare=child end end
+prepare.Activated:fire()
+assert(#calls==4 and calls[4][1]=="pendingPrepare" and calls[4][2]=="two")
+figma.pendingRecords={} figma.updatePending()
+assert(not open.Visible and not panel.Visible)
+print("Pending UI: private item IDs, selection actions and readiness guards passed with doubles")
