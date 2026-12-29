@@ -5,7 +5,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Rules = require(ReplicatedStorage:WaitForChild("CurioPendingRules"))
-local Envelope = require(ReplicatedStorage:WaitForChild("CurioDeletionEnvelope"))
+local Envelope = require(ReplicatedStorage:WaitForChild("CurioIssuedEnvelope"))
 local PendingActions = require(ReplicatedStorage:WaitForChild("CurioPendingActions"))
 local store
 if not RunService:IsStudio() then
@@ -138,14 +138,14 @@ local function loadPlayer(player)
 		local success, value = pcall(function()
 			return store:GetAsync("player_" .. player.UserId)
 		end)
-		local decoded, progress, ledger, storyToken, deleted, saved
+		local decoded, progress, ledger, storyToken, deleted, issuedRecords, saved
         if success and value ~= nil then
-            local ok, a, b, c, d, e, snapshot = pcall(function()
-                local trade, trial, exhibition, token, tombstones = Envelope.decode(value, Rules)
+            local ok, a, b, c, d, e, f, snapshot = pcall(function()
+                local trade, trial, exhibition, token, tombstones, issuances = Envelope.decode(value, Rules)
                 if not trade then return nil end
-                return trade, trial, exhibition, token, tombstones, copy(value)
+                return trade, trial, exhibition, token, tombstones, issuances, copy(value)
             end)
-            if ok then decoded, progress, ledger, storyToken, deleted, saved = a, b, c, d, e, snapshot end
+            if ok then decoded, progress, ledger, storyToken, deleted, issuedRecords, saved = a, b, c, d, e, f, snapshot end
         end
 		if success and (value == nil or decoded ~= nil) then
 			session.state = decoded or Rules.newState(true)
@@ -153,6 +153,7 @@ local function loadPlayer(player)
 			session.exhibitionLedger = ledger or Envelope.freshLedger()
             session.storyToken = storyToken
             session.deleted = deleted or {}
+            session.issuedRecords = issuedRecords or {}
 			session.hadRecord = value ~= nil
 			session.saved = saved
 		else
@@ -195,7 +196,7 @@ remote.OnServerInvoke = function(player, action, value, expectedVersion)
     if action == "deleteList" then
         local list={}
         for _,record in ipairs(session.exhibitionLedger.instances.records) do
-            table.insert(list,{id=record.id,item=record.item})
+            if Envelope.findVerified(session.issuedRecords or {},record,Rules,session.state.version) then table.insert(list,{id=record.id,item=record.item}) end
         end
         return {ok=true,state=copy(session.state),trial=publicTrial(session),deleteRecords=list}
     end
@@ -204,7 +205,7 @@ remote.OnServerInvoke = function(player, action, value, expectedVersion)
         if type(value)~="string" or #value==0 or #value>80 then return {ok=false,state=copy(session.state),trial=publicTrial(session),message="물건을 선택해 주세요."} end
         local l=session.exhibitionLedger local count=#l.instances.records local target
         for _,record in ipairs(l.instances.records) do if record.id==value then target=record break end end
-        if not target or l.historyUnknown or type(session.state.displayed)~="number" or session.state.displayed~=count
+        if not target or not Envelope.findVerified(session.issuedRecords or {},target,Rules,session.state.version) or type(session.state.displayed)~="number" or session.state.displayed~=count
             or count<1 or (session.state.phase=="closed" and session.state.result=="display" and count==1) then
             return {ok=false,state=copy(session.state),trial=publicTrial(session),message="이 기록의 삭제 영향을 확인할 수 없어요."}
         end
@@ -291,6 +292,13 @@ remote.OnServerInvoke = function(player, action, value, expectedVersion)
 	session.busy = true
 	local nextState, trial, ledger, message
     local deleted=copy(session.deleted or {})
+    local issuedRecords=copy(session.issuedRecords or {})
+    local pendingOriginal
+    if action == "pendingDisplay" then
+        for _,record in ipairs(session.exhibitionLedger.pending.records) do
+            if record.id==value then pendingOriginal=copy(record) break end
+        end
+    end
     if action == "deleteConfirm" then
         nextState,trial,ledger=copy(session.state),copy(session.trial),copy(session.exhibitionLedger)
         local proposal=session.deleteProposal local found
@@ -299,6 +307,9 @@ remote.OnServerInvoke = function(player, action, value, expectedVersion)
             session.busy=false session.deleteProposal=nil
             return {ok=false,state=copy(session.state),trial=publicTrial(session),message="삭제 영향을 다시 확인해 주세요."}
         end
+        local evidenceIndex=Envelope.findVerified(issuedRecords,ledger.instances.records[found],Rules,session.state.version)
+        if not evidenceIndex then session.busy=false session.deleteProposal=nil return {ok=false,state=copy(session.state),trial=publicTrial(session),message="물건 출처를 확인할 수 없어요."} end
+        table.remove(issuedRecords,evidenceIndex)
         table.remove(ledger.instances.records,found) nextState.displayed-=1
         table.insert(deleted,{id=proposal.id,requestId=proposal.requestId})
         message="선택한 전시 기록을 영구 삭제했어요."
@@ -413,6 +424,15 @@ remote.OnServerInvoke = function(player, action, value, expectedVersion)
         if session.sharing then publishExhibitions() end
 		return { ok = false, state = copy(session.state), pending = copy(session.exhibitionLedger.pending.records), canCarry = canCarry(session), carryFinal = carryFinal(session), carryActive = carryActive(session), trial = publicTrial(session), message = "이 행동을 처리할 수 없어요." }
 	end
+    if (action == "display" and nextState.itemId ~= nil) or action == "pendingDisplay" then
+        local record=ledger.instances.records[#ledger.instances.records]
+        local kind=action == "display" and "direct" or "pending"
+        local original=kind == "direct" and session.state or pendingOriginal
+        local made,evidence=pcall(Envelope.makeEvidence,kind,record,original,session.state.version,Rules)
+        if not made or not evidence then session.busy=false return {ok=false,state=copy(session.state),trial=publicTrial(session),message="물건 출처를 확인할 수 없어요."} end
+        for _,old in ipairs(issuedRecords) do if old.id==evidence.id then session.busy=false return {ok=false,state=copy(session.state),trial=publicTrial(session),message="물건 출처가 중복됐어요."} end end
+        table.insert(issuedRecords,evidence)
+    end
     local nextStoryToken = session.storyToken
     if action == "start" and nextState.phase == "inspect" and (nextState.itemId == "musicBox" or nextState.itemId == "pocketWatch") then
         local issued, token = pcall(function() return HttpService:GenerateGUID(false) end)
@@ -426,7 +446,7 @@ remote.OnServerInvoke = function(player, action, value, expectedVersion)
     end
 	if not RunService:IsStudio() then
 		-- Compare the exact encoded or legacy snapshot loaded for this session.
-        local encoded, savedNext = pcall(Envelope.encode, nextState, trial, Rules, session.saved, ledger, nextStoryToken, action == "compactLossless", deleted)
+        local encoded, savedNext = pcall(Envelope.encode, nextState, trial, Rules, session.saved, ledger, nextStoryToken, action == "compactLossless", deleted, issuedRecords)
         if not encoded then
             session.busy=false
             session.error="저장 데이터를 확인하지 못했어요. 다시 접속해 주세요."
@@ -478,6 +498,7 @@ remote.OnServerInvoke = function(player, action, value, expectedVersion)
 		session.saved = savedNext
 	end
     session.deleted = deleted
+    session.issuedRecords = issuedRecords
     session.deleteProposal = nil
 	if action == "deleteConfirm" and session.sharing then session.sharing=false end
 	session.trial = trial

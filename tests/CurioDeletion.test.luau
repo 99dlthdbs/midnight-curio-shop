@@ -38,7 +38,7 @@ local function server(path, codec)
  local position=setmetatable({}, {__sub=function() return {Magnitude=0} end})
  local part={Position=position,IsA=function(_,kind) return kind=="BasePart" end}
  local workspace={FindFirstChild=function() return {FindFirstChild=function() return part end} end}
- local env={game={GetService=function(_, n) return services[n] end},workspace=workspace,os={clock=function() return now end},task={spawn=function(f,...) f(...) end},require=function(name) return (name == "CurioDeletionEnvelope" or name == "CurioLosslessEnvelope" or name == "CurioStoryEnvelope" or name == "CurioRetainedEnvelope" or name == "CurioEarlyCloseEnvelope" or name == "CurioCarryEnvelope" or name == "CurioPendingEnvelope" or name == "CurioInstanceEnvelope" or name == "CurioPersistentEnvelope") and codec or (name == "CurioPendingActions" and PendingActions) or (name == "CurioProgressEnvelope" and Base or (name == "CurioRecoveryProgress" and Recovery or Rules)) end,Instance={new=function(kind)
+ local env={game={GetService=function(_, n) return services[n] end},workspace=workspace,os={clock=function() return now end},task={spawn=function(f,...) f(...) end},require=function(name) return (name == "CurioIssuedEnvelope" or name == "CurioDeletionEnvelope" or name == "CurioLosslessEnvelope" or name == "CurioStoryEnvelope" or name == "CurioRetainedEnvelope" or name == "CurioEarlyCloseEnvelope" or name == "CurioCarryEnvelope" or name == "CurioPendingEnvelope" or name == "CurioInstanceEnvelope" or name == "CurioPersistentEnvelope") and codec or (name == "CurioPendingActions" and PendingActions) or (name == "CurioProgressEnvelope" and Base or (name == "CurioRecoveryProgress" and Recovery or Rules)) end,Instance={new=function(kind)
   if kind == "RemoteFunction" then remote={} return remote end
   return {OnServerEvent={Connect=function(_, f) handler=f end},FireClient=function(_, p, items, own, unknown, mine) messages[p]={items=clone(items),own=own,unknown=unknown,mine=clone(mine)} end}
  end}}
@@ -54,11 +54,22 @@ local V7Codec = luau.load(fs.readFile("src/server/CurioEarlyCloseEnvelope.luau")
 local V8Codec = luau.load(fs.readFile("src/server/CurioRetainedEnvelope.luau"), {environment={game={GetService=function() return {WaitForChild=function() return "v7" end} end}, require=function() return V7Codec end}})()
 local V9Codec = luau.load(fs.readFile("src/server/CurioStoryEnvelope.luau"), {environment={game={GetService=function() return {WaitForChild=function() return "v8" end} end}, require=function() return V8Codec end}})()
 local V10Codec = luau.load(fs.readFile("src/server/CurioLosslessEnvelope.luau"), {environment={game={GetService=function() return {WaitForChild=function() return "v9" end} end}, require=function() return V9Codec end}})()
-local Codec = luau.load(fs.readFile("src/server/CurioDeletionEnvelope.luau"), {environment={game={GetService=function() return {WaitForChild=function() return "v10" end} end}, require=function() return V10Codec end}})()
+local V11Codec = luau.load(fs.readFile("src/server/CurioDeletionEnvelope.luau"), {environment={game={GetService=function() return {WaitForChild=function() return "v10" end} end}, require=function() return V10Codec end}})()
+local Codec = luau.load(fs.readFile("src/server/CurioIssuedEnvelope.luau"), {environment={game={GetService=function() return {WaitForChild=function() return "v11" end} end}, require=function() return V11Codec end}})()
 local a=server("src/server/CurioInstanceActive.server.luau",Codec)
 local r=server("src/server/CurioInstanceRecovery.server.luau",Codec)
 
 local function equal(a,b) if type(a)~=type(b) then return false end if type(a)~="table" then return a==b end for k,v in pairs(a) do if not equal(v,b[k]) then return false end end for k in pairs(b) do if a[k]==nil then return false end end return true end
+-- Synthetic provenance for deletion regression fixtures; no legacy data is upgraded in production.
+local function seeded(state, trial, ledger, token)
+ state.version=1
+ local issued={}
+ for _,record in ipairs(ledger.instances.records) do
+  local original=sell(record.item)
+  table.insert(issued,assert(Codec.makeEvidence("direct",record,original,0,Rules)))
+ end
+ return assert(Codec.encode(state,trial,Rules,nil,ledger,token,false,nil,issued))
+end
 local scenarios=0
 for i,current in {a,r} do
  for j,item in {"musicBox","pocketWatch"} do
@@ -70,7 +81,7 @@ for i,current in {a,r} do
     ledger.instances.records[1].future={unknown="selected"} ledger.instances.records[2].future={unknown="other"}
     local state=Rules.newState(true) state.displayed=2 state.future={unknown="trade"}
     local trial={status="active",day=day,customers=0,sales=0,future={unknown="trial"}}
-    local raw=assert(Codec.encode(state,trial,Rules,nil,ledger,nil)) raw.future={unknown="wrapper"}
+    local raw=seeded(state,trial,ledger,nil) raw.future={unknown="wrapper"}
     records[key]=clone(raw) local p=current.join(id) local other=current==a and r or a local stale=other.join(id)
     local witness=other.join(id+10000) local witnessBefore=other.call(witness,"get")
     local before=current.call(p,"get") local count=writes
@@ -81,27 +92,27 @@ for i,current in {a,r} do
     assert(not current.call(p,"deleteConfirm",{id="other",nonce=proposal.nonce,requestId=proposal.requestId},before.state.version).ok and writes==count)
     current.send(p,"show",before.state.version)
     if case=="conflict" then
-      local pre=other.call(stale,"deletePrepare","chosen",0) assert(pre.ok)
+      local pre=other.call(stale,"deletePrepare","chosen",1) assert(pre.ok)
       local value={id=pre.deleteProposal.id,nonce=pre.deleteProposal.nonce,requestId=pre.deleteProposal.requestId}
-      assert(other.call(stale,"deleteConfirm",value,0).ok)
-      assert(not current.call(p,"deleteConfirm",{id=proposal.id,nonce=proposal.nonce,requestId=proposal.requestId},0).ok)
+      assert(other.call(stale,"deleteConfirm",value,1).ok)
+      assert(not current.call(p,"deleteConfirm",{id=proposal.id,nonce=proposal.nonce,requestId=proposal.requestId},1).ok)
     else
       if case=="size" then ceiling=1 end
       mode=case=="success" and "normal" or case
-      local result=current.call(p,"deleteConfirm",{id=proposal.id,nonce=proposal.nonce,requestId=proposal.requestId},0) mode="normal"
+      local result=current.call(p,"deleteConfirm",{id=proposal.id,nonce=proposal.nonce,requestId=proposal.requestId},1) mode="normal"
       assert(result.ok==(case=="success" or case=="retry"),tostring(result.message))
     end
     local committed=case=="success" or case=="lost" or case=="conflict" or case=="retry"
     current.leave(p) other.leave(stale) p=other.join(id) local restored=other.call(p,"get") assert(restored.ok)
     local saved=records[key]
     if committed then
-      assert(saved.format=="curio-progress-envelope-v11" and #saved.tombstones==1 and saved.tombstones[1].id=="chosen")
+      assert(saved.format=="curio-progress-envelope-v12" and #saved.source.tombstones==1 and saved.source.tombstones[1].id=="chosen")
       local trade,t,after=Codec.decode(saved,Rules)
       assert(trade.displayed==1 and trade.money==state.money and trade.future.unknown=="trade" and t.day==day and t.customers==0 and t.sales==0 and t.future.unknown=="trial" and after.pending.daySales==2 and after.pending.future.unknown=="pending")
-      assert(saved.source.future.unknown=="wrapper")
+      assert(saved.future.unknown=="wrapper")
       assert(#after.instances.records==1 and after.instances.records[1].id=="other" and after.instances.records[1].future.unknown=="other")
       local n=writes assert(not other.call(p,"deleteConfirm",{id="chosen",nonce=proposal.nonce,requestId=proposal.requestId},restored.state.version).ok and writes==n)
-      other.leave(p) saved.tombstones[1].requestId=nil p=other.join(id) restored=other.call(p,"get") n=writes
+      other.leave(p) saved.source.tombstones[1].requestId=nil p=other.join(id) restored=other.call(p,"get") n=writes
       assert(not other.call(p,"deleteConfirm",{id="chosen",nonce=proposal.nonce,requestId=proposal.requestId},restored.state.version).ok and writes==n)
       local _,_,again=Codec.decode(records[key],Rules) assert(#again.instances.records==1 and again.instances.records[1].id=="other")
     else assert(equal(saved,raw)) end
@@ -126,7 +137,7 @@ for i,current in {a,r} do
  local id=125000+i local key="player_"..id local l=Codec.freshLedger() l.historyUnknown=false
  l=assert(Codec.record(l,"pocketWatch","last"))
  local state=Rules.newState(true) state.displayed=1
- records[key]=assert(Codec.encode(state,{status="active",day=1,customers=0,sales=0},Rules,nil,l,nil))
+ records[key]=seeded(state,{status="active",day=1,customers=0,sales=0},l,nil)
  local p=current.join(id) local viewer=current.join(id+10000) local before=current.call(p,"get")
  current.send(p,"show",before.state.version)
  local shared=current.messages[viewer].items assert(#shared==1 and shared[1].id==nil)
@@ -152,10 +163,10 @@ for i,current in {a,r} do
  local id=126000+i local key="player_"..id local l=Codec.freshLedger() l.historyUnknown=false
  l=assert(Codec.record(l,"musicBox","first")) l=assert(Codec.record(l,"pocketWatch","second"))
  local state=Rules.newState(true) state.displayed=2
- records[key]=assert(Codec.encode(state,{status="active",day=1,customers=0,sales=0},Rules,nil,l,nil))
- local p=current.join(id) local pre=current.call(p,"deletePrepare","first",0) assert(pre.ok)
- local old=pre.deleteProposal local done=current.call(p,"deleteConfirm",{id=old.id,nonce=old.nonce,requestId=old.requestId},0) assert(done.ok)
- current.leave(p) records[key].tombstones={} -- hypothetical future expiry, in-memory only
+ records[key]=seeded(state,{status="active",day=1,customers=0,sales=0},l,nil)
+ local p=current.join(id) local pre=current.call(p,"deletePrepare","first",1) assert(pre.ok)
+ local old=pre.deleteProposal local done=current.call(p,"deleteConfirm",{id=old.id,nonce=old.nonce,requestId=old.requestId},1) assert(done.ok)
+ current.leave(p) records[key].source.tombstones={} -- hypothetical future expiry, in-memory only
  p=current.join(id) local restored=current.call(p,"get") local next=current.call(p,"deletePrepare","second",restored.state.version) assert(next.ok)
  local n=writes local replay=current.call(p,"deleteConfirm",{id=old.id,nonce=old.nonce,requestId=old.requestId},restored.state.version)
  assert(not replay.ok and writes==n)
@@ -175,7 +186,7 @@ for i,current in {a,r} do
      l=assert(Codec.record(l,"musicBox","shown-"..z))
      table.insert(l.pending.records,{id="held-"..z,ready=true,origin=clone(purchase),trade=clone(purchase),future={unknown="keep"}})
     end
-    records[key]=assert(Codec.encode(purchase,{status="active",day=day,customers=customers,sales=customers},Rules,nil,l,nil))
+    records[key]=seeded(purchase,{status="active",day=day,customers=customers,sales=customers},l,nil)
     local p=current.join(id) local pre=current.call(p,"get") local carry=current.call(p,"carryDay","confirm-close",pre.state.version)
     assert(carry.ok and carry.carryActive)
     local beforeMoney=carry.state.money
@@ -197,11 +208,11 @@ for i,current in {a,r} do
  local held=sell("musicBox") held.future.padding=string.rep("x",2000)
  table.insert(l.pending.records,{id="held",ready=true,origin=clone(held),trade=clone(held)})
  local state=Rules.newState(true) state.displayed=2
- records[key]=assert(Codec.encode(state,{status="active",day=1,customers=0,sales=0},Rules,nil,l,nil))
- local p=current.join(id) local compact=current.call(p,"compactLossless","confirm",0) assert(compact.ok)
+ records[key]=seeded(state,{status="active",day=1,customers=0,sales=0},l,nil)
+ local p=current.join(id) local compact=current.call(p,"compactLossless","confirm",1) assert(compact.ok)
  local prepared=current.call(p,"deletePrepare","chosen",compact.state.version) assert(prepared.ok)
  local q=prepared.deleteProposal local done=current.call(p,"deleteConfirm",{id=q.id,nonce=q.nonce,requestId=q.requestId},compact.state.version) assert(done.ok)
- assert(records[key].format=="curio-progress-envelope-v11" and records[key].source.format=="curio-progress-envelope-v10")
+ assert(records[key].format=="curio-progress-envelope-v12" and records[key].source.format=="curio-progress-envelope-v11" and records[key].source.source.format=="curio-progress-envelope-v10")
  local n=writes local duplicate=current.call(p,"compactLossless","confirm",done.state.version)
  assert(duplicate.ok and writes==n and current.call(p,"get").ok)
  current.leave(p)
@@ -214,14 +225,14 @@ for i,current in {a,r} do
  one=assert(Codec.record(one,"musicBox","owner-only")) two=assert(Codec.record(two,"pocketWatch","other-secret"))
  local state=Rules.newState(true) state.displayed=1
  local trial={status="active",day=1,customers=0,sales=0}
- records["player_"..owner]=assert(Codec.encode(state,trial,Rules,nil,one,nil))
- records["player_"..other]=assert(Codec.encode(state,trial,Rules,nil,two,nil))
+ records["player_"..owner]=seeded(state,trial,one,nil)
+ records["player_"..other]=seeded(state,trial,two,nil)
  local p=current.join(owner) local q=current.join(other) local n=writes
- local list=current.call(p,"deleteList",nil,0) assert(list.ok and #list.deleteRecords==1 and list.deleteRecords[1].id=="owner-only")
- assert(not current.call(p,"deletePrepare","other-secret",0).ok and writes==n)
- local prepared=current.call(p,"deletePrepare","owner-only",0) assert(prepared.ok)
+ local list=current.call(p,"deleteList",nil,1) assert(list.ok and #list.deleteRecords==1 and list.deleteRecords[1].id=="owner-only")
+ assert(not current.call(p,"deletePrepare","other-secret",1).ok and writes==n)
+ local prepared=current.call(p,"deletePrepare","owner-only",1) assert(prepared.ok)
  local v=prepared.deleteProposal
- assert(not current.call(q,"deleteConfirm",{id=v.id,nonce=v.nonce,requestId=v.requestId},0).ok and writes==n)
+ assert(not current.call(q,"deleteConfirm",{id=v.id,nonce=v.nonce,requestId=v.requestId},1).ok and writes==n)
  local _,_,unchanged=Codec.decode(records["player_"..other],Rules) assert(#unchanged.instances.records==1 and unchanged.instances.records[1].id=="other-secret")
  current.leave(p) current.leave(q)
 end
@@ -233,7 +244,7 @@ for i,current in {a,r} do
   local id=160000+i*10+j local key="player_"..id local l=Codec.freshLedger() l.historyUnknown=false
   l=assert(Codec.record(l,"musicBox","one")) l=assert(Codec.record(l,"pocketWatch","two"))
   local state=Rules.newState(false) state.itemId=item state.displayed=2
-  records[key]=assert(Codec.encode(state,{status="active",day=3,customers=0,sales=0},Rules,nil,l,"story-token"))
+  records[key]=seeded(state,{status="active",day=3,customers=0,sales=0},l,"story-token")
   local p=current.join(id) local before=current.call(p,"get") assert(before.storyPersisted and before.storyToken=="story-token")
   local prep=current.call(p,"deletePrepare","one",before.state.version) assert(prep.ok)
   local q=prep.deleteProposal local done=current.call(p,"deleteConfirm",{id=q.id,nonce=q.nonce,requestId=q.requestId},before.state.version)

@@ -1778,6 +1778,9 @@
       },
       "CurioDeletionEnvelope": {
         "$path": "src/server/CurioDeletionEnvelope.luau"
+      },
+      "CurioIssuedEnvelope": {
+        "$path": "src/server/CurioIssuedEnvelope.luau"
       }
     },
     "ServerScriptService": {

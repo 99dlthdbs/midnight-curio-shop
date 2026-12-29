@@ -168,6 +168,7 @@ jobs:
           lune run tests/CurioLossless.test.luau
           lune run tests/CurioMalformedV10.test.luau
           lune run tests/CurioDeletion.test.luau
+          lune run tests/CurioIssued.test.luau
           lune run tests/CurioDeletionRestoreModel.test.luau
           lune run tests/CurioLinkedSessionAudit.test.luau
           lune run tests/CurioCarry.test.luau
