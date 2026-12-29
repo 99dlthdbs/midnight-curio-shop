@@ -116,4 +116,98 @@ end, [[
  invoke("get") invoke("sell","general")
  assert(not recovering and not waitingExpired and state.version==7)
 ]])
+
+local helpStart = assert(source:find("local helpText\n", 1, true))
+local helpEnd = assert(source:find("\npreview =", helpStart, true))
+for _,item in {"musicBox","pocketWatch"} do
+ for _,day in {1,2,3} do
+  for _,failure in {"lost","conflict","unknown","late"} do
+   local waiting={phase="waiting",itemId=item,day=day,version=10,discovered={mark=false,repair=false},disclosed={mark=false,repair=false}}
+   local inspect={phase="inspect",itemId=item,day=day,version=11,discovered={mark=false,repair=false},disclosed={mark=false,repair=false}}
+   local confirmedTrial={status="active",day=day,customers=1,sales=1}
+   scenario(function(action,count)
+    if count==1 then return {ok=true,state=waiting,trial=confirmedTrial} end
+    if action=="start" then return {ok=true,state=inspect,trial=confirmedTrial,pending={{id="confirmed"}},storyToken="session",message="살펴보세요."} end
+    if failure=="lost" then error("lost response") end
+    if failure=="late" then coroutine.yield() return {ok=true,state={phase="closed",itemId=item,day=day,version=12,discovered={mark=true,repair=false}}} end
+    return {ok=false,trial={status="complete",day=3,customers=3,completedTotal=9},pending={{id="unconfirmed"}},message="마지막 확인 상태예요. 방금 거래 결과는 알 수 없어요. 다시 접속해 확인해 주세요."}
+   end, [[
+    invoke("get") invoke("start")
+    assert(customerStory and trial.day==]]..day..[[ and trial.customers==1)
+    local story=customerStory.text
+    stage.CanvasPosition={X=0,Y=123}
+    showHelp() assert(helpPanel.Visible and helpPanelText.Text:find(story,1,true) and stage.CanvasPosition.Y==123)
+    selectedClue="mark"
+    local request=coroutine.create(function() invoke("answer",{clue="mark",answer="star"}) end)
+    assert(coroutine.resume(request))
+    if ]]..string.format('%q',failure)..[[=="late" then advance(15.1) end
+    assert(recovering and waitingExpired and not helpPanel.Visible and customerStory==nil)
+    assert(trial and trial.day==]]..day..[[ and trial.customers==1, "preserve last confirmed trial")
+    assert(figma.pendingRecords[1].id=="confirmed", "ignore unpaired pending records")
+    assert(state.version==11 and not state.discovered.mark and stage.CanvasPosition.Y==123)
+    assert(not feedback.Visible and not speech.Text:find(story,1,true))
+    local sentinel={} GuiService.SelectedObject=sentinel
+    if ]]..string.format('%q',failure)..[[=="late" then assert(coroutine.resume(request)) end
+    local n=calls() advance(30) invoke("get") invoke("answer",{clue="mark",answer="star"})
+    assert(calls()==n and state.version==11 and not state.discovered.mark and GuiService.SelectedObject==sentinel)
+    assert(not feedback.Visible and not helpPanel.Visible and stage.CanvasPosition.Y==123)
+   ]],source:sub(helpStart,helpEnd-1))
+  end
+ end
+end
+-- A fresh client session reads whichever server snapshot was committed; no old story is reused.
+for _,item in {"musicBox","pocketWatch"} do
+ for _,day in {1,2,3} do
+  for _,committed in {false,true} do
+   local last={phase="inspect",itemId=item,day=day,version=11,discovered={mark=false,repair=false},disclosed={mark=false,repair=false}}
+   local saved=table.clone(last) saved.version=committed and 12 or 11 saved.discovered={mark=committed,repair=false}
+   scenario(function(action,count)
+    if count==1 then return {ok=true,state=last,trial={status="active",day=day,customers=1,sales=1}} end
+    error("unknown mutation result")
+   end, [[
+    invoke("get") invoke("answer",{clue="mark",answer="star"})
+    assert(recovering and waitingExpired and state.version==11 and not state.discovered.mark)
+    local n=calls() advance(30) invoke("get") assert(calls()==n)
+   ]])
+   scenario(function(action)
+    return {ok=true,state=saved,trial={status="active",day=day,customers=1,sales=1},storyToken="new-session"}
+   end, [[
+    invoke("get")
+    assert(not recovering and state.version==]]..(committed and '12' or '11')..[[ and state.discovered.mark==]]..tostring(committed)..[[)
+    assert(trial.day==]]..day..[[ and customerStory==nil and not feedback.Visible)
+   ]])
+  end
+ end
+end
+-- A previously confirmed watch reaction must disappear, not replay, after uncertainty.
+local before={phase="inspect",itemId="pocketWatch",day=3,version=11,discovered={mark=false,repair=false},disclosed={mark=false,repair=false}}
+local after={phase="inspect",itemId="pocketWatch",day=3,version=12,discovered={mark=true,repair=false},disclosed={mark=false,repair=false}}
+scenario(function(action,count)
+ if count==1 then return {ok=true,state=before,trial={status="active",day=3,customers=1,sales=1}} end
+ if count==2 then return {ok=true,state=after,trial={status="active",day=3,customers=1,sales=1},message="발견!"} end
+ error("lost next response")
+end, [[
+ invoke("get") stage.Visible=true
+ invoke("answer",{clue="mark",answer="star"})
+ assert(feedback.Visible and feedbackText.Text:find("별 표시 발견",1,true))
+ invoke("disclose","mark")
+ assert(recovering and waitingExpired and not feedback.Visible and state.version==12)
+ local n=calls() advance(30) invoke("get")
+ assert(calls()==n and not feedback.Visible and state.version==12 and trial.day==3)
+]])
+
+-- The confirmed three-day result stays visible as the last snapshot if restart is uncertain.
+for _,item in {"musicBox","pocketWatch"} do
+ local complete=rules.newState() complete.itemId=item complete.phase="closed" complete.money=0
+ scenario(function(action,count)
+  if action=="get" then return {ok=true,state=complete,trial={status="complete",day=3,customers=2,sales=2,completedTotal=8}} end
+  return {ok=false,message="마지막 확인 상태예요. 방금 거래 결과는 알 수 없어요. 다시 접속해 확인해 주세요."}
+ end, [[
+  trialText=function() return "3일 끝" end
+  invoke("get") assert(trial.completedTotal==8 and speech.Text:find("완료 손님 8명",1,true))
+  invoke("restart") assert(recovering and waitingExpired and trial.completedTotal==8 and state.phase=="closed")
+  local n=calls() advance(30) invoke("get") invoke("restart")
+  assert(calls()==n and trial.completedTotal==8 and state.phase=="closed")
+ ]])
+end
 print("Instance recovery: 12 lost/malformed/conflict/unknown cases, no retries and confirmed response passed")
