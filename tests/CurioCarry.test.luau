@@ -158,6 +158,26 @@ local witnessAfter=a.call(witness,"get")
 assert(witnessAfter.ok and witnessAfter.state.money==witnessBefore.state.money and witnessAfter.state.version==witnessBefore.state.version and #witnessAfter.pending==0 and not witnessAfter.carryActive)
 assert(not a.call(witness,"carryDay",nil,witnessAfter.state.version).ok)
 a.leave(owner) a.leave(witness)
+-- Exhausted quota before the final customer cannot silently skip remaining customers.
+for i,current in {a,r} do
+ for j,item in {"musicBox","pocketWatch"} do
+  for k,shape in {{0,0,2},{1,1,1}} do
+   local id=1150+i*20+j*4+k
+   local ledger=clone(full) ledger.pending.daySales=shape[3]
+   local source=bought(item,"sell")
+   records["player_"..id]=assert(Codec.encode(source,{status="active",day=1,customers=shape[1],sales=shape[2]},Rules,nil,ledger))
+   local p=current.join(id)
+   local before=current.call(p,"get")
+   assert(before.ok and before.trial.sales==2 and not before.canCarry)
+   assert(not current.call(p,"carryDay",nil,0).ok)
+   assert(not current.call(p,"hold",nil,0).ok)
+   assert(not current.call(p,"display",nil,0).ok)
+   assert(not current.call(p,"sell","general",0).ok)
+   assert(records["player_"..id].trade.owned and records["player_"..id].trade.money==650 and records["player_"..id].trade.version==0)
+   current.leave(p)
+  end
+ end
+end
 -- Unknown item ID stays unknown: the current trade is never rewritten or inferred.
 local unknown=bought("musicBox","sell") unknown.itemId=nil
 records.player_998=assert(Codec.encode(unknown,{status="active",day=1,customers=2,sales=2},Rules,nil,full))
