@@ -8,10 +8,11 @@ local function signal()
     return {Connect = function(_, fn) table.insert(callbacks, fn) end, fire = function(_, ...) for _, fn in callbacks do fn(...) end end}
 end
 local function node(kind)
-    local data = {kind=kind, children={}, Activated=signal()}
+    local data = {kind=kind, children={}, Activated=signal(), signals={}}
     local object = {}
     return setmetatable(object, {
         __index = function(_, key)
+            if key == "GetPropertyChangedSignal" then return function(_, name) data.signals[name] = data.signals[name] or signal() return data.signals[name] end end
             if key == "IsA" then return function(_, class) return data.kind == class end end
             if key == "GetChildren" then return function() return table.clone(data.children) end end
             if key == "_add" then return function(_, child) table.insert(data.children, child) end end
@@ -23,10 +24,13 @@ local function node(kind)
         __newindex = function(_, key, value)
             data[key] = value
             if key == "Parent" and value and value._add then value:_add(object) end
+            if data.signals[key] then data.signals[key]:fire() end
         end,
     })
 end
-local gui, change = node("ScreenGui"), signal()
+local gui, stage, change = node("ScreenGui"), node("ScrollingFrame"), signal()
+stage.Size = {X={Scale=1,Offset=0},Y={Scale=1,Offset=-58}}
+stage.Visible, stage.ClipsDescendants, stage.CanvasPosition = true, false, {X=0,Y=25}
 local viewport = {AbsoluteSize={X=677,Y=316}, GetPropertyChangedSignal=function() return change end}
 local events, remote = {}, {OnClientEvent=signal()}
 function remote:FireServer(...) table.insert(events, {...}) end
@@ -38,26 +42,37 @@ end}
 local vector = setmetatable({}, {__index=function() return 1 end})
 local env = {
     task={spawn=function(fn) fn() end}, ReplicatedStorage={WaitForChild=function() return remote end},
-    Instance={new=node}, gui=gui, viewportMeasure=viewport,
+    Instance={new=node}, gui=gui, stage=stage, viewportMeasure=viewport,
     palette={cream=1,ink=2,muted=3}, state={version=7}, musicModel=model, watchModel=model,
     Vector2={new=function(x,y) return {X=x,Y=y} end},
     Vector3={new=function() return vector end}, CFrame={lookAt=function() return {} end},
     UDim={new=function(x,y) return {x=x,y=y} end},
-    UDim2={new=function(xs,xo,ys,yo) return {xs=xs,xo=xo,ys=ys,yo=yo} end, fromOffset=function(x,y) return {xs=0,xo=x,ys=0,yo=y} end},
+    UDim2={new=function(xs,xo,ys,yo) return {xs=xs,xo=xo,ys=ys,yo=yo,X={Scale=xs,Offset=xo},Y={Scale=ys,Offset=yo}} end, fromOffset=function(x,y) return {xs=0,xo=x,ys=0,yo=y,X={Scale=0,Offset=x},Y={Scale=0,Offset=y}} end},
 }
 setmetatable(vector, {__index=function() return 1 end, __mul=function() return 1 end})
 luau.load(source:sub(marker), {environment=env})()
 local panel, open = gui:FindFirstChild("ExhibitionPanel"), gui:FindFirstChild("ExhibitionOpen")
 assert(panel and open and not panel.Visible)
 local show, hide = panel:FindFirstChild("Share"), panel:FindFirstChild("Hide")
-assert(show and hide)
+assert(show and hide and show.Size.yo == 44 and hide.Size.yo == 44)
+-- The existing opener is 30px high; actual accessibility remains a QA item.
+assert(open.Size.yo == 30)
 open.Activated:fire() assert(panel.Visible and events[#events][1] == "view")
+assert(stage.Size.X.Offset == -220 and stage.ClipsDescendants and panel.Position.xo == -12)
+assert(stage.CanvasPosition.Y == 25) -- the split does not reset trade scroll
+stage.Size = env.UDim2.new(1, 0, 1, -82) -- a header reflow cannot erase the reserved pane
+assert(stage.Size.X.Offset == -220 and stage.Size.Y.Offset == -82)
+stage.Visible = false
+assert(stage.Size.X.Offset == 0 and not stage.ClipsDescendants)
+stage.Visible = true
+assert(stage.Size.X.Offset == -220 and stage.ClipsDescendants)
 show.Activated:fire() assert(events[#events][1] == "show" and events[#events][2] == 7)
 hide.Activated:fire() assert(events[#events][1] == "hide")
 remote.OnClientEvent:fire({{name="A",item="musicBox"},{name="B",item="pocketWatch"}}, true)
 local list
 for _, child in panel:GetChildren() do if child:IsA("ScrollingFrame") then list = child end end
-assert(list and list.CanvasSize.yo == 128)
+assert(list and list.CanvasSize.yo == 128 and list.Position.yo == 80)
+assert(panel.Size.yo + list.Size.yo == 72) -- one 60px item row fits
 local count = 0
 for _, row in list:GetChildren() do
     if row:IsA("Frame") then
@@ -66,8 +81,18 @@ for _, row in list:GetChildren() do
     end
 end
 assert(count == 2)
+viewport.AbsoluteSize = {X=565,Y=338} change:fire()
+assert(stage.Size.X.Offset == -220 and panel.Position.xo == -12)
+assert(565 + stage.Size.X.Offset + 8 == 565 + panel.Position.xo - panel.Size.xo)
+viewport.AbsoluteSize = {X=677,Y=338} change:fire()
+assert(677 + stage.Size.X.Offset + 8 == 677 + panel.Position.xo - panel.Size.xo)
+assert(list.CanvasSize.yo == 128 and stage.CanvasPosition.Y == 25)
 viewport.AbsoluteSize = {X=1200,Y=800} change:fire()
-assert(list.CanvasSize.yo == 168)
+assert(list.CanvasSize.yo == 168 and stage.Size.X.Offset == 0 and not stage.ClipsDescendants)
 remote.OnClientEvent:fire({}, false) assert(list.CanvasSize.yo == 0)
-open.Activated:fire() assert(not panel.Visible)
+open.Activated:fire() assert(not panel.Visible and stage.Size.X.Offset == 0 and stage.Size.Y.Offset == -82)
+viewport.AbsoluteSize = {X=565,Y=338} change:fire()
+stage.Size, stage.ClipsDescendants = env.UDim2.new(0.8, -4, 1, -82), true
+open.Activated:fire() assert(stage.Size.X.Scale == 1 and stage.Size.X.Offset == -220)
+open.Activated:fire() assert(stage.Size.X.Scale == 0.8 and stage.Size.X.Offset == -4 and stage.ClipsDescendants)
 print("Exhibition panel controls, two item rows, resize and clear passed with UI doubles")
