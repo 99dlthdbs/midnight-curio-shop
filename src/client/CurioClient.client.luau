@@ -3118,19 +3118,6 @@ task.spawn(function()
     panel.Visible = false
     panel.ZIndex = 30
     panel.Parent = gui
-    -- Keep the item list clear of the mobile jump control in landscape.
-    local function reflowExhibition()
-        local size = viewportMeasure.AbsoluteSize
-        if size.X <= 800 and size.Y <= 500 then
-            panel.AnchorPoint = Vector2.new(0.5, 0)
-            panel.Position = UDim2.new(0.5, 0, 0, 70)
-        else
-            panel.AnchorPoint = Vector2.new(1, 0)
-            panel.Position = UDim2.new(1, -12, 0, 70)
-        end
-    end
-    reflowExhibition()
-    viewportMeasure:GetPropertyChangedSignal("AbsoluteSize"):Connect(reflowExhibition)
     local function control(name, text, position, size)
         local button = Instance.new("TextButton")
         button.Name, button.Text = name, text
@@ -3158,6 +3145,31 @@ task.spawn(function()
     list.CanvasSize, list.Parent = UDim2.fromOffset(0, 0), panel
     local layout = Instance.new("UIListLayout")
     layout.Padding, layout.Parent = UDim.new(0, 4), list
+    -- A smaller right-shifted panel leaves more of the center visible.
+    local function reflowExhibition()
+        local size = viewportMeasure.AbsoluteSize
+        local compact = size.X >= 500 and size.X <= 800 and size.Y <= 500
+        local landscape = size.X <= 800 and size.Y <= 500
+        panel.AnchorPoint = landscape and Vector2.new(0.5, 0) or Vector2.new(1, 0)
+        panel.Position = landscape and UDim2.new(0.5, compact and 50 or 0, 0, 70) or UDim2.new(1, -12, 0, 70)
+        panel.Size = compact and UDim2.fromOffset(200, 160) or UDim2.fromOffset(240, 220)
+        local count = 0
+        for _, row in list:GetChildren() do
+            if row:IsA("Frame") then
+                count += 1
+                row.Size = UDim2.new(1, -5, 0, compact and 60 or 80)
+                local view, label = row:FindFirstChild("ItemView"), row:FindFirstChild("ItemLabel")
+                if view then view.Size = UDim2.fromOffset(compact and 56 or 74, compact and 56 or 74) end
+                if label then
+                    local left = compact and 60 or 78
+                    label.Position, label.Size = UDim2.fromOffset(left, 0), UDim2.new(1, -left, 1, 0)
+                end
+            end
+        end
+        list.CanvasSize = UDim2.fromOffset(0, count * (compact and 64 or 84))
+    end
+    reflowExhibition()
+    viewportMeasure:GetPropertyChangedSignal("AbsoluteSize"):Connect(reflowExhibition)
     open.Activated:Connect(function()
         panel.Visible = not panel.Visible
         if panel.Visible then exhibition:FireServer("view") end
@@ -3172,12 +3184,14 @@ task.spawn(function()
             row.Size, row.BackgroundTransparency, row.ZIndex = UDim2.new(1, -5, 0, 80), 1, 31
             row.Parent = list
             local label = Instance.new("TextLabel")
+            label.Name = "ItemLabel"
             label.Position, label.Size = UDim2.fromOffset(78, 0), UDim2.new(1, -78, 1, 0)
             label.BackgroundTransparency, label.ZIndex = 1, 32
             label.TextColor3, label.TextSize, label.TextWrapped = palette.ink, 15, true
             label.Text = entry.name .. ": " .. (entry.item == "pocketWatch" and "회중시계" or "오르골")
             label.Parent = row
             local view = Instance.new("ViewportFrame")
+            view.Name = "ItemView"
             view.Size, view.BackgroundTransparency, view.ZIndex = UDim2.fromOffset(74, 74), 1, 32
             view.Parent = row
             local item = (entry.item == "pocketWatch" and watchModel or musicModel):Clone()
@@ -3188,7 +3202,7 @@ task.spawn(function()
             camera.CFrame = CFrame.lookAt(box.Position + Vector3.new(0, 4.5, 7).Unit * 6.3, box.Position)
             view.CurrentCamera = camera
         end
-        list.CanvasSize = UDim2.fromOffset(0, #items * 84)
+        reflowExhibition()
     end)
     status.Text = "내 전시 비공개"
 end)

@@ -4,20 +4,28 @@ local source = fs.readFile("src/client/CurioClient.client.luau")
 local start = assert(source:find("    local function reflowExhibition()", 1, true))
 local stop = assert(source:find("    reflowExhibition()", start, true))
 local panel, viewportMeasure = {}, {AbsoluteSize = {X = 677, Y = 316}}
-local env = {panel = panel, viewportMeasure = viewportMeasure,
+local view, label = {}, {}
+local row = {IsA = function(_, kind) return kind == "Frame" end, FindFirstChild = function(_, name) return name == "ItemView" and view or label end}
+local list = {GetChildren = function() return {row, row} end}
+local env = {panel = panel, list = list, viewportMeasure = viewportMeasure,
     Vector2 = {new = function(x,y) return {X=x, Y=y} end},
-    UDim2 = {new = function(xs,xo,ys,yo) return {xs=xs,xo=xo,ys=ys,yo=yo} end}}
+    UDim2 = {new = function(xs,xo,ys,yo) return {xs=xs,xo=xo,ys=ys,yo=yo} end,
+        fromOffset = function(x,y) return {xs=0,xo=x,ys=0,yo=y} end}}
 local reflow = luau.load(source:sub(start, stop-1) .. "\nreturn reflowExhibition", {environment=env})()
 local function bounds(width,height)
     viewportMeasure.AbsoluteSize = {X=width,Y=height} reflow()
-    local right = panel.Position.xs * width + panel.Position.xo + (1-panel.AnchorPoint.X)*240
-    return right-240, right
+    local right = panel.Position.xs * width + panel.Position.xo + (1-panel.AnchorPoint.X)*panel.Size.xo
+    return right-panel.Size.xo, right
 end
 local left, right = bounds(677,316)
-assert(left == 218.5 and right == 458.5) -- observed jump begins near x=553
-assert(right < 553 and left > 132) -- observed joystick ends near x=132
+assert(left == 288.5 and right == 488.5 and panel.Size.xo == 200 and panel.Size.yo == 160)
+assert(right < 553 and left > 132) -- previously observed controls, not a new engine measurement
+assert(row.Size.yo == 60 and view.Size.xo == 56 and label.Position.xo == 60 and list.CanvasSize.yo == 128)
 left, right = bounds(565,260)
-assert(left == 162.5 and right == 402.5)
+assert(left == 232.5 and right == 432.5 and panel.Size.yo == 160)
 left, right = bounds(1200,800)
-assert(left == 948 and right == 1188)
-print("Exhibition layout: compact landscape and desktop positions passed")
+assert(left == 948 and right == 1188 and panel.Size.yo == 220)
+assert(row.Size.yo == 80 and view.Size.xo == 74 and label.Position.xo == 78 and list.CanvasSize.yo == 168)
+left, right = bounds(400,300)
+assert(left == 80 and right == 320 and panel.Size.yo == 220) -- untouched smaller viewport
+print("Exhibition panel layout: compact, rows, scrolling extent, resize and desktop passed")
