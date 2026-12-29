@@ -122,6 +122,7 @@ jobs:
           lune run tests/CurioArrival.test.luau
           lune run tests/CurioPromptBinding.test.luau
           lune run tests/CurioClientCompile.test.luau
+          lune run tests/CurioExhibitionPanel.test.luau
           lune run tests/CurioExhibitionLayout.test.luau
           lune run tests/CurioExhibition.test.luau
           lune run tests/CurioThreeDayExhibition.test.luau src/server/CurioThreeDayServer.server.luau
