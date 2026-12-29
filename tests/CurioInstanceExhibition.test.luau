@@ -142,4 +142,22 @@ assert(out.exhibition.instances.future.keep and out.exhibition.instances.records
 local corrupt=clone(out) corrupt.exhibition.instances.records[2].id=corrupt.exhibition.instances.records[1].id assert(not InstanceCodec.decode(corrupt,Rules))
 records.player_8=sell("musicBox") records.player_8.itemId=nil
 local idless=a.join(8) assert(a.call(idless,"display",nil,0).ok and #records.player_8.exhibition.instances.records==0) a.leave(idless)
+-- Progress and sale quotas survive the same-key v4 transition in both directions.
+local trial={status="active",day=1,customers=2,sales=1}
+records.player_20=assert(InstanceCodec.encode(sell("musicBox"),trial,Rules,nil,InstanceCodec.freshLedger()))
+local progressOwner=a.join(20)
+local displayed=a.call(progressOwner,"display",nil,0)
+assert(displayed.ok and displayed.trial.day==1 and displayed.trial.customers==3 and displayed.trial.sales==1)
+a.leave(progressOwner) progressOwner=r.join(20)
+local advanced=r.call(progressOwner,"next",nil,1)
+assert(advanced.ok and advanced.trial.day==2 and advanced.trial.customers==0 and advanced.trial.sales==0 and #records.player_20.exhibition.instances.records==1)
+r.leave(progressOwner)
+records.player_21=assert(InstanceCodec.encode(sell("pocketWatch"),trial,Rules,nil,InstanceCodec.freshLedger()))
+progressOwner=r.join(21)
+local sold=r.call(progressOwner,"sell","general",0)
+assert(sold.ok and sold.trial.sales==2 and sold.trial.customers==3 and #records.player_21.exhibition.instances.records==0)
+r.leave(progressOwner) progressOwner=a.join(21)
+advanced=a.call(progressOwner,"next",nil,1)
+assert(advanced.ok and advanced.trial.day==2 and advanced.trial.sales==0 and #records.player_21.exhibition.instances.records==0)
+a.leave(progressOwner)
 print("Instance records, counts, v4 fencing, consent, cap, races and recovery passed")
