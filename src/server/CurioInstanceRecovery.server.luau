@@ -5,7 +5,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Rules = require(ReplicatedStorage:WaitForChild("CurioPendingRules"))
-local Envelope = require(ReplicatedStorage:WaitForChild("CurioCarryEnvelope"))
+local Envelope = require(ReplicatedStorage:WaitForChild("CurioEarlyCloseEnvelope"))
 local PendingActions = require(ReplicatedStorage:WaitForChild("CurioPendingActions"))
 local RecoveryProgress = require(ReplicatedStorage:WaitForChild("CurioRecoveryProgress"))
 local store
@@ -87,7 +87,15 @@ local function publicTrial(session)
         trial.sales += session.exhibitionLedger.pending.daySales
     end
     local carry = session.exhibitionLedger and session.exhibitionLedger.pending.currentCarry
-    if trial and carry and carry.final then trial.status, trial.customers = "complete", 3 end
+    if trial and carry and carry.final then trial.status = "complete" end
+    local log = session.exhibitionLedger and session.exhibitionLedger.pending.earlyCloseLog
+    if trial and trial.status == "complete" and log and not log.previousUnknown then
+        local total = (trial.day - 1) * 3 + trial.customers
+        for _, entry in ipairs(log.entries) do
+            if entry.cycle == log.cycle and entry.day < trial.day then total -= entry.skipped end
+        end
+        trial.completedTotal = total
+    end
     return trial
 end
 
@@ -95,7 +103,7 @@ local function canCarry(session)
     local state, trial, ledger = session.state, session.trial, session.exhibitionLedger
     if not state or not ledger or not ledger.pending or ledger.pending.currentCarry or trial.status ~= "active"
         or (state.phase ~= "night" and state.phase ~= "sell") or not state.owned
-        or trial.customers ~= 2 or type(trial.sales) ~= "number"
+        or type(trial.customers) ~= "number" or trial.customers < 0 or trial.customers > 2 or type(trial.sales) ~= "number"
         or trial.sales + ledger.pending.daySales ~= 2 then return false end
     return #ledger.pending.records >= Envelope.capacity and #ledger.instances.records >= Envelope.limit
 end
@@ -217,7 +225,7 @@ remote.OnServerInvoke = function(player, action, value, expectedVersion)
 		return {ok = false, state = copy(session.state), pending = copy(session.exhibitionLedger.pending.records), canCarry = canCarry(session), carryFinal = carryFinal(session), carryActive = carryActive(session), trial = publicTrial(session), message = "지금은 다시 시작할 수 없어요."}
 	end
 	local currentCarry = session.exhibitionLedger.pending.currentCarry
-	if action == "carryDay" and (value ~= nil or not canCarry(session)) then
+	if action == "carryDay" and (value ~= "confirm-close" or not canCarry(session)) then
 		return {ok=false, state=copy(session.state), pending=copy(session.exhibitionLedger.pending.records), canCarry=canCarry(session), carryFinal=carryFinal(session), carryActive=carryActive(session), trial=publicTrial(session), message="지금은 다음 날로 넘길 수 없어요."}
 	end
 	if currentCarry and not currentCarry.final and action ~= "observe" and action ~= "store" and action ~= "sell" and action ~= "display" then
@@ -234,7 +242,9 @@ remote.OnServerInvoke = function(player, action, value, expectedVersion)
 	local nextState, trial, ledger, message
 	if action == "carryDay" then
 		nextState, trial, ledger = copy(session.state), copy(session.trial), copy(session.exhibitionLedger)
-		ledger.pending.currentCarry = {version=1, sourceDay=trial.day, final=trial.day == 3}
+		table.insert(ledger.pending.earlyCloseLog.entries, {cycle=ledger.pending.earlyCloseLog.cycle,
+            day=trial.day, completed=trial.customers, skipped=3-trial.customers})
+        ledger.pending.currentCarry = {version=1, sourceDay=trial.day, final=trial.day == 3}
 		if trial.day == 3 then
 			message = "3일이 끝났어요. 다시 시작한 뒤 이 물건을 처리해요."
 		else
@@ -248,6 +258,8 @@ remote.OnServerInvoke = function(player, action, value, expectedVersion)
 		trial.status, trial.day, trial.customers, trial.sales = "active", 1, 0, 0
 		ledger.pending.daySales = 0
 		ledger.pending.currentCarry.final = false
+        ledger.pending.earlyCloseLog.cycle += 1
+        ledger.pending.earlyCloseLog.previousUnknown = false
 		for _, record in ipairs(ledger.pending.records) do record.ready = true end
 		message = "다시 시작했어요. 먼저 이 물건을 처리해요."
 	elseif isPending then
@@ -304,6 +316,10 @@ remote.OnServerInvoke = function(player, action, value, expectedVersion)
     end
 	if not ledger then session.busy = false; session.error = "전시 기록을 확인할 수 없어요. 다시 접속해 주세요."; if session.sharing then session.sharing = false; publishExhibitions() end; return {ok = false, message = session.error} end
     if (action == "next" or action == "restart") and session.state.result == "held" then nextState.pendingHoldId = nil end
+    if action == "restart" then
+        ledger.pending.earlyCloseLog.cycle += 1
+        ledger.pending.earlyCloseLog.previousUnknown = false
+    end
     if action == "restart" or (action == "next" and (trial.day ~= session.trial.day or (session.trial.status == "legacy" and trial.status == "active"))) then
         ledger.pending.daySales = 0
         for _, record in ipairs(ledger.pending.records) do record.ready = true end

@@ -9,6 +9,7 @@ local instance = luau.load(fs.readFile("src/server/CurioInstanceEnvelope.luau"),
 local PendingActions = require("../src/server/CurioPendingActions")
 local pendingCodec = luau.load(fs.readFile("src/server/CurioPendingEnvelope.luau"), {environment={game={GetService=function() return {WaitForChild=function() return "instance" end} end},require=function() return instance end}})()
 local carryCodec = luau.load(fs.readFile("src/server/CurioCarryEnvelope.luau"), {environment={game={GetService=function() return {WaitForChild=function() return "pending" end} end},require=function() return pendingCodec end}})()
+local earlyCodec = luau.load(fs.readFile("src/server/CurioEarlyCloseEnvelope.luau"), {environment={game={GetService=function() return {WaitForChild=function() return "carry" end} end},require=function() return carryCodec end}})()
 local source, phase = fs.readFile(process.args[1]), process.args[2]
 assert(not source:find("DataStoreService", 1, true) and not source:find("GetAsync", 1, true) and not source:find("UpdateAsync", 1, true))
 local function boot(studio)
@@ -16,7 +17,7 @@ local function boot(studio)
  local messages = {}
  local players={PlayerAdded={Connect=function(_, f) added=f end},PlayerRemoving={Connect=function() end},GetPlayers=function() return {} end}
  local services={Players=players,RunService={IsStudio=function() return studio end},ReplicatedStorage={WaitForChild=function(_, n) return n end},HttpService={GenerateGUID=function() return "token" end}}
- local env={game={GetService=function(_, n) assert(services[n], "unexpected service "..n) return services[n] end},workspace={},require=function(n) return n=="CurioCarryEnvelope" and carryCodec or (n=="CurioPendingEnvelope" and pendingCodec) or (n=="CurioPendingActions" and PendingActions) or (n=="CurioInstanceEnvelope" and instance) or (n=="CurioPersistentEnvelope" and persistent or (n=="CurioProgressEnvelope" and base or (n=="CurioRecoveryProgress" and recovery or rules))) end,os={clock=function() now+=3 return now end},task={spawn=function(f,...) f(...) end},Instance={new=function(k)
+ local env={game={GetService=function(_, n) assert(services[n], "unexpected service "..n) return services[n] end},workspace={},require=function(n) return n=="CurioEarlyCloseEnvelope" and earlyCodec or n=="CurioCarryEnvelope" and carryCodec or (n=="CurioPendingEnvelope" and pendingCodec) or (n=="CurioPendingActions" and PendingActions) or (n=="CurioInstanceEnvelope" and instance) or (n=="CurioPersistentEnvelope" and persistent or (n=="CurioProgressEnvelope" and base or (n=="CurioRecoveryProgress" and recovery or rules))) end,os={clock=function() now+=3 return now end},task={spawn=function(f,...) f(...) end},Instance={new=function(k)
   if k=="RemoteFunction" then remote={} return remote end
   return {OnServerEvent={Connect=function(_,f) handler=f end},FireClient=function(_,p,items,own,unknown,mine) messages[p]={mine=mine} end}
  end}}
@@ -24,15 +25,17 @@ local function boot(studio)
  if not studio then assert(not remote and not handler) return end
  local playersList={{UserId=1,DisplayName="A"},{UserId=2,DisplayName="B"}}
  local day=tonumber(process.args[3])
+ local customers=tonumber(process.args[4])
  for _,p in playersList do
   added(p)
   local state=remote.OnServerInvoke(p,"get")
   assert(state.ok and state.canCarry and state.state.phase==phase and state.state.owned and state.trial.sales==2 and #state.pending==40)
   assert(state.state.itemId==(p.UserId==1 and "musicBox" or "pocketWatch"))
-  local carried=remote.OnServerInvoke(p,"carryDay",nil,state.state.version)
+  assert(not remote.OnServerInvoke(p,"carryDay",nil,state.state.version).ok)
+  local carried=remote.OnServerInvoke(p,"carryDay","confirm-close",state.state.version)
   assert(carried.ok and carried.state.owned and carried.state.money==650 and carried.state.phase==phase and carried.carryActive and #carried.pending==40)
   if day==3 then
-   assert(carried.carryFinal and carried.trial.status=="complete" and carried.trial.customers==3)
+   assert(carried.carryFinal and carried.trial.status=="complete" and carried.trial.customers==customers and carried.trial.completedTotal==6+customers)
    carried=remote.OnServerInvoke(p,"restart",nil,carried.state.version)
    assert(carried.ok and carried.state.owned and not carried.carryFinal and carried.trial.day==1)
   else

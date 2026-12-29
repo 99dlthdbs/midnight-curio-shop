@@ -13,7 +13,7 @@ local function valid(carry, trade, trial, pending)
         or (trade.phase ~= "night" and trade.phase ~= "sell") or not trade.owned
         or trial.status ~= "active" then return false end
     if carry.final then
-        return carry.sourceDay == 3 and trial.day == 3 and trial.customers == 2
+        return carry.sourceDay == 3 and trial.day == 3 and type(trial.customers) == "number" and trial.customers >= 0 and trial.customers <= 2
             and type(trial.sales) == "number" and trial.sales + pending.daySales == 2
     end
     local nextDay = carry.sourceDay == 3 and 1 or carry.sourceDay + 1
