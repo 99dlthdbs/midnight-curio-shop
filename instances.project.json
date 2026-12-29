@@ -1769,6 +1769,9 @@
       },
       "CurioStoryEnvelope": {
         "$path": "src/server/CurioStoryEnvelope.luau"
+      },
+      "CurioLosslessEnvelope": {
+        "$path": "src/server/CurioLosslessEnvelope.luau"
       }
     },
     "ServerScriptService": {

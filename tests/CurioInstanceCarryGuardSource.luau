@@ -12,6 +12,7 @@ local carryCodec = luau.load(fs.readFile("src/server/CurioCarryEnvelope.luau"), 
 local earlyCodec = luau.load(fs.readFile("src/server/CurioEarlyCloseEnvelope.luau"), {environment={game={GetService=function() return {WaitForChild=function() return "carry" end} end},require=function() return carryCodec end}})()
 local retainedCodec = luau.load(fs.readFile("src/server/CurioRetainedEnvelope.luau"), {environment={game={GetService=function() return {WaitForChild=function() return "early" end} end},require=function() return earlyCodec end}})()
 local storyCodec = luau.load(fs.readFile("src/server/CurioStoryEnvelope.luau"), {environment={game={GetService=function() return {WaitForChild=function() return "retained" end} end},require=function() return retainedCodec end}})()
+local losslessCodec = luau.load(fs.readFile("src/server/CurioLosslessEnvelope.luau"), {environment={game={GetService=function() return {WaitForChild=function() return "story" end} end},require=function() return storyCodec end}})()
 local source, phase = fs.readFile(process.args[1]), process.args[2]
 assert(not source:find("DataStoreService", 1, true) and not source:find("GetAsync", 1, true) and not source:find("UpdateAsync", 1, true))
 local function boot(studio)
@@ -19,7 +20,7 @@ local function boot(studio)
  local messages = {}
  local players={PlayerAdded={Connect=function(_, f) added=f end},PlayerRemoving={Connect=function() end},GetPlayers=function() return {} end}
  local services={Players=players,RunService={IsStudio=function() return studio end},ReplicatedStorage={WaitForChild=function(_, n) return n end},HttpService={GenerateGUID=function() return "token" end}}
- local env={game={GetService=function(_, n) assert(services[n], "unexpected service "..n) return services[n] end},workspace={},require=function(n) return n=="CurioStoryEnvelope" and storyCodec or n=="CurioRetainedEnvelope" and retainedCodec or n=="CurioEarlyCloseEnvelope" and earlyCodec or n=="CurioCarryEnvelope" and carryCodec or (n=="CurioPendingEnvelope" and pendingCodec) or (n=="CurioPendingActions" and PendingActions) or (n=="CurioInstanceEnvelope" and instance) or (n=="CurioPersistentEnvelope" and persistent or (n=="CurioProgressEnvelope" and base or (n=="CurioRecoveryProgress" and recovery or rules))) end,os={clock=function() now+=3 return now end},task={spawn=function(f,...) f(...) end},Instance={new=function(k)
+ local env={game={GetService=function(_, n) assert(services[n], "unexpected service "..n) return services[n] end},workspace={},require=function(n) return n=="CurioLosslessEnvelope" and losslessCodec or n=="CurioStoryEnvelope" and storyCodec or n=="CurioRetainedEnvelope" and retainedCodec or n=="CurioEarlyCloseEnvelope" and earlyCodec or n=="CurioCarryEnvelope" and carryCodec or (n=="CurioPendingEnvelope" and pendingCodec) or (n=="CurioPendingActions" and PendingActions) or (n=="CurioInstanceEnvelope" and instance) or (n=="CurioPersistentEnvelope" and persistent or (n=="CurioProgressEnvelope" and base or (n=="CurioRecoveryProgress" and recovery or rules))) end,os={clock=function() now+=3 return now end},task={spawn=function(f,...) f(...) end},Instance={new=function(k)
   if k=="RemoteFunction" then remote={} return remote end
   return {OnServerEvent={Connect=function(_,f) handler=f end},FireClient=function(_,p,items,own,unknown,mine) messages[p]={mine=mine} end}
  end}}
@@ -33,6 +34,7 @@ local function boot(studio)
   local state=remote.OnServerInvoke(p,"get")
   assert(state.ok and state.canCarry and state.state.phase==phase and state.state.owned and state.trial.sales==2 and #state.pending==40)
   assert(state.state.itemId==(p.UserId==1 and "musicBox" or "pocketWatch"))
+  assert(not remote.OnServerInvoke(p,"compactLossless","confirm",state.state.version).ok, "Studio fixture must not claim persisted compaction")
   assert(not remote.OnServerInvoke(p,"carryDay",nil,state.state.version).ok)
   local carried=remote.OnServerInvoke(p,"carryDay","confirm-close",state.state.version)
   assert(carried.ok and carried.state.owned and carried.state.money==650 and carried.state.phase==phase and carried.carryActive and #carried.pending==40)
