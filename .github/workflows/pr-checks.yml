@@ -97,6 +97,10 @@ jobs:
           for scenario in cap-music cap-watch unknown-music unknown-watch; do
             python3 scripts/build-studio-guard.py "$RUNNER_TEMP/guard-recovery-$scenario.rbxlx" "$scenario" --server recovery
           done
+          for server in active recovery; do
+            python3 scripts/build-studio-guard.py "$RUNNER_TEMP/guard-$server-result-music.rbxlx" result-music --server "$server" --displayed one
+            python3 scripts/build-studio-guard.py "$RUNNER_TEMP/guard-$server-result-watch.rbxlx" result-watch --server "$server" --displayed unknown
+          done
           python3 scripts/build-studio-guard.py "$RUNNER_TEMP/guard-display-unknown.rbxlx" unknown-watch --displayed unknown
           python3 scripts/build-studio-guard.py "$RUNNER_TEMP/guard-display-max.rbxlx" cap-music --displayed max
       - name: Build isolated two-player Studio fixture
@@ -105,6 +109,20 @@ jobs:
           python3 scripts/build-exhibition-studio-guard.py "$RUNNER_TEMP/exhibition-recovery-guard.rbxlx" --server recovery
           python3 scripts/build-exhibition-studio-guard.py "$RUNNER_TEMP/exhibition-inspect.rbxlx" --inspection
           python3 scripts/build-exhibition-studio-guard.py "$RUNNER_TEMP/exhibition-inspect-recovery.rbxlx" --inspection --server recovery
+      - name: Build review-only persistent exhibition candidates
+        run: |
+          sh scripts/build-persistent-place.sh active "$RUNNER_TEMP/persistent-active.rbxlx"
+          sh scripts/build-persistent-place.sh recovery "$RUNNER_TEMP/persistent-recovery.rbxlx"
+          python3 scripts/build-persistent-studio-guard.py "$RUNNER_TEMP/persistent-guard.rbxlx"
+          python3 scripts/build-persistent-studio-guard.py "$RUNNER_TEMP/persistent-inspection.rbxlx" --inspection
+          python3 scripts/build-persistent-studio-guard.py "$RUNNER_TEMP/persistent-recovery-guard.rbxlx" --server recovery
+          python3 scripts/build-persistent-studio-guard.py "$RUNNER_TEMP/persistent-recovery-inspection.rbxlx" --server recovery --inspection
+      - name: Build review-only instance exhibition guards
+        run: |
+          python3 scripts/build-instance-studio-guard.py "$RUNNER_TEMP/instance-active.rbxlx"
+          python3 scripts/build-instance-studio-guard.py "$RUNNER_TEMP/instance-recovery.rbxlx" --server recovery
+          python3 scripts/build-instance-studio-guard.py "$RUNNER_TEMP/instance-active-inspection.rbxlx" --inspection
+          python3 scripts/build-instance-studio-guard.py "$RUNNER_TEMP/instance-recovery-inspection.rbxlx" --server recovery --inspection
       - name: Verify serialized and decoded lighting
         run: |
           python3 tests/LightingXml.test.py "$RUNNER_TEMP/midnight-curio.rbxlx"
@@ -116,8 +134,13 @@ jobs:
         run: |
           lune run tests/CurioRules.test.luau
           lune run tests/CurioProgressEnvelope.test.luau
+          lune run tests/CurioPersistentExhibition.test.luau
+          lune run tests/CurioInstanceExhibition.test.luau
+          lune run tests/CurioInstanceClientCompile.test.luau
           lune run tests/CurioThreeDayServer.test.luau
           lune run tests/CurioThreeDayRecovery.test.luau
+          lune run tests/CurioCompletedSummary.test.luau
+          lune run tests/CurioCompletedSummary.test.luau src/client/CurioInstanceClient.client.luau
           lune run tests/CurioQuotaPresentation.test.luau
           lune run tests/CurioQuotaBanner.test.luau
           lune run tests/CurioThreeDayPinnedRecovery.test.luau
@@ -132,6 +155,7 @@ jobs:
           lune run tests/CurioServer.mock.test.luau
           lune run tests/CurioMixedVersion.test.luau
           lune run tests/CurioClientRecovery.test.luau
+          lune run tests/CurioClientRecovery.test.luau src/client/CurioInstanceClient.client.luau
           lune run tests/CurioDiscoverySummary.test.luau
           lune run tests/CurioCompactClueActions.test.luau
           lune run tests/CurioHelpScroll.test.luau

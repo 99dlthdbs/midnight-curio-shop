@@ -2761,6 +2761,12 @@ local function startRecovery(requestScrollRevision, requestView)
 	end
 	recovering = true
 end
+-- Only a confirmed completed snapshot can describe what survives a restart.
+function figma.completedSummary(snapshot, progress)
+	if not snapshot or snapshot.phase ~= "closed" or not progress or progress.status ~= "complete" or type(snapshot.money) ~= "number" then return nil end
+	local display = type(snapshot.displayed) == "number" and ("전시 " .. tostring(snapshot.displayed)) or "전시 확인 안 됨"
+	return "3일 끝 · 손님 9명\n다시 시작해도 유지\n잔액 " .. tostring(snapshot.money) .. "코인 · " .. display
+end
 invoke = function(action, value)
 	if waitingExpired or pending or (recovering and action ~= "get") then return end
 	if figma then figma.hintNumber = (figma.hintNumber or 0) + 1 end
@@ -2925,6 +2931,10 @@ invoke = function(action, value)
 	end
 	if result.ok and state and state.phase == "closed" and trial and (not samePhase or Rules.saleSummary(state)) then
 		speech.Text ..= "\n" .. trialText()
+	end
+	if result.ok then
+		local summary = figma.completedSummary(state, trial)
+		if summary then speech.Text = summary end
 	end
 	if changedNightContext and action ~= "get" then
 		local item = state.itemId == "pocketWatch" and "오래된 회중시계를" or "오르골을"
@@ -3257,7 +3267,7 @@ task.spawn(function()
     local status = Instance.new("TextLabel")
     status.Position, status.Size = UDim2.fromOffset(8, 56), UDim2.new(1, -16, 0, 20)
     status.BackgroundTransparency, status.TextColor3 = 1, palette.ink
-    status.TextSize, status.ZIndex, status.Parent = 14, 31, panel
+    status.TextSize, status.TextScaled, status.ZIndex, status.Parent = 12, true, 31, panel
     local list = Instance.new("ScrollingFrame")
     list.Position, list.Size = UDim2.fromOffset(8, 80), UDim2.new(1, -16, 1, -88)
     list.BackgroundTransparency, list.ScrollBarThickness, list.ZIndex = 1, 5, 31
@@ -3359,10 +3369,20 @@ task.spawn(function()
     end)
     show.Activated:Connect(function() exhibition:FireServer("show", state and state.version) end)
     hide.Activated:Connect(function() exhibition:FireServer("hide") end)
-    exhibition.OnClientEvent:Connect(function(items, sharing)
-        status.Text = sharing and "내 전시 공개 중" or "내 전시 비공개"
+    exhibition.OnClientEvent:Connect(function(items, sharing, unknownHistory, mine)
+        status.Text = mine == "error" and "다시 접속해 주세요" or mine == false and "전시 확인 중" or unknownHistory and (sharing and "공개 중 · 이전 전시 미상" or "비공개 · 이전 전시 미상")
+            or (sharing and "내 전시 공개 중" or "내 전시 비공개")
         for _, child in list:GetChildren() do if child:IsA("Frame") then child:Destroy() end end
-        for _, entry in items do
+        local entries = {}
+        for _, entry in items do table.insert(entries, entry) end
+        if type(mine) == "table" then
+            for _, itemId in mine do
+                if itemId == "musicBox" or itemId == "pocketWatch" then
+                    table.insert(entries, {name = "내 전시", item = itemId})
+                end
+            end
+        end
+        for _, entry in entries do
             local row = Instance.new("Frame")
             row.Size, row.BackgroundTransparency, row.ZIndex = UDim2.new(1, -5, 0, 80), 1, 31
             row.Parent = list
@@ -3371,7 +3391,7 @@ task.spawn(function()
             label.Position, label.Size = UDim2.fromOffset(78, 0), UDim2.new(1, -78, 1, 0)
             label.BackgroundTransparency, label.ZIndex = 1, 32
             label.TextColor3, label.TextSize, label.TextWrapped = palette.ink, 15, true
-            label.Text = entry.name .. ": " .. (entry.item == "pocketWatch" and "회중시계" or "오르골")
+            label.Text = entry.name .. ": " .. (entry.item == "pocketWatch" and "회중시계" or "오르골") .. (entry.partial and " · 이전 전시 미상" or "")
             label.Parent = row
             local view = Instance.new("ViewportFrame")
             view.Name = "ItemView"

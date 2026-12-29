@@ -10,7 +10,7 @@ import tempfile
 import xml.etree.ElementTree as ET
 
 ROOT = Path(__file__).resolve().parent.parent
-SCENARIOS = ("cap-music", "cap-watch", "unknown-music", "unknown-watch")
+SCENARIOS = ("cap-music", "cap-watch", "unknown-music", "unknown-watch", "result-music", "result-watch")
 
 
 def replace_once(source, old, new):
@@ -30,12 +30,17 @@ def prepare_server(source, scenario, displayed="zero"):
     sales = '"unknown"' if scenario.startswith('unknown') else '2'
     display_values = {"zero": "0", "one": "1", "unknown": "nil", "max": "1000000000"}
     display = display_values[displayed]
+    complete = scenario.startswith('result-')
+    phase = 'closed' if complete else 'inspect'
+    money = '0' if complete else '1000'
+    progress = '{status = \"complete\", day = 3, customers = 3, sales = 2}' if complete else f'{{status = \"active\", day = 1, customers = 2, sales = {sales}}}'
     fixture = f'''local function loadPlayer(player)
     local state = Rules.newState(false)
     state.itemId = "{item}"
     state.displayed = {display}
+    state.phase, state.money = "{phase}", {money}
     sessions[player] = {{busy = false, state = state, error = nil, tokens = 5,
-        lastRequest = os.clock(), trial = {{status = "active", day = 1, customers = 2, sales = {sales}}}}}
+        lastRequest = os.clock(), trial = {progress}}}
 end
 
 '''
