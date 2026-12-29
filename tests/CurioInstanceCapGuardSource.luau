@@ -1,10 +1,13 @@
 -- Synthetic server source only; no Studio or DataStore access.
 local fs, luau, process = require("@lune/fs"), require("@lune/luau"), require("@lune/process")
-local rules = require("../src/shared/CurioRules")
+local baseRules = require("../src/shared/CurioRules")
+local rules = luau.load(fs.readFile("src/server/CurioPendingRules.luau"), {environment={game={GetService=function() return {WaitForChild=function() return "base" end} end},require=function() return baseRules end}})()
 local base = require("../src/server/CurioProgressEnvelope")
 local recovery = require("../src/server/CurioRecoveryProgress")
 local persistent = luau.load(fs.readFile("src/server/CurioPersistentEnvelope.luau"), {environment={game={GetService=function() return {WaitForChild=function() return "base" end} end},require=function() return base end}})()
 local instance = luau.load(fs.readFile("src/server/CurioInstanceEnvelope.luau"), {environment={game={GetService=function() return {WaitForChild=function() return "persistent" end} end},require=function() return persistent end}})()
+local PendingActions = require("../src/server/CurioPendingActions")
+local pendingCodec = luau.load(fs.readFile("src/server/CurioPendingEnvelope.luau"), {environment={game={GetService=function() return {WaitForChild=function() return "instance" end} end},require=function() return instance end}})()
 local source, phase = fs.readFile(process.args[1]), process.args[2]
 assert(not source:find("DataStoreService", 1, true) and not source:find("GetAsync", 1, true) and not source:find("UpdateAsync", 1, true))
 local function boot(studio)
@@ -12,7 +15,7 @@ local function boot(studio)
  local messages = {}
  local players={PlayerAdded={Connect=function(_, f) added=f end},PlayerRemoving={Connect=function() end},GetPlayers=function() return {} end}
  local services={Players=players,RunService={IsStudio=function() return studio end},ReplicatedStorage={WaitForChild=function(_, n) return n end},HttpService={GenerateGUID=function() return "token" end}}
- local env={game={GetService=function(_, n) assert(services[n], "unexpected service "..n) return services[n] end},workspace={},require=function(n) return n=="CurioInstanceEnvelope" and instance or (n=="CurioPersistentEnvelope" and persistent or (n=="CurioProgressEnvelope" and base or (n=="CurioRecoveryProgress" and recovery or rules))) end,os={clock=function() now+=3 return now end},task={spawn=function(f,...) f(...) end},Instance={new=function(k)
+ local env={game={GetService=function(_, n) assert(services[n], "unexpected service "..n) return services[n] end},workspace={},require=function(n) return n=="CurioPendingEnvelope" and pendingCodec or (n=="CurioPendingActions" and PendingActions) or (n=="CurioInstanceEnvelope" and instance) or (n=="CurioPersistentEnvelope" and persistent or (n=="CurioProgressEnvelope" and base or (n=="CurioRecoveryProgress" and recovery or rules))) end,os={clock=function() now+=3 return now end},task={spawn=function(f,...) f(...) end},Instance={new=function(k)
   if k=="RemoteFunction" then remote={} return remote end
   return {OnServerEvent={Connect=function(_,f) handler=f end},FireClient=function(_,p,items,own,unknown,mine) messages[p]={mine=mine} end}
  end}}
@@ -36,7 +39,17 @@ local function boot(studio)
   local restored=remote.OnServerInvoke(p,"get")
   assert(restored.ok and restored.state.owned and restored.state.money==money and restored.state.version==version)
   handler(p,"view") assert(#messages[p].mine==40)
+  local held=remote.OnServerInvoke(p,"hold",nil,version)
+  assert(held.ok and held.state.result=="held" and #held.pending==1)
+  local nextDay=remote.OnServerInvoke(p,"next",nil,held.state.version)
+  assert(nextDay.ok and nextDay.trial.day==2 and nextDay.trial.customers==0 and nextDay.pending[1].ready)
+  local pendingId=nextDay.pending[1].id
+  if nextDay.pending[1].trade.phase=="night" then
+   nextDay=remote.OnServerInvoke(p,"pendingPrepare",pendingId,nextDay.state.version) assert(nextDay.ok)
+  end
+  local sold=remote.OnServerInvoke(p,"pendingSellGeneral",pendingId,nextDay.state.version)
+  assert(sold.ok and sold.state.money==1000 and sold.trial.sales==1 and sold.trial.customers==0 and #sold.pending==0)
  end
 end
 boot(false) boot(true)
-print("Cap fixture: non-Studio guard and two synthetic stuck items preserved")
+print("Cap fixture: non-Studio guard and two synthetic held items processed")

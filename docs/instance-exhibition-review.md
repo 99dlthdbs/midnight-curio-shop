@@ -1,5 +1,7 @@
 # Review-only: individually identified confirmed exhibitions
 
+> この文書は以前の候補の記録です。保管候補と未解決の容量条件は [pending-purchase-review.md](pending-purchase-review.md) を参照してください。
+
 This independent candidate starts from PR52 at `9dc4cb97d5884b0de75abf1231564f1642d0feb3`. The separate `instances.project.json` and `instances-recovery.project.json` are review fixtures, not a release decision. Public scope remains under separate product review.
 
 Only a server-validated, successful `display` of an explicitly identified current item appends `{id, item}`. The server creates the opaque id; each record represents one completed display, including another item of the same kind. The display result, balance, day progress and record are written in one existing player-key `UpdateAsync`, against the complete snapshot; replay and competing snapshots cannot append twice. Client input cannot supply item or record id. A later sale applies only to that later trade: there is no operation here that sells or removes an already displayed record. Totals shown beside each new record are calculated from these records only; the ordinal is a presentation label within a kind, not a claim of unique appearance, rarity or other attributes. No balance, trade state or write authority is projected to viewers.

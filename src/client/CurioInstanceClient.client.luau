@@ -707,7 +707,7 @@ rounded(figma.balance, 14)
 keyboardEntry = KeyboardEntry.new({
 	getSelected = function() return GuiService.SelectedObject end,
 	setSelected = function(node) GuiService.SelectedObject = node end,
-	isOwn = function(node) return node == close or node == help or (figma and (node == figma.storyButton or node == figma.exhibitionOpen or (figma.exhibitionPanel and node:IsDescendantOf(figma.exhibitionPanel)))) or node == helpPanel or node == recoveryNotice or node == stage or node == preview or node:IsDescendantOf(stage) or node:IsDescendantOf(helpPanel) end,
+	isOwn = function(node) return node == close or node == help or (figma and (node == figma.storyButton or node == figma.exhibitionOpen or node == figma.pendingOpen or (figma.pendingPanel and node:IsDescendantOf(figma.pendingPanel)) or (figma.exhibitionPanel and node:IsDescendantOf(figma.exhibitionPanel)))) or node == helpPanel or node == recoveryNotice or node == stage or node == preview or node:IsDescendantOf(stage) or node:IsDescendantOf(helpPanel) end,
 	canInteract = function()
 		return stage.Visible and state ~= nil
 			and GuiService.GuiNavigationEnabled and not GuiService.MenuIsOpen and UserInputService:GetFocusedTextBox() == nil
@@ -2867,6 +2867,7 @@ invoke = function(action, value)
 	displayConfirmed = result.ok == true and type(result.state) == "table"
 	if result.state then state = result.state end
 	trial = type(result.trial) == "table" and result.trial or nil
+	if type(result.pending) == "table" then figma.pendingRecords = result.pending end
 	-- A rejected, missing or discontinuous revision cannot confirm continuity.
 	if customerStory and (not result.ok or not state or (state.phase ~= "inspect" and state.phase ~= "negotiate" and state.phase ~= "counter")
 		or (state.itemId or "musicBox") ~= customerStory.itemId or state.day ~= customerStory.day
@@ -2999,6 +3000,7 @@ invoke = function(action, value)
 		and stage.Visible and viewEpoch == requestView and scrollRevision == requestScrollRevision
 		and state.itemId == previousItemId and state.day == previousDay
 	if state then render() end
+	if figma.updatePending then figma.updatePending() end
 	if result.ok and feedbackRemaining then syncFeedbackVisibility() end
 	local focused = false
 	if stage.Visible then
@@ -3183,12 +3185,14 @@ render = function()
 		local rejectCounter = button("CounterReject", "다른 가격 말하기", function() invoke("counterReject") end)
 		rejectCounter:SetAttribute("Unavailable", quotaBlocked() and true or nil)
 	elseif state.phase == "night" then
+		button("Hold", "물건 보관하기", function() invoke("hold") end)
 		if not state.observed then
 			button("Observe", watch and "시계 열기" or "뚜껑 열기", function() invoke("observe") end, true)
 		else
 			button("Store", "진열장에 넣기", function() invoke("store") end, true)
 		end
 	elseif state.phase == "sell" then
+		button("Hold", "물건 보관하기", function() invoke("hold") end)
 		button("SellGeneral", "손님에게 팔기\n350코인", function() invoke("sell", "general") end)
 		button("SellCollector", "수집가에게 팔기\n500코인", function() invoke("sell", "collector") end, true)
 		button("Display", "가게에 전시", function() invoke("display") end)
@@ -3406,4 +3410,86 @@ task.spawn(function()
         reflowExhibition()
     end)
     status.Text = "내 전시 비공개"
+end)
+
+-- Private pending purchases; IDs are sent back only to the owning server session.
+task.spawn(function()
+    local open = Instance.new("TextButton")
+    open.Name, open.Text = "PendingOpen", "保管した物"
+    open.Size, open.Position = UDim2.fromOffset(112,44), UDim2.fromOffset(8,62)
+    open.BackgroundColor3, open.TextColor3, open.TextSize = palette.cream, palette.ink, 14
+    open.Visible, open.ZIndex, open.Parent = false, 40, gui
+    local panel = Instance.new("Frame")
+    panel.Name, panel.Size, panel.Position = "PendingPanel", UDim2.fromOffset(250,240), UDim2.fromOffset(8,110)
+    panel.BackgroundColor3, panel.Visible, panel.ZIndex, panel.Parent = palette.cream, false, 40, gui
+    local closePending = Instance.new("TextButton")
+    closePending.Name, closePending.Text = "PendingClose", "閉じる"
+    closePending.Size, closePending.Position = UDim2.new(1,0,0,44), UDim2.fromOffset(0,0)
+    closePending.BackgroundColor3, closePending.TextColor3, closePending.ZIndex, closePending.Parent = palette.muted, palette.ink, 41, panel
+    local pendingStatus = Instance.new("TextLabel")
+    pendingStatus.Name, pendingStatus.Position, pendingStatus.Size = "PendingStatus", UDim2.fromOffset(4,46), UDim2.new(1,-8,0,34)
+    pendingStatus.BackgroundTransparency, pendingStatus.TextColor3, pendingStatus.TextSize = 1, palette.ink, 12
+    pendingStatus.TextWrapped, pendingStatus.Text, pendingStatus.ZIndex, pendingStatus.Parent = true, "", 41, panel
+    local list = Instance.new("ScrollingFrame")
+    list.Name, list.Position, list.Size = "PendingList", UDim2.fromOffset(4,82), UDim2.new(1,-8,1,-86)
+    list.BackgroundTransparency, list.ScrollBarThickness, list.ZIndex, list.Parent = 1, 6, 41, panel
+    local layout = Instance.new("UIListLayout")
+    layout.Padding, layout.Parent = UDim.new(0,4), list
+    layout.SortOrder = Enum.SortOrder.LayoutOrder
+    figma.pendingOpen, figma.pendingPanel = open, panel
+    for _,node in {open, closePending} do
+        node.SelectionGained:Connect(function(direction)
+            if keyboardEntry then keyboardEntry:selectionGained(node, direction ~= nil and direction ~= Enum.GuiNavigationDirection.None) end
+        end)
+    end
+    local function choose(action,id)
+        if pending or recovering or helpReading then return end
+        invoke(action,id)
+        pendingStatus.Text = statusMessage ~= "" and statusMessage or speech.Text
+    end
+    function figma.updatePending()
+        local records=figma.pendingRecords or {}
+        open.Visible = #records > 0
+        if #records == 0 then panel.Visible=false end
+        local selected=GuiService.SelectedObject
+        local oldId, oldAction
+        if selected and selected:IsDescendantOf(list) then
+            oldId,oldAction=selected:GetAttribute("PendingId"),selected:GetAttribute("PendingAction")
+            GuiService.SelectedObject=nil
+        end
+        for _,node in list:GetChildren() do if node:IsA("GuiObject") then node:Destroy() end end
+        local count=0
+        for _,record in ipairs(records) do
+            local id, entry = record.id, record.trade
+            if type(id) == "string" and type(entry) == "table" then
+                local label=Instance.new("TextLabel")
+                label.Name, label.Size, label.BackgroundTransparency = "PendingName", UDim2.new(1,-8,0,36), 1
+                label.TextColor3,label.TextSize,label.TextWrapped,label.ZIndex=palette.ink,14,true,42
+                label.Text=(entry.itemId == "pocketWatch" and "회중시계" or "오르골") .. (record.ready and " · 다음 행동 선택" or " · 다음 날부터 선택")
+                count+=1 label.LayoutOrder=count label.Parent=list
+                local actionsForItem = entry.phase == "night" and {{"확인하기","pendingPrepare"}} or {{"손님에게 팔기","pendingSellGeneral"},{"수집가에게 팔기","pendingSellCollector"},{"전시하기","pendingDisplay"}}
+                for _,choice in ipairs(actionsForItem) do
+                    local b=Instance.new("TextButton")
+                    b.Name,b.Text,b.Size=choice[2],choice[1],UDim2.new(1,-8,0,44)
+                    b.TextColor3,b.BackgroundColor3,b.TextSize,b.ZIndex=palette.ink,palette.muted,14,42
+                    b:SetAttribute("PendingId",id) b:SetAttribute("PendingAction",choice[2])
+                    b:SetAttribute("Unavailable",not record.ready and true or nil)
+                    count+=1 b.LayoutOrder=count b.Parent=list
+                    b.SelectionGained:Connect(function(direction)
+                        if keyboardEntry then keyboardEntry:selectionGained(b, direction ~= nil and direction ~= Enum.GuiNavigationDirection.None) end
+                    end)
+                    b.Activated:Connect(function() if record.ready then choose(choice[2],id) end end)
+                    if oldId==id and oldAction==choice[2] and record.ready then GuiService.SelectedObject=b end
+                end
+            end
+        end
+        list.CanvasSize=UDim2.fromOffset(0,count*48)
+        setInteractive()
+    end
+    open.Activated:Connect(function()
+        if pending or recovering then return end
+        panel.Visible=not panel.Visible
+    end)
+    closePending.Activated:Connect(function() panel.Visible=false GuiService.SelectedObject=open end)
+    figma.updatePending()
 end)

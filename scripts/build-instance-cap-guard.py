@@ -32,7 +32,7 @@ def prepare_server(source, phase):
     end
     sessions[player] = {busy = false, state = state, error = nil, tokens = 5,
         lastRequest = os.clock(), trial = {status = "active", day = 1, customers = 2, sales = 2},
-        exhibitionLedger = {version = 1, historyUnknown = true, types = {}, instances = {version = 1, records = records}}}
+        exhibitionLedger = {version = 1, historyUnknown = true, types = {}, instances = {version = 1, records = records}, pending = {version = 1, daySales = 0, records = {}}}}
 end
 
 '''

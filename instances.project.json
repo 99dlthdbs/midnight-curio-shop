@@ -1748,6 +1748,15 @@
       },
       "CurioInstanceEnvelope": {
         "$path": "src/server/CurioInstanceEnvelope.luau"
+      },
+      "CurioPendingEnvelope": {
+        "$path": "src/server/CurioPendingEnvelope.luau"
+      },
+      "CurioPendingActions": {
+        "$path": "src/server/CurioPendingActions.luau"
+      },
+      "CurioPendingRules": {
+        "$path": "src/server/CurioPendingRules.luau"
       }
     },
     "ServerScriptService": {
