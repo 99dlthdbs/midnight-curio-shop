@@ -2868,6 +2868,9 @@ invoke = function(action, value)
 	if result.state then state = result.state end
 	trial = type(result.trial) == "table" and result.trial or nil
 	if type(result.pending) == "table" then figma.pendingRecords = result.pending end
+	if result.state then
+		figma.canCarry, figma.carryFinal, figma.carryActive = result.canCarry == true, result.carryFinal == true, result.carryActive == true
+	end
 	-- A rejected, missing or discontinuous revision cannot confirm continuity.
 	if customerStory and (not result.ok or not state or (state.phase ~= "inspect" and state.phase ~= "negotiate" and state.phase ~= "counter")
 		or (state.itemId or "musicBox") ~= customerStory.itemId or state.day ~= customerStory.day
@@ -3184,15 +3187,19 @@ render = function()
 		accept:SetAttribute("Unavailable", state.money < state.counter or quotaBlocked())
 		local rejectCounter = button("CounterReject", "다른 가격 말하기", function() invoke("counterReject") end)
 		rejectCounter:SetAttribute("Unavailable", quotaBlocked() and true or nil)
+	elseif figma.carryFinal then
+		button("RestartCarry", "다시 시작하고 물건 처리", function() invoke("restart") end, true)
 	elseif state.phase == "night" then
-		button("Hold", "물건 보관하기", function() invoke("hold") end)
+		if figma.canCarry then button("CarryDay", "내일 이 물건 처리", function() invoke("carryDay") end) end
+		if not figma.carryActive then button("Hold", "물건 보관하기", function() invoke("hold") end) end
 		if not state.observed then
 			button("Observe", watch and "시계 열기" or "뚜껑 열기", function() invoke("observe") end, true)
 		else
 			button("Store", "진열장에 넣기", function() invoke("store") end, true)
 		end
 	elseif state.phase == "sell" then
-		button("Hold", "물건 보관하기", function() invoke("hold") end)
+		if figma.canCarry then button("CarryDay", "내일 이 물건 처리", function() invoke("carryDay") end) end
+		if not figma.carryActive then button("Hold", "물건 보관하기", function() invoke("hold") end) end
 		button("SellGeneral", "손님에게 팔기\n350코인", function() invoke("sell", "general") end)
 		button("SellCollector", "수집가에게 팔기\n500코인", function() invoke("sell", "collector") end, true)
 		button("Display", "가게에 전시", function() invoke("display") end)
@@ -3449,8 +3456,8 @@ task.spawn(function()
     end
     function figma.updatePending()
         local records=figma.pendingRecords or {}
-        open.Visible = #records > 0
-        if #records == 0 then panel.Visible=false end
+        open.Visible = #records > 0 and not figma.carryActive
+        if #records == 0 or figma.carryActive then panel.Visible=false end
         local selected=GuiService.SelectedObject
         local oldId, oldAction
         if selected and selected:IsDescendantOf(list) then

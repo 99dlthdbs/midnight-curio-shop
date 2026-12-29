@@ -1760,6 +1760,9 @@
       },
       "CurioPendingRules": {
         "$path": "src/server/CurioPendingRules.luau"
+      },
+      "CurioCarryEnvelope": {
+        "$path": "src/server/CurioCarryEnvelope.luau"
       }
     },
     "ServerScriptService": {
