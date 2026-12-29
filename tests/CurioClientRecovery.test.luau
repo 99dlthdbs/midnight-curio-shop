@@ -15,7 +15,7 @@ local function scenario(mode, checks, prelude)
     local initialFocusCount, contentFocusCount, previewFocusCount, messageFocusCount, arrivalCount = 0, 0, 0, 0, 0
     local env = {
         task = { delay = function(delay, fn) table.insert(queue, { at = now + delay, fn = fn }) end },
-        speech = { Text = "" }, stage = {}, Vector2 = { zero = 0 }, GuiService = {}, testedRestoreAction = testedRestoreAction,
+        figma = {}, speech = { Text = "" }, stage = {}, Vector2 = { zero = 0 }, GuiService = {}, testedRestoreAction = testedRestoreAction,
         setInteractive = function() end, setOpen = function() end, quotaBlocked = function() return false end, quotaReason = function() return "" end,
         updateHeaderNotice = function() end, os = { clock = function() return now end },
         focusInitial = function() initialFocusCount += 1 end,
@@ -1763,7 +1763,7 @@ for _, newer in {false, true} do
         return {ok = true, state = {phase = "inspect", itemId = "musicBox", discovered = discovered},
             message = count > 1 and "표시를 찾았어요." or "살펴보세요."}
     end, [[
-        figma = {mode = true}
+        figma = {mode = true, completedSummary = figma.completedSummary}
         invoke("get")
         stage.Visible = true
         selectedClue = "mark"
@@ -1879,3 +1879,28 @@ end, [[
     advance(0.1)
     assert(not feedback.Visible)
 ]])
+
+-- Confirmed result is repeatable after reconnect and an uncertain restart never invents a summary.
+for _, item in {"musicBox", "pocketWatch"} do
+    local complete = rules.newState()
+    complete.itemId, complete.phase, complete.money, complete.displayed = item, "closed", 0, nil
+    local waiting = rules.newState()
+    waiting.itemId, waiting.phase, waiting.money, waiting.displayed, waiting.version = item, "waiting", 0, nil, 1
+    scenario(function(action, count)
+        if action == "restart" then error("lost response") end
+        if count >= 4 then return {ok = true, state = waiting, trial = {status = "active", day = 1, customers = 0, sales = 0}, message = "새 손님"} end
+        return {ok = true, state = complete, trial = {status = "complete", day = 3, customers = 3, sales = 2}, message = "완료"}
+    end, [[
+        trialText = function() return "3일 끝 · 손님 9명" end
+        invoke("get")
+        assert(speech.Text:find("잔액 0코인 · 전시 확인 안 됨", 1, true))
+        invoke("get")
+        assert(speech.Text:find("다시 시작해도 유지", 1, true))
+        invoke("restart")
+        assert(recovering)
+        advance(2)
+        assert(not recovering and state.phase == "waiting" and state.money == 0, "recovery state " .. tostring(recovering) .. " " .. tostring(state.phase))
+        assert(not speech.Text:find("다시 시작해도 유지", 1, true), "stale speech " .. speech.Text)
+    ]])
+end
+print("CurioClient: completed result reconnect and uncertain restart passed")
