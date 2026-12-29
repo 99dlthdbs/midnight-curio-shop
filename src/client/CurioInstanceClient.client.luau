@@ -3447,20 +3447,26 @@ task.spawn(function()
         local panelHeight = compact and math.min(160, math.max(100, size.Y - panelTop - 8)) or 220
         panel.Size = UDim2.fromOffset(compact and 200 or 240, panelHeight)
         local rowHeight = compact and math.min(60, math.max(44, panelHeight - 88)) or 80
-        local count = 0
+        local panelWidth = compact and 200 or 240
+        local canvasHeight = 0
         for _, row in list:GetChildren() do
             if row:IsA("Frame") then
-                count += 1
-                row.Size = UDim2.new(1, -5, 0, rowHeight)
                 local view, label = row:FindFirstChild("ItemView"), row:FindFirstChild("ItemLabel")
+                local height = rowHeight
                 if view then view.Size = UDim2.fromOffset(compact and rowHeight - 4 or 74, compact and rowHeight - 4 or 74) end
                 if label then
                     local left = compact and 60 or 78
-                    label.Position, label.Size = UDim2.fromOffset(left, 0), UDim2.new(1, -left, 1, 0)
+                    -- Reserve the list margin, row inset and scrollbar before measuring wrapped text.
+                    local width = math.max(1, panelWidth - 16 - 5 - left - 6)
+                    local textSize = TextService:GetTextSize(label.Text, label.TextSize, label.Font, Vector2.new(width, 10000))
+                    height = math.max(height, math.ceil(textSize.Y) + 8)
+                    label.Position, label.Size = UDim2.fromOffset(left, 0), UDim2.new(1, -left - 6, 1, 0)
                 end
+                row.Size = UDim2.new(1, -5, 0, height)
+                canvasHeight += height + 4
             end
         end
-        list.CanvasSize = UDim2.fromOffset(0, count * (rowHeight + 4))
+        list.CanvasSize = UDim2.fromOffset(0, canvasHeight)
     end
     figma.syncExhibition = reflowExhibition
     reflowExhibition()
