@@ -321,6 +321,11 @@ local function compactVisual(node, label, accent)
 				icon.Position = UDim2.new(0.5, -9, 0, 1)
 			end
 			face.TextSize = effect and 10 or 9
+			if effect and node:GetAttribute("CustomerRequested") then
+				icon.Visible = false
+				face.Text = (node.Name == "MarkTool" and "표시 요청" or "자국 요청") .. "\n" .. string.format("%+d코인", effect)
+				face.TextSize = 9
+			end
 			face.TextYAlignment = Enum.TextYAlignment.Bottom
 		end
 	end
@@ -1316,6 +1321,11 @@ for index = 1, 3 do
 	mark.CanCollide, mark.CanQuery = false, false
 	table.insert(repairMarks, mark)
 end
+-- A selectable region for the repair question; it is not the answer itself.
+figma.musicRepairTarget = part("RepairTarget", Vector3.new(0.2, 0.2, 0.12), Vector3.new(1.03, -0.1, 1.45), Color3.fromRGB(56, 123, 113))
+figma.musicRepairTarget.Shape = Enum.PartType.Ball
+figma.musicRepairTarget.Material = Enum.Material.SmoothPlastic
+figma.musicRepairTarget.CanCollide = false
 musicModel, musicRepairMarks = model, repairMarks
 watchModel = Instance.new("Model")
 watchModel.Name = "PocketWatchPreview"
@@ -1364,6 +1374,10 @@ for index = 1, 3 do
 	mark.CanCollide, mark.CanQuery = false, false
 	table.insert(watchRepairMarks, mark)
 end
+figma.watchRepairTarget = part("RepairTarget", Vector3.new(0.2, 0.2, 0.12), Vector3.new(0.80, -0.5, 0.48), Color3.fromRGB(56, 123, 113))
+figma.watchRepairTarget.Shape = Enum.PartType.Ball
+figma.watchRepairTarget.Material = Enum.Material.SmoothPlastic
+figma.watchRepairTarget.CanCollide = false
 model = musicModel
 end
 local function isWatch(s)
@@ -1372,6 +1386,7 @@ end
 -- Both the counter replacement and visibility changes are local to this player.
 local counterWatch = watchModel:Clone()
 counterWatch:FindFirstChild("MarkTarget"):Destroy()
+counterWatch:FindFirstChild("RepairTarget"):Destroy()
 counterWatch.Name = "PersonalPocketWatch"
 counterWatch:PivotTo(CFrame.new(0, 4.25, -9))
 -- A local, noninteractive trade view is independent of the rotated appraisal model.
@@ -1393,6 +1408,8 @@ do
 	figma.tradeWatch = watchModel:Clone()
 	figma.tradeMusic:FindFirstChild("MarkTarget"):Destroy()
 	figma.tradeWatch:FindFirstChild("MarkTarget"):Destroy()
+	figma.tradeMusic:FindFirstChild("RepairTarget"):Destroy()
+	figma.tradeWatch:FindFirstChild("RepairTarget"):Destroy()
 	figma.canTradePreview = function()
 		local size = viewportMeasure and viewportMeasure.AbsoluteSize
 		return size and size.X >= 565 and size.Y >= 260 or false
@@ -1583,7 +1600,10 @@ UserInputService.InputEnded:Connect(function(input)
 	local tapped = not drag.moved and (p.X - drag.startX)^2 + (p.Y - drag.startY)^2 <= 8^2
 		and input.UserInputState ~= Enum.UserInputState.Cancel and insidePreview(p)
 	stopDrag()
-	if tapped and figma and figma.openMarkFromPreview then figma.openMarkFromPreview(p) end
+	if tapped and figma then
+		if figma.openMarkFromPreview then figma.openMarkFromPreview(p) end
+		if figma.openRepairFromPreview then figma.openRepairFromPreview(p) end
+	end
 end)
 UserInputService.WindowFocusReleased:Connect(stopDrag)
 
@@ -3115,7 +3135,9 @@ local function button(name, text, callback, accent)
 		if label then
 			local key = name == "MarkTool" and "mark" or name == "RepairTool" and "repair" or nil
 			if key then
-				label ..= "\n" .. (not state.discovered[key] and "찾기" or state.disclosed[key] and "취소" or "공개")
+				local requested = trial and trial.status == "active" and ((trial.day == 2 and key == "mark") or (trial.day == 3 and key == "repair"))
+				if requested and not state.discovered[key] then node:SetAttribute("CustomerRequested", true); text ..= " · 손님 요청" end
+				label ..= "\n" .. (not state.discovered[key] and (requested and "요청" or "찾기") or state.disclosed[key] and "취소" or "공개")
 				local effect = Rules.priceInfo(state)[key]
 				node:SetAttribute("PriceEffect", effect)
 				node:SetAttribute("ToolHintText", text)
@@ -3310,7 +3332,31 @@ figma.openMarkFromPreview = function(position)
 	local clip = {left = stage.AbsolutePosition.X - preview.AbsolutePosition.X, top = stage.AbsolutePosition.Y - preview.AbsolutePosition.Y}
 	clip.right, clip.bottom = clip.left + stage.AbsoluteSize.X, clip.top + stage.AbsoluteSize.Y
 	if PreviewDrag.contains(previewCamera, preview.AbsoluteSize, figma.previewWorld, target, surface, normal, localX, localY, clip) then
+		local other = watch and figma.watchRepairTarget or figma.musicRepairTarget
+		local otherSurface = model:FindFirstChild(watch and "WatchFace" or "MusicBox")
+		if other and otherSurface and PreviewDrag.contains(previewCamera, preview.AbsoluteSize, figma.previewWorld, other, otherSurface, -other.CFrame.LookVector, localX, localY, clip) then return end
 		selectedClue = "mark"
+		render()
+		focusContent()
+	end
+end
+
+figma.openRepairFromPreview = function(position)
+	if pending or recovering or helpReading or not stage.Visible or not preview.Visible
+		or not state or state.phase ~= "inspect" or selectedClue or state.discovered.repair then return end
+	local watch = isWatch(state)
+	local target = watch and figma.watchRepairTarget or figma.musicRepairTarget
+	local surface = model:FindFirstChild(watch and "WatchFace" or "MusicBox")
+	local normal = -target.CFrame.LookVector
+	local localX, localY = position.X - preview.AbsolutePosition.X, position.Y - preview.AbsolutePosition.Y
+	local clip = {left = stage.AbsolutePosition.X - preview.AbsolutePosition.X, top = stage.AbsolutePosition.Y - preview.AbsolutePosition.Y}
+	clip.right, clip.bottom = clip.left + stage.AbsoluteSize.X, clip.top + stage.AbsoluteSize.Y
+	if PreviewDrag.contains(previewCamera, preview.AbsoluteSize, figma.previewWorld, target, surface, normal, localX, localY, clip) then
+		local other = watch and figma.watchMarkTarget or figma.musicMarkTarget
+		local otherSurface = model:FindFirstChild(watch and "WatchFace" or "MusicBed")
+		local otherNormal = other and (watch and -other.CFrame.LookVector or other.CFrame.UpVector)
+		if other and otherSurface and PreviewDrag.contains(previewCamera, preview.AbsoluteSize, figma.previewWorld, other, otherSurface, otherNormal, localX, localY, clip) then return end
+		selectedClue = "repair"
 		render()
 		focusContent()
 	end
@@ -3486,6 +3532,8 @@ task.spawn(function()
             view.Size, view.BackgroundTransparency, view.ZIndex = UDim2.fromOffset(74, 74), 1, 32
             view.Parent = row
             local item = (entry.item == "pocketWatch" and watchModel or musicModel):Clone()
+            local repairTarget = item:FindFirstChild("RepairTarget")
+            if repairTarget then repairTarget:Destroy() end
             item.Parent = view
             local camera = Instance.new("Camera")
             camera.FieldOfView, camera.Parent = 48, view
