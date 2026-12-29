@@ -3237,7 +3237,7 @@ task.spawn(function()
     local open = Instance.new("TextButton")
     open.Name, open.Text = "ExhibitionOpen", "전시 보기"
     open.AnchorPoint, open.Position = Vector2.new(1, 0), UDim2.new(1, -12, 0, 35)
-    open.Size, open.TextSize = UDim2.fromOffset(100, 30), 15
+    open.Size, open.TextSize = UDim2.fromOffset(100, 44), 15
     open.TextColor3, open.BackgroundColor3 = palette.ink, palette.cream
     open.ZIndex, open.Parent = 30, gui
     local show = control("Share", "내 전시 공개", UDim2.fromOffset(8, 8), UDim2.new(0.5, -12, 0, 44))
@@ -3278,28 +3278,34 @@ task.spawn(function()
         local landscape = size.X <= 800 and size.Y <= 500
         local split = compact and stage.Visible and panel.Visible
         applyStageSplit(split)
+        -- Keep the opener above the panel and clear of the help button when visible.
+        local panelTop = help.Visible and 109 or 70
+        open.Position = UDim2.new(1, -12, 0, help.Visible and 60 or 21)
         panel.AnchorPoint = split and Vector2.new(1, 0) or (landscape and Vector2.new(0.5, 0) or Vector2.new(1, 0))
-        panel.Position = split and UDim2.new(1, -12, 0, 70)
-            or (landscape and UDim2.new(0.5, compact and 50 or 0, 0, 70) or UDim2.new(1, -12, 0, 70))
-        panel.Size = compact and UDim2.fromOffset(200, 160) or UDim2.fromOffset(240, 220)
+        panel.Position = split and UDim2.new(1, -12, 0, panelTop)
+            or (landscape and UDim2.new(0.5, compact and 50 or 0, 0, panelTop) or UDim2.new(1, -12, 0, panelTop))
+        local panelHeight = compact and math.min(160, math.max(100, size.Y - panelTop - 8)) or 220
+        panel.Size = UDim2.fromOffset(compact and 200 or 240, panelHeight)
+        local rowHeight = compact and math.min(60, math.max(44, panelHeight - 88)) or 80
         local count = 0
         for _, row in list:GetChildren() do
             if row:IsA("Frame") then
                 count += 1
-                row.Size = UDim2.new(1, -5, 0, compact and 60 or 80)
+                row.Size = UDim2.new(1, -5, 0, rowHeight)
                 local view, label = row:FindFirstChild("ItemView"), row:FindFirstChild("ItemLabel")
-                if view then view.Size = UDim2.fromOffset(compact and 56 or 74, compact and 56 or 74) end
+                if view then view.Size = UDim2.fromOffset(compact and rowHeight - 4 or 74, compact and rowHeight - 4 or 74) end
                 if label then
                     local left = compact and 60 or 78
                     label.Position, label.Size = UDim2.fromOffset(left, 0), UDim2.new(1, -left, 1, 0)
                 end
             end
         end
-        list.CanvasSize = UDim2.fromOffset(0, count * (compact and 64 or 84))
+        list.CanvasSize = UDim2.fromOffset(0, count * (rowHeight + 4))
     end
     reflowExhibition()
     viewportMeasure:GetPropertyChangedSignal("AbsoluteSize"):Connect(reflowExhibition)
     stage:GetPropertyChangedSignal("Visible"):Connect(reflowExhibition)
+    help:GetPropertyChangedSignal("Visible"):Connect(reflowExhibition)
     stage:GetPropertyChangedSignal("Size"):Connect(function() if not adjustingStage then reflowExhibition() end end)
     open.Activated:Connect(function()
         panel.Visible = not panel.Visible
