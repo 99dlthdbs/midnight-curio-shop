@@ -31,7 +31,7 @@ local function server(path, codec)
  local position=setmetatable({}, {__sub=function() return {Magnitude=0} end})
  local part={Position=position,IsA=function(_,kind) return kind=="BasePart" end}
  local workspace={FindFirstChild=function() return {FindFirstChild=function() return part end} end}
- local env={game={GetService=function(_, n) return services[n] end},workspace=workspace,os={clock=function() return now end},task={spawn=function(f,...) f(...) end},require=function(name) return (name == "CurioEarlyCloseEnvelope" or name == "CurioCarryEnvelope" or name == "CurioPendingEnvelope" or name == "CurioInstanceEnvelope" or name == "CurioPersistentEnvelope") and codec or (name == "CurioPendingActions" and PendingActions) or (name == "CurioProgressEnvelope" and Base or (name == "CurioRecoveryProgress" and Recovery or Rules)) end,Instance={new=function(kind)
+ local env={game={GetService=function(_, n) return services[n] end},workspace=workspace,os={clock=function() return now end},task={spawn=function(f,...) f(...) end},require=function(name) return (name == "CurioRetainedEnvelope" or name == "CurioEarlyCloseEnvelope" or name == "CurioCarryEnvelope" or name == "CurioPendingEnvelope" or name == "CurioInstanceEnvelope" or name == "CurioPersistentEnvelope") and codec or (name == "CurioPendingActions" and PendingActions) or (name == "CurioProgressEnvelope" and Base or (name == "CurioRecoveryProgress" and Recovery or Rules)) end,Instance={new=function(kind)
   if kind == "RemoteFunction" then remote={} return remote end
   return {OnServerEvent={Connect=function(_, f) handler=f end},FireClient=function(_, p, items, own, unknown, mine) messages[p]={items=clone(items),own=own,unknown=unknown,mine=clone(mine)} end}
  end}}
@@ -43,7 +43,8 @@ end
 local InstanceCodec = luau.load(fs.readFile("src/server/CurioInstanceEnvelope.luau"), {environment={game={GetService=function() return {WaitForChild=function() return "persistent" end} end}, require=function() return Persistent end}})()
 local V5Codec = luau.load(fs.readFile("src/server/CurioPendingEnvelope.luau"), {environment={game={GetService=function() return {WaitForChild=function() return "instance" end} end}, require=function() return InstanceCodec end}})()
 local V6Codec = luau.load(fs.readFile("src/server/CurioCarryEnvelope.luau"), {environment={game={GetService=function() return {WaitForChild=function() return "v5" end} end}, require=function() return V5Codec end}})()
-local Codec = luau.load(fs.readFile("src/server/CurioEarlyCloseEnvelope.luau"), {environment={game={GetService=function() return {WaitForChild=function() return "v6" end} end}, require=function() return V6Codec end}})()
+local V7Codec = luau.load(fs.readFile("src/server/CurioEarlyCloseEnvelope.luau"), {environment={game={GetService=function() return {WaitForChild=function() return "v6" end} end}, require=function() return V6Codec end}})()
+local Codec = luau.load(fs.readFile("src/server/CurioRetainedEnvelope.luau"), {environment={game={GetService=function() return {WaitForChild=function() return "v7" end} end}, require=function() return V7Codec end}})()
 local a=server("src/server/CurioInstanceActive.server.luau",Codec)
 local r=server("src/server/CurioInstanceRecovery.server.luau",Codec)
 local full=Codec.freshLedger()
@@ -149,7 +150,7 @@ table.insert(ledger.pending.records,{id="held-identity",ready=true,origin=clone(
 records.player_510=assert(Codec.encode(Rules.newState(true),{status="active",day=2,customers=0,sales=0},Rules,nil,ledger))
 owner=r.join(510)
 local displayed=r.call(owner,"pendingDisplay","held-identity",0)
-assert(displayed.ok and #displayed.pending==0 and displayed.state.displayed==1)
+assert(displayed.ok and #displayed.pending==0 and displayed.state.displayed==1, tostring(displayed.message))
 local saved=records.player_510.exhibition.instances.records[1]
 assert(saved.id=="held-identity" and saved.item=="pocketWatch" and saved.origin.purchasePrice==350)
 r.leave(owner)

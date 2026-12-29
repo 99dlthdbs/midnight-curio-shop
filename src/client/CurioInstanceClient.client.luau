@@ -2736,7 +2736,7 @@ local function stopWaiting(initial)
 	if initial then
 		recoveryDetail = "진행을 불러오는 데 시간이 오래 걸려요. 게임을 나갔다 다시 접속해 주세요."
 	else
-		recoveryDetail = "응답이 늦어요. 거래 결과를 확인할 수 없어요. 게임을 나갔다 다시 접속해 확인해 주세요."
+		recoveryDetail = "마지막 확인 상태예요. 방금 거래 결과는 알 수 없어요. 다시 접속해 확인해 주세요."
 	end
 	if not state then speech.Text = recoveryDetail end
 	setInteractive()
@@ -2839,11 +2839,17 @@ invoke = function(action, value)
 		if action == "get" then recoveryStory = nil end
 		local enteringRecovery = not recovering
 		startRecovery(requestScrollRevision, requestView)
-		recoveryDetail = "연결이 끊겼어요. 저장된 진행을 확인하고 있어요."
+        if action ~= "get" then
+            -- The mutation may have committed: retain the last confirmed screen and stop.
+            waitingExpired = true
+            recoveryDetail = "마지막 확인 상태예요. 방금 거래 결과는 알 수 없어요. 다시 접속해 확인해 주세요."
+        else
+            recoveryDetail = "연결이 끊겼어요. 저장된 진행을 확인하고 있어요."
+        end
 		if not state then speech.Text = recoveryDetail end
 		setInteractive()
 		if enteringRecovery then recoverySelectionRevision = selectionRevision end
-		task.delay(2, function() invoke("get") end)
+        if action == "get" then task.delay(2, function() invoke("get") end) end
 		return
 	end
 	if not result.ok then clearFeedback() end
@@ -2865,7 +2871,10 @@ invoke = function(action, value)
 	if action == "get" then initializationFinished = true end
 	if action == "get" and result.ok then recoveryNumber += 1 end
 	recovering = not result.ok and type(result.message) == "string" and string.find(result.message, "다시 접속", 1, true) ~= nil
-	if recovering then recoveryDetail = result.message end
+	if recovering then
+        recoveryDetail = result.message
+        if action ~= "get" then waitingExpired = true end
+    end
 	local wasFound = action == "answer" and state and state.discovered[value.clue]
 	displayConfirmed = result.ok == true and type(result.state) == "table"
 	if result.state then state = result.state end

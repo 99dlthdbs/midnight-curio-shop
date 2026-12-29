@@ -5,7 +5,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Rules = require(ReplicatedStorage:WaitForChild("CurioPendingRules"))
-local Envelope = require(ReplicatedStorage:WaitForChild("CurioEarlyCloseEnvelope"))
+local Envelope = require(ReplicatedStorage:WaitForChild("CurioRetainedEnvelope"))
 local PendingActions = require(ReplicatedStorage:WaitForChild("CurioPendingActions"))
 local store
 if not RunService:IsStudio() then
@@ -358,8 +358,8 @@ remote.OnServerInvoke = function(player, action, value, expectedVersion)
 		end)
 		if not success or conflict then
 			session.busy = false
-			session.error = conflict and "저장 데이터가 변경되었거나 올바르지 않습니다. 다시 접속해 주세요."
-				or "저장 결과를 확인할 수 없어요. 다시 접속해 확인해 주세요."
+			session.error = conflict and "마지막 확인 상태예요. 저장 데이터가 바뀌었어요. 다시 접속해 확인해 주세요."
+				or "마지막 확인 상태예요. 방금 거래의 저장 결과는 알 수 없어요. 다시 접속해 확인해 주세요."
 			if session.sharing then session.sharing = false; publishExhibitions() end
 			return { ok = false, message = session.error }
 		end

@@ -52,6 +52,7 @@ function Actions.apply(state, trial, ledger, action, value, rules, envelope, mak
     elseif action == "pendingDisplay" then
         if record.trade.phase ~= "sell" then return nil,"먼저 보관한 물건을 확인해 주세요." end
         if #ledger.instances.records >= envelope.limit then return nil,"전시 장소가 가득 찼어요. 물건은 그대로 보관돼요." end
+        local retained=copy(record)
         record.trade.displayed=state.displayed
         local ok,message=rules.apply(record.trade,"display")
         if not ok then return nil,message end
@@ -59,7 +60,10 @@ function Actions.apply(state, trial, ledger, action, value, rules, envelope, mak
         if not out then return nil,"전시를 확인할 수 없어요. 물건은 그대로 보관돼요." end
         state.displayed=record.trade.displayed
         -- Keep the original purchase provenance with the same confirmed ID.
-        out.instances.records[#out.instances.records].origin=copy(record.origin)
+        local shown=out.instances.records[#out.instances.records]
+        if shown.origin ~= nil or shown.retainedPending ~= nil then return nil,"물건 기록을 확인할 수 없어요. 현재 기록은 그대로예요." end
+        shown.origin=copy(record.origin)
+        shown.retainedPending=retained
         table.remove(out.pending.records,index)
         return state,trial,out,message
     end

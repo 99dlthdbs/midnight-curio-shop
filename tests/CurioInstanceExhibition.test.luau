@@ -31,7 +31,7 @@ local function server(path, codec)
  local position=setmetatable({}, {__sub=function() return {Magnitude=0} end})
  local part={Position=position,IsA=function(_,kind) return kind=="BasePart" end}
  local workspace={FindFirstChild=function() return {FindFirstChild=function() return part end} end}
- local env={game={GetService=function(_, n) return services[n] end},workspace=workspace,os={clock=function() return now end},task={spawn=function(f,...) f(...) end},require=function(name) return (name == "CurioEarlyCloseEnvelope" or name == "CurioCarryEnvelope" or name == "CurioPendingEnvelope" or name == "CurioInstanceEnvelope" or name == "CurioPersistentEnvelope") and codec or (name == "CurioPendingActions" and PendingActions) or (name == "CurioProgressEnvelope" and Base or (name == "CurioRecoveryProgress" and Recovery or Rules)) end,Instance={new=function(kind)
+ local env={game={GetService=function(_, n) return services[n] end},workspace=workspace,os={clock=function() return now end},task={spawn=function(f,...) f(...) end},require=function(name) return (name == "CurioRetainedEnvelope" or name == "CurioEarlyCloseEnvelope" or name == "CurioCarryEnvelope" or name == "CurioPendingEnvelope" or name == "CurioInstanceEnvelope" or name == "CurioPersistentEnvelope") and codec or (name == "CurioPendingActions" and PendingActions) or (name == "CurioProgressEnvelope" and Base or (name == "CurioRecoveryProgress" and Recovery or Rules)) end,Instance={new=function(kind)
   if kind == "RemoteFunction" then remote={} return remote end
   return {OnServerEvent={Connect=function(_, f) handler=f end},FireClient=function(_, p, items, own, unknown, mine) messages[p]={items=clone(items),own=own,unknown=unknown,mine=clone(mine)} end}
  end}}
@@ -43,7 +43,8 @@ end
 local V4Codec = luau.load(fs.readFile("src/server/CurioInstanceEnvelope.luau"), {environment={game={GetService=function() return {WaitForChild=function() return "persistent" end} end}, require=function() return Persistent end}})()
 local V5Codec = luau.load(fs.readFile("src/server/CurioPendingEnvelope.luau"), {environment={game={GetService=function() return {WaitForChild=function() return "v4" end} end}, require=function() return V4Codec end}})()
 local V6Codec = luau.load(fs.readFile("src/server/CurioCarryEnvelope.luau"), {environment={game={GetService=function() return {WaitForChild=function() return "v5" end} end}, require=function() return V5Codec end}})()
-local InstanceCodec = luau.load(fs.readFile("src/server/CurioEarlyCloseEnvelope.luau"), {environment={game={GetService=function() return {WaitForChild=function() return "v6" end} end}, require=function() return V6Codec end}})()
+local V7Codec = luau.load(fs.readFile("src/server/CurioEarlyCloseEnvelope.luau"), {environment={game={GetService=function() return {WaitForChild=function() return "v6" end} end}, require=function() return V6Codec end}})()
+local InstanceCodec = luau.load(fs.readFile("src/server/CurioRetainedEnvelope.luau"), {environment={game={GetService=function() return {WaitForChild=function() return "v7" end} end}, require=function() return V7Codec end}})()
 local a=server("src/server/CurioInstanceActive.server.luau",InstanceCodec)
 local r=server("src/server/CurioInstanceRecovery.server.luau",InstanceCodec)
 local v3=server("src/server/CurioPersistentActive.server.luau",Persistent)
@@ -58,7 +59,7 @@ a.send(p,"show",0) assert(#a.messages[q].items==1 and a.messages[q].items[1].kin
 local count=writes mode="retry"
 assert(a.call(p,"display",nil,0).ok) mode="normal"
 assert(writes==count+1 and #records.player_1.exhibition.instances.records==1)
-assert(records.player_1.format=="curio-progress-envelope-v7" and records.player_1.trade.money==650 and records.player_1.exhibition.types.musicBox)
+assert(records.player_1.format=="curio-progress-envelope-v8" and records.player_1.trade.money==650 and records.player_1.exhibition.types.musicBox)
 assert(records.player_1.future.keep and records.player_1.progress.future.keep and records.player_1.exhibition.future.keep and records.player_1.trade.future.nested.keep=="trade")
 assert(#a.messages[q].items==0 and not a.call(p,"display",nil,0).ok)
 a.send(p,"show",1) assert(#a.messages[q].items==2 and a.messages[q].items[1].kindOnly and a.messages[q].items[2].quantity==1 and a.messages[q].items[2].ordinal==1)
