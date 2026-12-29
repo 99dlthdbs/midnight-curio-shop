@@ -5,7 +5,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Rules = require(ReplicatedStorage:WaitForChild("CurioPendingRules"))
-local Envelope = require(ReplicatedStorage:WaitForChild("CurioStoryEnvelope"))
+local Envelope = require(ReplicatedStorage:WaitForChild("CurioLosslessEnvelope"))
 local PendingActions = require(ReplicatedStorage:WaitForChild("CurioPendingActions"))
 local store
 if not RunService:IsStudio() then
@@ -208,7 +208,7 @@ remote.OnServerInvoke = function(player, action, value, expectedVersion)
 			or "오늘 판매 기회를 다 썼어요. 살펴보고 안 살래요를 눌러요."
 		return {ok = false, state = copy(session.state), pending = copy(session.exhibitionLedger.pending.records), canCarry = canCarry(session), carryFinal = carryFinal(session), carryActive = carryActive(session), trial = publicTrial(session), message = reason}
 	end
-	if (session.trial.status == "complete" or carryFinal(session)) and action ~= "restart" then
+	if (session.trial.status == "complete" or carryFinal(session)) and action ~= "restart" and action ~= "compactLossless" then
 		return {ok = false, state = copy(session.state), pending = copy(session.exhibitionLedger.pending.records), canCarry = canCarry(session), carryFinal = carryFinal(session), carryActive = carryActive(session), trial = publicTrial(session), message = "3일 결과를 확인하고 다시 시작해요."}
 	end
 	if action == "restart" and not carryFinal(session) and (session.trial.status ~= "complete" or session.state.phase ~= "closed" or value ~= nil) then
@@ -218,19 +218,34 @@ remote.OnServerInvoke = function(player, action, value, expectedVersion)
 	if action == "carryDay" and (value ~= "confirm-close" or not canCarry(session)) then
 		return {ok=false, state=copy(session.state), pending=copy(session.exhibitionLedger.pending.records), canCarry=canCarry(session), carryFinal=carryFinal(session), carryActive=carryActive(session), trial=publicTrial(session), message="지금은 다음 날로 넘길 수 없어요."}
 	end
-	if currentCarry and not currentCarry.final and action ~= "observe" and action ~= "store" and action ~= "sell" and action ~= "display" then
+	if currentCarry and not currentCarry.final and action ~= "observe" and action ~= "store" and action ~= "sell" and action ~= "display" and action ~= "compactLossless" then
 		return {ok=false, state=copy(session.state), pending=copy(session.exhibitionLedger.pending.records), canCarry=false, carryFinal=false, carryActive=true, trial=publicTrial(session), message="먼저 현재 물건을 처리해 주세요."}
 	end
 	if currentCarry and currentCarry.final and action == "restart" and value ~= nil then
 		return {ok=false, state=copy(session.state), pending=copy(session.exhibitionLedger.pending.records), canCarry=false, carryFinal=true, carryActive=true, trial=publicTrial(session), message="지금은 다시 시작할 수 없어요."}
 	end
+    if action == "compactLossless" and RunService:IsStudio() then
+        return {ok=false, state=copy(session.state), trial=publicTrial(session), message="저장 결과를 확인할 수 없는 환경이에요."}
+    end
+    if action == "compactLossless" and value ~= "confirm" then
+        return {ok=false, state=copy(session.state), trial=publicTrial(session), message="정확히 같은 기록만 줄일 수 있어요. 확인 후 선택해 주세요."}
+    end
+    if action == "compactLossless" and type(session.saved) == "table"
+        and session.saved.format == "curio-progress-envelope-v10" and #session.saved.refs > 0 then
+        return {ok=true, state=copy(session.state), trial=publicTrial(session), pending=copy(session.exhibitionLedger.pending.records),
+            canCarry=canCarry(session), carryFinal=carryFinal(session), carryActive=carryActive(session),
+            message="같은 기록을 보존하고 있어요. 물건과 잔액은 그대로예요."}
+    end
 	local isPending = action == "hold" or action == "pendingPrepare" or action == "pendingSellGeneral" or action == "pendingSellCollector" or action == "pendingDisplay"
 	if action == "sell" and type(used) == "number" and used >= 2 then
 		return {ok=false, state=copy(session.state), pending=copy(session.exhibitionLedger.pending.records), canCarry=canCarry(session), carryFinal=carryFinal(session), carryActive=carryActive(session), trial=publicTrial(session), message="오늘 판매 기회를 다 썼거나 기록을 확인할 수 없어요."}
 	end
 	session.busy = true
 	local nextState, trial, ledger, message
-	if action == "carryDay" then
+    if action == "compactLossless" then
+        nextState,trial,ledger=copy(session.state),copy(session.trial),copy(session.exhibitionLedger)
+        message="기록 표현을 확인했어요. 물건과 잔액은 그대로예요."
+	elseif action == "carryDay" then
 		nextState, trial, ledger = copy(session.state), copy(session.trial), copy(session.exhibitionLedger)
 		table.insert(ledger.pending.earlyCloseLog.entries, {cycle=ledger.pending.earlyCloseLog.cycle,
             day=trial.day, completed=trial.customers, skipped=3-trial.customers})
@@ -351,12 +366,30 @@ remote.OnServerInvoke = function(player, action, value, expectedVersion)
     end
 	if not RunService:IsStudio() then
 		-- Compare the exact encoded or legacy snapshot loaded for this session.
-		local savedNext = Envelope.encode(nextState, trial, Rules, session.saved, ledger, nextStoryToken)
+		local savedNext = Envelope.encode(nextState, trial, Rules, session.saved, ledger, nextStoryToken, action == "compactLossless")
 		if not savedNext then
 			session.busy = false
+            if action == "compactLossless" then
+                session.error = "기록을 줄여 저장할 수 있는지 확인하지 못했어요. 마지막 확인 상태로 다시 접속해 주세요."
+                if session.sharing then session.sharing = false; publishExhibitions() end
+                return {ok=false, message=session.error}
+            end
             if session.sharing then publishExhibitions() end
 			return {ok = false, state = copy(session.state), pending = copy(session.exhibitionLedger.pending.records), canCarry = canCarry(session), carryFinal = carryFinal(session), carryActive = carryActive(session), trial = publicTrial(session), message = "이 행동을 처리할 수 없어요."}
 		end
+        if action == "compactLossless" then
+            -- JSON length is only a conservative candidate check, not a platform capacity claim.
+            local measured, before, after = pcall(function()
+                if session.saved == nil then return nil, nil end
+                return HttpService:JSONEncode(session.saved), HttpService:JSONEncode(savedNext)
+            end)
+            if not measured or type(before) ~= "string" or type(after) ~= "string" or #after >= #before then
+                session.busy=false
+                session.error="기록을 줄여 저장할 수 있는지 확인하지 못했어요. 마지막 확인 상태로 다시 접속해 주세요."
+                if session.sharing then session.sharing=false; publishExhibitions() end
+                return {ok=false,message=session.error}
+            end
+        end
 		local conflict = false
 		local success = pcall(function()
 			store:UpdateAsync("player_" .. player.UserId, function(old)
