@@ -148,17 +148,25 @@ local function loadPlayer(player)
 		local success, value = pcall(function()
 			return store:GetAsync("player_" .. player.UserId)
 		end)
-		local decoded, progress, ledger, storyToken
-		if success and value ~= nil then decoded, progress, ledger, storyToken = Envelope.decode(value, Rules) end
+		local decoded, progress, ledger, storyToken, saved
+        if success and value ~= nil then
+            local ok, a, b, c, d, snapshot = pcall(function()
+                local trade, trial, exhibition, token = Envelope.decode(value, Rules)
+                if not trade then return nil end
+                return trade, trial, exhibition, token, copy(value)
+            end)
+            if ok then decoded, progress, ledger, storyToken, saved = a, b, c, d, snapshot end
+        end
 		if success and (value == nil or decoded ~= nil) then
 			session.state = decoded or Rules.newState(true)
 			session.trial = progress or Envelope.fresh()
 			session.exhibitionLedger = ledger or Envelope.freshLedger()
             session.storyToken = storyToken
 			session.hadRecord = value ~= nil
-			session.saved = copy(value)
+			session.saved = saved
 		else
-			session.error = "저장 데이터를 불러오지 못했습니다. 다시 접속해 주세요."
+			session.error = success and value ~= nil and "저장 데이터 형식을 확인하지 못했어요. 데이터를 변경하지 않았어요. 다시 접속해 주세요."
+                or "저장 데이터를 불러오지 못했습니다. 다시 접속해 주세요."
 		end
 	end
 	session.busy = false
@@ -359,7 +367,13 @@ remote.OnServerInvoke = function(player, action, value, expectedVersion)
     end
 	if not RunService:IsStudio() then
 		-- Compare the exact encoded or legacy snapshot loaded for this session.
-		local savedNext = Envelope.encode(nextState, trial, Rules, session.saved, ledger, nextStoryToken, action == "compactLossless")
+        local encoded, savedNext = pcall(Envelope.encode, nextState, trial, Rules, session.saved, ledger, nextStoryToken, action == "compactLossless")
+        if not encoded then
+            session.busy=false
+            session.error="저장 데이터를 확인하지 못했어요. 다시 접속해 주세요."
+            if session.sharing then session.sharing=false; publishExhibitions() end
+            return {ok=false,message=session.error}
+        end
 		if not savedNext then
 			session.busy = false
             if action == "compactLossless" then
