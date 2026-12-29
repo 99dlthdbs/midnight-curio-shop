@@ -30,14 +30,21 @@ luau.load(serverSource, {environment = env})()
 local p = {UserId = 123}
 added(p)
 local result = remote.OnServerInvoke(p, "get")
-assert(result.ok and result.state.phase == "inspect" and result.state.itemId == (scenario:find("watch", 1, true) and "pocketWatch" or "musicBox"))
+local complete = scenario:find("result-", 1, true) ~= nil
+assert(result.ok and result.state.phase == (complete and "closed" or "inspect") and result.state.itemId == (scenario:find("watch", 1, true) and "pocketWatch" or "musicBox"))
 if displayed == "unknown" then
     assert(result.state.displayed == nil)
 else
     assert(result.state.displayed == (displayed == "one" and 1 or (displayed == "max" and 1000000000 or 0)))
 end
-assert(result.trial.sales == (scenario:find("unknown", 1, true) and "unknown" or 2))
-assert(not remote.OnServerInvoke(p, "negotiate", nil, result.state.version).ok)
-assert(remote.OnServerInvoke(p, "decline", nil, result.state.version).ok)
+if complete then
+    assert(result.trial.status == "complete" and result.state.money == 0)
+    local restarted = remote.OnServerInvoke(p, "restart", nil, result.state.version)
+    assert(restarted.ok and restarted.state.money == 0 and restarted.state.displayed == result.state.displayed and restarted.trial.day == 1)
+else
+    assert(result.trial.sales == (scenario:find("unknown", 1, true) and "unknown" or 2))
+    assert(not remote.OnServerInvoke(p, "negotiate", nil, result.state.version).ok)
+    assert(remote.OnServerInvoke(p, "decline", nil, result.state.version).ok)
+end
 for _, name in servicesUsed do assert(name ~= "DataStoreService") end
 print("CurioStudioGuard: non-Studio stopped, DataStore unavailable, synthetic scenario valid")

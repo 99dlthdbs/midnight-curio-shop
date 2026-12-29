@@ -2732,6 +2732,12 @@ local function startRecovery(requestScrollRevision, requestView)
 	end
 	recovering = true
 end
+-- Only a confirmed completed snapshot can describe what survives a restart.
+function figma.completedSummary(snapshot, progress)
+	if not snapshot or snapshot.phase ~= "closed" or not progress or progress.status ~= "complete" or type(snapshot.money) ~= "number" then return nil end
+	local display = type(snapshot.displayed) == "number" and ("전시 " .. tostring(snapshot.displayed)) or "전시 확인 안 됨"
+	return "3일 끝 · 손님 9명\n다시 시작해도 유지\n잔액 " .. tostring(snapshot.money) .. "코인 · " .. display
+end
 invoke = function(action, value)
 	if waitingExpired or pending or (recovering and action ~= "get") then return end
 	if figma then figma.hintNumber = (figma.hintNumber or 0) + 1 end
@@ -2896,6 +2902,10 @@ invoke = function(action, value)
 	end
 	if result.ok and state and state.phase == "closed" and trial and (not samePhase or Rules.saleSummary(state)) then
 		speech.Text ..= "\n" .. trialText()
+	end
+	if result.ok then
+		local summary = figma.completedSummary(state, trial)
+		if summary then speech.Text = summary end
 	end
 	if changedNightContext and action ~= "get" then
 		local item = state.itemId == "pocketWatch" and "오래된 회중시계를" or "오르골을"

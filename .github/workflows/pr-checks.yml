@@ -105,6 +105,7 @@ jobs:
           lune run tests/CurioProgressEnvelope.test.luau
           lune run tests/CurioThreeDayServer.test.luau
           lune run tests/CurioThreeDayRecovery.test.luau
+          lune run tests/CurioCompletedSummary.test.luau
           lune run tests/CurioQuotaPresentation.test.luau
           lune run tests/CurioQuotaBanner.test.luau
           lune run tests/CurioThreeDayPinnedRecovery.test.luau
