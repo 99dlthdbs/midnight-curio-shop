@@ -18,7 +18,7 @@ def replace_once(source, old, new):
     return source.replace(old, new, 1)
 
 
-def prepare_server(source):
+def prepare_server(source, inspection=False):
     source = replace_once(source, 'local DataStoreService = game:GetService("DataStoreService")\n',
                           'local RunService = game:GetService("RunService")\nif not RunService:IsStudio() then return end\n')
     source = replace_once(source, 'local RunService = game:GetService("RunService")\n\nlocal Rules', '\nlocal Rules')
@@ -35,6 +35,9 @@ def prepare_server(source):
 end
 
 '''
+    if inspection:
+        steps = '    for _, step in {{"negotiate"}, {"offer", 350}, {"observe"}, {"store"}, {"display"}} do\n        assert(Rules.apply(state, step[1], step[2]))\n    end\n'
+        fixture = replace_once(fixture, steps, '    state.money, state.displayed = 650, 1\n')
     source = source[:start] + fixture + source[stop:]
     start = source.index('\tif not RunService:IsStudio() then\n\t\t-- Compare the exact encoded')
     stop = source.index('\n\tsession.trial = trial', start)
@@ -81,6 +84,7 @@ def verify_place(path):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("output", type=Path)
+    parser.add_argument("--inspection", action="store_true")
     parser.add_argument("--server", choices=("active", "recovery"), default="active")
     args = parser.parse_args()
     output = args.output.resolve()
@@ -90,7 +94,7 @@ def main():
         tmp = Path(tmp)
         server = tmp / "CurioServer.server.luau"
         client = tmp / "CurioClient.client.luau"
-        server.write_text(prepare_server((ROOT / ("src/server/CurioThreeDayServer.server.luau" if args.server == "active" else "src/server/CurioRecoveryServer.server.luau")).read_text()))
+        server.write_text(prepare_server((ROOT / ("src/server/CurioThreeDayServer.server.luau" if args.server == "active" else "src/server/CurioRecoveryServer.server.luau")).read_text(), args.inspection))
         client.write_text('local RunService = game:GetService("RunService")\nif not RunService:IsStudio() then return end\n' + (ROOT / "src/client/CurioClient.client.luau").read_text())
         project = copy.deepcopy(json.loads((ROOT / ("default.project.json" if args.server == "active" else "recovery.project.json")).read_text()))
         absolute_paths(project)
@@ -99,7 +103,8 @@ def main():
         project_path = tmp / "guard.project.json"
         project_path.write_text(json.dumps(project, ensure_ascii=False, indent=2))
         subprocess.run(["python3", str(ROOT / "scripts/check-lighting-project.py"), str(project_path)], check=True)
-        subprocess.run(["lune", "run", str(ROOT / "tests/ExhibitionGuardSource.luau"), str(server)], cwd=ROOT, check=True)
+        guard_test = "ExhibitionInspectionGuardSource.luau" if args.inspection else "ExhibitionGuardSource.luau"
+        subprocess.run(["lune", "run", str(ROOT / "tests" / guard_test), str(server)], cwd=ROOT, check=True)
         built = tmp / "guard.rbxlx"
         subprocess.run(["rojo", "build", str(project_path), "-o", str(built)], check=True)
         subprocess.run(["python3", str(ROOT / "tests/LightingXml.test.py"), str(built)], check=True)

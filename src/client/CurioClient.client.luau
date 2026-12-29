@@ -707,7 +707,7 @@ rounded(figma.balance, 14)
 keyboardEntry = KeyboardEntry.new({
 	getSelected = function() return GuiService.SelectedObject end,
 	setSelected = function(node) GuiService.SelectedObject = node end,
-	isOwn = function(node) return node == close or node == help or (figma and node == figma.storyButton) or node == helpPanel or node == recoveryNotice or node == stage or node == preview or node:IsDescendantOf(stage) or node:IsDescendantOf(helpPanel) end,
+	isOwn = function(node) return node == close or node == help or (figma and (node == figma.storyButton or node == figma.exhibitionOpen or (figma.exhibitionPanel and node:IsDescendantOf(figma.exhibitionPanel)))) or node == helpPanel or node == recoveryNotice or node == stage or node == preview or node:IsDescendantOf(stage) or node:IsDescendantOf(helpPanel) end,
 	canInteract = function()
 		return stage.Visible and state ~= nil
 			and GuiService.GuiNavigationEnabled and not GuiService.MenuIsOpen and UserInputService:GetFocusedTextBox() == nil
@@ -2079,9 +2079,11 @@ figma.reflow = function(width, height, purseHeight, speechWidth, speechHeight)
 	end
 	local plan = figma.layout.plan(safe.X, safe.Y, {questionHeight = questionHeight, answerHeights = answerHeights})
 	if not plan then return false end
+	local narrowed = width < safe.X
+	if narrowed and not figma.layout.narrow(plan, width, selectedClue ~= nil) then return false end
 	-- Header notices and keyboard guidance may make the stage start lower than
 	-- the reference screen; never place an input above the stage's clip edge.
-	local toolShift = math.max(0, originY - plan.tools[1].y)
+	local toolShift = math.max(0, originY - plan.tools[1].y, narrowed and 0 or (112 - plan.tools[1].y))
 	for _, tool in plan.tools do tool.y += toolShift end
 	plan.answerPanel.y += math.max(0, originY - plan.answerPanel.y)
 	plan.priceHit.y = math.max(plan.priceHit.y, originY)
@@ -2118,7 +2120,7 @@ figma.reflow = function(width, height, purseHeight, speechWidth, speechHeight)
 	preview.Parent = gui
 	preview.ZIndex = 2
 	preview.AnchorPoint = Vector2.new(0.5, 0)
-	preview.Position = UDim2.fromOffset(width / 2, plan.itemReference.y)
+	preview.Position = UDim2.fromOffset(plan.itemReference.x + plan.itemReference.width / 2, plan.itemReference.y)
 	preview.Size = UDim2.fromOffset(plan.itemReference.width, plan.itemReference.height)
 	local previewTop = plan.itemReference.y - originY
 	local previewBottom = previewTop + plan.itemReference.height
@@ -2159,7 +2161,7 @@ figma.reflow = function(width, height, purseHeight, speechWidth, speechHeight)
 	if figma.detailsNodes then resizeHelpPanel() end
 	actions.AnchorPoint = Vector2.zero
 	actions.Position = UDim2.fromOffset(0, 0)
-	local canvasHeight = math.max(height, answerBottom + 12, previewBottom + 12, stage.CanvasPosition.Y + height)
+	local canvasHeight = math.max(height, answerBottom + 12, previewBottom + 12, stage.CanvasPosition.Y + height, plan.tools[3].y - originY + plan.tools[3].height + 12)
 	actions.Size = UDim2.new(1, 0, 0, canvasHeight)
 	for _, node in actions:GetChildren() do
 		if node:IsA("TextButton") then
@@ -2226,7 +2228,10 @@ reflow = function()
         speechCenter = left + speechWidth / 2
     end
 	local speechHeight = math.max(46, TextService:GetTextSize(speech.Text, speech.TextSize, speech.Font, Vector2.new(speechWidth - 12, 10000)).Y + 16)
-	if figma and figma.reflow and figma.reflow(width, height, purseHeight, speechWidth, speechHeight) then return end
+	if figma and figma.reflow and figma.reflow(width, height, purseHeight, speechWidth, speechHeight) then
+		if figma.syncExhibition then figma.syncExhibition() end
+		return
+	end
 	if figma and figma.mode then
 		figma.mode = false
 		preview.Parent, preview.ZIndex = stage, 1
@@ -2402,6 +2407,7 @@ reflow = function()
 	end
 	stage.CanvasSize = UDim2.fromOffset(0, positions.canvasHeight)
 	updateHeaderNotice()
+	if figma and figma.syncExhibition then figma.syncExhibition() end
 	lastViewportHeight = height
 end
 focusInitial = function()
@@ -3242,6 +3248,12 @@ task.spawn(function()
     open.ZIndex, open.Parent = 30, gui
     local show = control("Share", "내 전시 공개", UDim2.fromOffset(8, 8), UDim2.new(0.5, -12, 0, 44))
     local hide = control("Hide", "공개 끄기", UDim2.new(0.5, 4, 0, 8), UDim2.new(0.5, -12, 0, 44))
+    figma.exhibitionOpen, figma.exhibitionPanel = open, panel
+    for _, controlNode in {open, show, hide} do
+        controlNode.SelectionGained:Connect(function(direction)
+            if keyboardEntry then keyboardEntry:selectionGained(controlNode, direction ~= nil and direction ~= Enum.GuiNavigationDirection.None) end
+        end)
+    end
     local status = Instance.new("TextLabel")
     status.Position, status.Size = UDim2.fromOffset(8, 56), UDim2.new(1, -16, 0, 20)
     status.BackgroundTransparency, status.TextColor3 = 1, palette.ink
@@ -3279,8 +3291,10 @@ task.spawn(function()
         local split = compact and stage.Visible and panel.Visible
         applyStageSplit(split)
         -- Keep the opener above the panel and clear of the help button when visible.
-        local panelTop = help.Visible and 109 or 70
-        open.Position = UDim2.new(1, -12, 0, help.Visible and 60 or 21)
+        local inspectHeader = state and state.phase == "inspect" and figma.mode
+        local lowerOpener = help.Visible or inspectHeader
+        local panelTop = lowerOpener and 109 or 70
+        open.Position = UDim2.new(1, -12, 0, lowerOpener and 60 or 21)
         panel.AnchorPoint = split and Vector2.new(1, 0) or (landscape and Vector2.new(0.5, 0) or Vector2.new(1, 0))
         panel.Position = split and UDim2.new(1, -12, 0, panelTop)
             or (landscape and UDim2.new(0.5, compact and 50 or 0, 0, panelTop) or UDim2.new(1, -12, 0, panelTop))
@@ -3302,15 +3316,46 @@ task.spawn(function()
         end
         list.CanvasSize = UDim2.fromOffset(0, count * (rowHeight + 4))
     end
+    figma.syncExhibition = reflowExhibition
     reflowExhibition()
     viewportMeasure:GetPropertyChangedSignal("AbsoluteSize"):Connect(reflowExhibition)
     stage:GetPropertyChangedSignal("Visible"):Connect(reflowExhibition)
     help:GetPropertyChangedSignal("Visible"):Connect(reflowExhibition)
     stage:GetPropertyChangedSignal("Size"):Connect(function() if not adjustingStage then reflowExhibition() end end)
+    local savedSelection
+    local function visibleInStage(target)
+        local node = target
+        while node and node ~= stage do
+            if node:IsA("GuiObject") and not node.Visible then return false end
+            node = node.Parent
+        end
+        return node == stage
+    end
     open.Activated:Connect(function()
-        panel.Visible = not panel.Visible
+        local opening = not panel.Visible
+        local selected = GuiService.SelectedObject
+        if opening then
+            savedSelection = stage.Visible and selected and selected:IsDescendantOf(stage) and selected or nil
+            if savedSelection then
+                if keyboardEntry then keyboardEntry:transfer(savedSelection, open) end
+                GuiService.SelectedObject = open
+            end
+        end
+        panel.Visible = opening
         reflowExhibition()
-        if panel.Visible then exhibition:FireServer("view") end
+        if opening then
+            exhibition:FireServer("view")
+        else
+            local target = savedSelection
+            savedSelection = nil
+            task.defer(function()
+                if target and stage.Visible and not panel.Visible and GuiService.SelectedObject == open
+                    and visibleInStage(target) and target.Selectable and target.Active then
+                    if keyboardEntry then keyboardEntry:transfer(open, target) end
+                    GuiService.SelectedObject = target
+                end
+            end)
+        end
     end)
     show.Activated:Connect(function() exhibition:FireServer("show", state and state.version) end)
     hide.Activated:Connect(function() exhibition:FireServer("hide") end)

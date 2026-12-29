@@ -103,6 +103,8 @@ jobs:
         run: |
           python3 scripts/build-exhibition-studio-guard.py "$RUNNER_TEMP/exhibition-guard.rbxlx"
           python3 scripts/build-exhibition-studio-guard.py "$RUNNER_TEMP/exhibition-recovery-guard.rbxlx" --server recovery
+          python3 scripts/build-exhibition-studio-guard.py "$RUNNER_TEMP/exhibition-inspect.rbxlx" --inspection
+          python3 scripts/build-exhibition-studio-guard.py "$RUNNER_TEMP/exhibition-inspect-recovery.rbxlx" --inspection --server recovery
       - name: Verify serialized and decoded lighting
         run: |
           python3 tests/LightingXml.test.py "$RUNNER_TEMP/midnight-curio.rbxlx"
