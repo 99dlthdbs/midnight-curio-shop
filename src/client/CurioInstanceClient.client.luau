@@ -2625,6 +2625,7 @@ end
 requestDisplayRefresh()
 
 setInteractive = function()
+    if figma and figma.updateDelete then figma.updateDelete() end
 	if (pending or recovering) and arrival:isActive() then arrival:finish(false) end
 	updateDisplay()
 	local enabled = not pending and not recovering
@@ -2772,6 +2773,7 @@ end
 invoke = function(action, value)
 	if waitingExpired or pending or (recovering and action ~= "get") then return end
 	figma.confirmClose = false
+    if action ~= "deletePrepare" and action ~= "deleteList" then figma.deleteProposal=nil end
 	if figma then figma.hintNumber = (figma.hintNumber or 0) + 1 end
 	if dismissHelp then dismissHelp() end
 	if action == "get" or action == "decline" or action == "next" then customerStory = nil end
@@ -2881,11 +2883,27 @@ invoke = function(action, value)
 	-- An unpaired response cannot replace the last confirmed day/counts.
 	if result.state then trial = type(result.trial) == "table" and result.trial or nil end
 	if result.state and type(result.pending) == "table" then figma.pendingRecords = result.pending end
+    if action == "get" and result.ok and type(result.deleted)=="table" then figma.deletedRecords=result.deleted end
+    if action == "deleteConfirm" then
+        figma.deleteNotice=result.message
+        if result.ok and result.state and type(value)=="table" and type(value.id)=="string" then
+            local remaining={}
+            for _,record in ipairs(figma.deleteRecords or {}) do if record.id~=value.id then table.insert(remaining,record) end end
+            figma.deleteRecords=remaining
+            figma.deletedRecords=figma.deletedRecords or {}
+            table.insert(figma.deletedRecords,{id=value.id,requestId=value.requestId})
+        end
+    end
+    if action == "deleteList" and result.ok and type(result.deleteRecords)=="table" then figma.deleteRecords=result.deleteRecords end
+    if action == "deletePrepare" then
+        figma.deleteProposal=result.ok and result.deleteProposal or nil
+        if not result.ok then figma.deleteNotice=result.message end
+    end
 	if result.state then
 		figma.canCarry, figma.carryFinal, figma.carryActive = result.canCarry == true, result.carryFinal == true, result.carryActive == true
 	end
 	-- A rejected, missing or discontinuous revision cannot confirm continuity.
-	if customerStory and (not result.ok or not state or (state.phase ~= "inspect" and state.phase ~= "negotiate" and state.phase ~= "counter")
+	if action ~= "deleteList" and action ~= "deletePrepare" and customerStory and (not result.ok or not state or (state.phase ~= "inspect" and state.phase ~= "negotiate" and state.phase ~= "counter")
 		or (state.itemId or "musicBox") ~= customerStory.itemId or state.day ~= customerStory.day
 		or type(previousVersion) ~= "number" or type(state.version) ~= "number" or state.version ~= previousVersion + 1) then
 		customerStory = nil
@@ -3028,6 +3046,7 @@ invoke = function(action, value)
 		and state.itemId == previousItemId and state.day == previousDay
 	if state then render() end
 	if figma.updatePending then figma.updatePending() end
+    if figma.updateDelete then figma.updateDelete() end
 	if result.ok and feedbackRemaining then syncFeedbackVisibility() end
 	local focused = false
 	if stage.Visible then
@@ -3547,4 +3566,63 @@ task.spawn(function()
     end)
     closePending.Activated:Connect(function() panel.Visible=false GuiService.SelectedObject=open end)
     figma.updatePending()
+end)
+
+-- Review-only explicit deletion: private IDs, separate impact and final confirmation.
+task.spawn(function()
+    local open=Instance.new("TextButton")
+    open.Name,open.Text="DeleteOpen","전시 정리"
+    open.Position,open.Size=UDim2.fromOffset(8,110),UDim2.fromOffset(112,44)
+    open.BackgroundColor3,open.TextColor3,open.TextSize=palette.cream,palette.ink,14
+    open.ZIndex,open.Parent=40,gui
+    local pane=Instance.new("ScrollingFrame") pane.Name="DeletePanel" pane.Size=UDim2.new(1,-16,1,-64)
+    pane.Position=UDim2.fromOffset(8,56) pane.BackgroundColor3=palette.cream pane.Visible=false pane.ZIndex=41
+    pane.CanvasSize=UDim2.fromOffset(0,364) pane.ScrollBarThickness=6 pane.Parent=gui
+    local message=Instance.new("TextLabel") message.Name="DeleteImpact" message.Size=UDim2.new(1,-16,0,170)
+    message.Position=UDim2.fromOffset(8,8) message.BackgroundTransparency=1 message.TextColor3=palette.ink
+    message.TextSize=14 message.TextWrapped=true message.TextYAlignment=Enum.TextYAlignment.Top message.ZIndex=42 message.Parent=pane
+    local list=Instance.new("ScrollingFrame") list.Name="DeleteList" list.Position=UDim2.fromOffset(8,180)
+    list.Size=UDim2.new(1,-16,0,112) list.BackgroundTransparency=1 list.ScrollBarThickness=6 list.ZIndex=42 list.Parent=pane
+    local layout=Instance.new("UIListLayout") layout.Padding=UDim.new(0,4) layout.Parent=list
+    local cancel=Instance.new("TextButton") cancel.Name="DeleteCancel" cancel.Text="취소"
+    cancel.Position=UDim2.fromOffset(8,310) cancel.Size=UDim2.new(0.5,-12,0,44)
+    cancel.BackgroundColor3,cancel.TextColor3,cancel.ZIndex=palette.muted,palette.ink,42 cancel.Parent=pane
+    local confirm=Instance.new("TextButton") confirm.Name="DeleteConfirm" confirm.Text="영구 삭제 확인"
+    confirm.Position=UDim2.new(0.5,4,0,310) confirm.Size=UDim2.new(0.5,-12,0,44)
+    confirm.BackgroundColor3,confirm.TextColor3,confirm.ZIndex=palette.muted,palette.ink,42 confirm.Parent=pane
+    confirm.Visible=false
+    figma.updateDelete=function()
+        if not pane.Visible then return end
+        for _,child in ipairs(list:GetChildren()) do if child:IsA("GuiObject") then child:Destroy() end end
+        local proposal=figma.deleteProposal
+        confirm.Visible=type(proposal)=="table" and not pending and not recovering
+        if proposal then
+            local name=proposal.item=="pocketWatch" and "회중시계" or "오르골"
+            message.Text=name.." · "..proposal.id.."\n복구할 수 없습니다. 이 물건과 기록이 영구 삭제됩니다.\n전시 "..proposal.count.." → "..(proposal.count-1).." · 공개 비교에서 제외됩니다.\n잔액·판매 횟수는 그대로이며 공개는 중지됩니다. 이전 종류 이력은 남을 수 있습니다."
+            GuiService.SelectedObject=cancel
+        else
+            message.Text=pending and "처리 중이에요. 잠시 기다려 주세요." or (recovering and (recoveryDetail or "다시 접속해 확인해 주세요.") or (figma.deleteNotice or "삭제할 내 전시 물건을 고르세요. 선택 전에는 삭제되지 않습니다."))
+            for _,record in ipairs(figma.deleteRecords or {}) do
+                local row=Instance.new("TextButton") row.Name="DeleteChoice" row.Size=UDim2.new(1,-6,0,44)
+                row.Text=(record.item=="pocketWatch" and "회중시계 · " or "오르골 · ")..record.id
+                row.BackgroundColor3,row.TextColor3,row.ZIndex=palette.muted,palette.ink,43 row.Parent=list
+                row.Activated:Connect(function() if not pending and not recovering then invoke("deletePrepare",record.id) end end)
+            end
+            for _,record in ipairs(figma.deletedRecords or {}) do
+                local row=Instance.new("TextLabel") row.Name="DeletedMarker" row.Size=UDim2.new(1,-6,0,44)
+                row.Text="삭제 표식 · "..tostring(record.id)..(record.requestId and " · 기록 확인" or " · 요청 결과 미상")
+                row.TextWrapped=true row.BackgroundTransparency=1 row.TextColor3,row.ZIndex=palette.ink,43 row.Parent=list
+            end
+        end
+        list.CanvasSize=UDim2.fromOffset(0,layout.AbsoluteContentSize.Y)
+    end
+    open.Activated:Connect(function()
+        if pending or recovering or not state then return end
+        pane.Visible=true figma.deleteProposal=nil figma.deleteNotice=nil figma.deleteRecords={} invoke("deleteList")
+    end)
+    cancel.Activated:Connect(function() figma.deleteProposal=nil pane.Visible=false GuiService.SelectedObject=open end)
+    confirm.Activated:Connect(function()
+        local p=figma.deleteProposal
+        if p and not pending and not recovering then invoke("deleteConfirm",{id=p.id,nonce=p.nonce,requestId=p.requestId}) end
+    end)
 end)
