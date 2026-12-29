@@ -3601,7 +3601,7 @@ task.spawn(function()
             message.Text=name.." · "..proposal.id.."\n복구할 수 없습니다. 이 물건과 기록이 영구 삭제됩니다.\n전시 "..proposal.count.." → "..(proposal.count-1).." · 공개 비교에서 제외됩니다.\n잔액·판매 횟수는 그대로이며 공개는 중지됩니다. 이전 종류 이력은 남을 수 있습니다."
             GuiService.SelectedObject=cancel
         else
-            message.Text=pending and "처리 중이에요. 잠시 기다려 주세요." or (recovering and (recoveryDetail or "다시 접속해 확인해 주세요.") or (figma.deleteNotice or "삭제할 내 전시 물건을 고르세요. 선택 전에는 삭제되지 않습니다."))
+            message.Text=pending and "처리 중이에요. 잠시 기다려 주세요." or (recovering and (recoveryDetail or "다시 접속해 확인해 주세요.") or (figma.deleteNotice or (#(figma.deleteRecords or {})==0 and "출처가 확인된 삭제 가능 전시가 없어요. 이전 기록은 확인할 수 없어요." or "삭제할 내 전시 물건을 고르세요. 선택 전에는 삭제되지 않습니다.")))
             for _,record in ipairs(figma.deleteRecords or {}) do
                 local row=Instance.new("TextButton") row.Name="DeleteChoice" row.Size=UDim2.new(1,-6,0,44)
                 row.Text=(record.item=="pocketWatch" and "회중시계 · " or "오르골 · ")..record.id

@@ -14,6 +14,7 @@ local retainedCodec = luau.load(fs.readFile("src/server/CurioRetainedEnvelope.lu
 local storyCodec = luau.load(fs.readFile("src/server/CurioStoryEnvelope.luau"), {environment={game={GetService=function() return {WaitForChild=function() return "retained" end} end},require=function() return retainedCodec end}})()
 local losslessCodec = luau.load(fs.readFile("src/server/CurioLosslessEnvelope.luau"), {environment={game={GetService=function() return {WaitForChild=function() return "story" end} end},require=function() return storyCodec end}})()
 local deletionCodec = luau.load(fs.readFile("src/server/CurioDeletionEnvelope.luau"), {environment={game={GetService=function() return {WaitForChild=function() return "lossless" end} end},require=function() return losslessCodec end}})()
+local issuedCodec = luau.load(fs.readFile("src/server/CurioIssuedEnvelope.luau"), {environment={game={GetService=function() return {WaitForChild=function() return "deletion" end} end},require=function() return deletionCodec end}})()
 
 
 local source=fs.readFile(process.args[1])
@@ -23,7 +24,7 @@ local function boot(studio)
  local players={PlayerAdded={Connect=function(_,f) added=f end},PlayerRemoving={Connect=function() end},GetPlayers=function() return {} end}
  local services={Players=players,RunService={IsStudio=function() return studio end},ReplicatedStorage={WaitForChild=function(_,n) return n end},HttpService={GenerateGUID=function() guid+=1 return "fixture-"..guid end}}
  local env={game={GetService=function(_,n) assert(services[n],"unexpected service "..n) return services[n] end},workspace={},
-  require=function(n) return n=="CurioDeletionEnvelope" and deletionCodec or n=="CurioPendingActions" and PendingActions or n=="CurioRecoveryProgress" and recovery or rules end,
+  require=function(n) return n=="CurioIssuedEnvelope" and issuedCodec or n=="CurioDeletionEnvelope" and deletionCodec or n=="CurioPendingActions" and PendingActions or n=="CurioRecoveryProgress" and recovery or rules end,
   os={clock=function() now+=4 return now end},task={spawn=function(f,...) f(...) end},Instance={new=function(k)
    if k=="RemoteFunction" then remote={} return remote end
    return {OnServerEvent={Connect=function(_,f) handler=f end},FireClient=function() end}

@@ -31,7 +31,7 @@ local function server(path, codec)
  local position=setmetatable({}, {__sub=function() return {Magnitude=0} end})
  local part={Position=position,IsA=function(_,kind) return kind=="BasePart" end}
  local workspace={FindFirstChild=function() return {FindFirstChild=function() return part end} end}
- local env={game={GetService=function(_, n) return services[n] end},workspace=workspace,os={clock=function() return now end},task={spawn=function(f,...) f(...) end},require=function(name) return (name == "CurioDeletionEnvelope" or name == "CurioLosslessEnvelope" or name == "CurioStoryEnvelope" or name == "CurioRetainedEnvelope" or name == "CurioEarlyCloseEnvelope" or name == "CurioCarryEnvelope" or name == "CurioPendingEnvelope" or name == "CurioInstanceEnvelope" or name == "CurioPersistentEnvelope") and codec or (name == "CurioPendingActions" and PendingActions) or (name == "CurioProgressEnvelope" and Base or (name == "CurioRecoveryProgress" and Recovery or Rules)) end,Instance={new=function(kind)
+ local env={game={GetService=function(_, n) return services[n] end},workspace=workspace,os={clock=function() return now end},task={spawn=function(f,...) f(...) end},require=function(name) return (name == "CurioIssuedEnvelope" or name == "CurioDeletionEnvelope" or name == "CurioLosslessEnvelope" or name == "CurioStoryEnvelope" or name == "CurioRetainedEnvelope" or name == "CurioEarlyCloseEnvelope" or name == "CurioCarryEnvelope" or name == "CurioPendingEnvelope" or name == "CurioInstanceEnvelope" or name == "CurioPersistentEnvelope") and codec or (name == "CurioPendingActions" and PendingActions) or (name == "CurioProgressEnvelope" and Base or (name == "CurioRecoveryProgress" and Recovery or Rules)) end,Instance={new=function(kind)
   if kind == "RemoteFunction" then remote={} return remote end
   return {OnServerEvent={Connect=function(_, f) handler=f end},FireClient=function(_, p, items, own, unknown, mine) messages[p]={items=clone(items),own=own,unknown=unknown,mine=clone(mine)} end}
  end}}
@@ -47,7 +47,8 @@ local V7Codec = luau.load(fs.readFile("src/server/CurioEarlyCloseEnvelope.luau")
 local V8Codec = luau.load(fs.readFile("src/server/CurioRetainedEnvelope.luau"), {environment={game={GetService=function() return {WaitForChild=function() return "v7" end} end}, require=function() return V7Codec end}})()
 local V9Codec = luau.load(fs.readFile("src/server/CurioStoryEnvelope.luau"), {environment={game={GetService=function() return {WaitForChild=function() return "v8" end} end}, require=function() return V8Codec end}})()
 local V10Codec = luau.load(fs.readFile("src/server/CurioLosslessEnvelope.luau"), {environment={game={GetService=function() return {WaitForChild=function() return "v9" end} end}, require=function() return V9Codec end}})()
-local Codec = luau.load(fs.readFile("src/server/CurioDeletionEnvelope.luau"), {environment={game={GetService=function() return {WaitForChild=function() return "v10" end} end}, require=function() return V10Codec end}})()
+local V11Codec = luau.load(fs.readFile("src/server/CurioDeletionEnvelope.luau"), {environment={game={GetService=function() return {WaitForChild=function() return "v10" end} end}, require=function() return V10Codec end}})()
+local Codec = luau.load(fs.readFile("src/server/CurioIssuedEnvelope.luau"), {environment={game={GetService=function() return {WaitForChild=function() return "v11" end} end}, require=function() return V11Codec end}})()
 local a=server("src/server/CurioInstanceActive.server.luau",Codec)
 local r=server("src/server/CurioInstanceRecovery.server.luau",Codec)
 local full=Codec.freshLedger()
@@ -154,7 +155,7 @@ records.player_510=assert(Codec.encode(Rules.newState(true),{status="active",day
 owner=r.join(510)
 local displayed=r.call(owner,"pendingDisplay","held-identity",0)
 assert(displayed.ok and #displayed.pending==0 and displayed.state.displayed==1, tostring(displayed.message))
-local saved=records.player_510.exhibition.instances.records[1]
+local saved=records.player_510.source.exhibition.instances.records[1]
 assert(saved.id=="held-identity" and saved.item=="pocketWatch" and saved.origin.purchasePrice==350)
 r.leave(owner)
 -- Conflicting sessions and unknown commit result never repeat the hold.

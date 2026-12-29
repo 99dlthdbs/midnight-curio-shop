@@ -27,12 +27,19 @@ end
 local store={}
 store["Get".."Async"]=function(_,key)
     if not memory[key] then
-        local ledger=Envelope.freshLedger() ledger.historyUnknown=false
+        local ledger=Envelope.freshLedger() -- Synthetic fixture retains unknown historical ownership.
         local item=tonumber(string.match(key,"%d+")) % 2 == 0 and "pocketWatch" or "musicBox"
         ledger=assert(Envelope.record(ledger,item,"fixture-first"))
         ledger=assert(Envelope.record(ledger,item,"fixture-second"))
-        local state=Rules.newState(true) state.displayed=2
-        memory[key]=assert(Envelope.encode(state,{status="active",day=3,customers=0,sales=0},Rules,nil,ledger,nil,false,{}))
+        local state=Rules.newState(true) state.displayed=2 state.version=1
+        local origin=Rules.newState(false) origin.itemId=item
+        assert(Rules.apply(origin,"negotiate")) assert(Rules.apply(origin,"offer",350))
+        assert(Rules.apply(origin,"observe")) assert(Rules.apply(origin,"store"))
+        local issued={}
+        for _,record in ipairs(ledger.instances.records) do
+            table.insert(issued,assert(Envelope.makeEvidence("direct",record,origin,0,Rules)))
+        end
+        memory[key]=assert(Envelope.encode(state,{status="active",day=3,customers=0,sales=0},Rules,nil,ledger,nil,false,{},issued))
     end
     return memory[key]
 end
