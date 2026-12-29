@@ -32,6 +32,7 @@ local function boot(studio)
  assert(x.state.phase==(process.args[2]=="context" and "waiting" or (process.args[2]=="inspection" and "inspect" or "closed")))
  if process.args[2]=="context" then assert(x.trial.day==tonumber(process.args[3]) and y.trial.day==tonumber(process.args[3])) end
  handler(a,"show",0) assert(#messages[b].items==2 and messages[b].items[1].item=="musicBox" and messages[b].items[1].quantity==2 and messages[b].items[2].ordinal==2)
+ assert(messages[b].unknown == (process.args[4] ~= "known"), "synthetic history flag must match fixture")
  handler(b,"show",0) assert(#messages[a].items==2 and messages[a].items[1].item=="pocketWatch")
  handler(a,"hide") assert(#messages[b].items==0 and #messages[a].items==2)
  if process.args[2]=="display" then

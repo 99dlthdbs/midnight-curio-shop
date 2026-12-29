@@ -18,7 +18,7 @@ def replace_once(source, old, new):
     return source.replace(old, new, 1)
 
 
-def prepare_server(source, inspection=False, context_day=None):
+def prepare_server(source, inspection=False, context_day=None, known_history=False):
     source = replace_once(source, 'local DataStoreService = game:GetService("DataStoreService")\n',
                           'local RunService = game:GetService("RunService")\nif not RunService:IsStudio() then return end\n')
     source = replace_once(source, 'local RunService = game:GetService("RunService")\n\nlocal Rules', '\nlocal Rules')
@@ -38,6 +38,8 @@ end
     if inspection:
         steps = '    for _, step in {{"negotiate"}, {"offer", 350}, {"observe"}, {"store"}, {"display"}} do\n        assert(Rules.apply(state, step[1], step[2]))\n    end\n'
         fixture = replace_once(fixture, steps, '    state.money, state.displayed = 650, 1\n')
+    if known_history:
+        fixture = replace_once(fixture, 'historyUnknown = true', 'historyUnknown = false')
     if context_day is not None:
         if not inspection or context_day not in (1, 2, 3):
             raise ValueError("context day requires inspection fixture and day 1, 2 or 3")
@@ -92,6 +94,7 @@ def main():
     parser.add_argument("output", type=Path)
     parser.add_argument("--inspection", action="store_true")
     parser.add_argument("--context-day", type=int, choices=(1, 2, 3))
+    parser.add_argument("--known-history", action="store_true")
     parser.add_argument("--server", choices=("active", "recovery"), default="active")
     args = parser.parse_args()
     if args.context_day is not None and not args.inspection:
@@ -103,7 +106,7 @@ def main():
         tmp = Path(tmp)
         server = tmp / "CurioServer.server.luau"
         client = tmp / "CurioClient.client.luau"
-        server.write_text(prepare_server((ROOT / ("src/server/CurioInstanceActive.server.luau" if args.server == "active" else "src/server/CurioInstanceRecovery.server.luau")).read_text(), args.inspection, args.context_day))
+        server.write_text(prepare_server((ROOT / ("src/server/CurioInstanceActive.server.luau" if args.server == "active" else "src/server/CurioInstanceRecovery.server.luau")).read_text(), args.inspection, args.context_day, args.known_history))
         client.write_text('local RunService = game:GetService("RunService")\nif not RunService:IsStudio() then return end\n' + (ROOT / "src/client/CurioInstanceClient.client.luau").read_text())
         project = copy.deepcopy(json.loads((ROOT / ("instances.project.json" if args.server == "active" else "instances-recovery.project.json")).read_text()))
         absolute_paths(project)
@@ -113,7 +116,7 @@ def main():
         project_path.write_text(json.dumps(project, ensure_ascii=False, indent=2))
         subprocess.run(["python3", str(ROOT / "scripts/check-lighting-project.py"), str(project_path)], check=True)
         guard_test = "CurioInstanceGuardSource.luau"
-        subprocess.run(["lune", "run", str(ROOT / "tests" / guard_test), str(server), "context" if args.context_day else ("inspection" if args.inspection else "display"), str(args.context_day or 0)], cwd=ROOT, check=True)
+        subprocess.run(["lune", "run", str(ROOT / "tests" / guard_test), str(server), "context" if args.context_day else ("inspection" if args.inspection else "display"), str(args.context_day or 0), "known" if args.known_history else "unknown"], cwd=ROOT, check=True)
         built = tmp / "guard.rbxlx"
         subprocess.run(["rojo", "build", str(project_path), "-o", str(built)], check=True)
         subprocess.run(["python3", str(ROOT / "tests/LightingXml.test.py"), str(built)], check=True)
