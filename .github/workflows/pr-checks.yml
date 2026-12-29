@@ -130,6 +130,15 @@ jobs:
               python3 scripts/build-instance-cap-guard.py "$RUNNER_TEMP/cap-$server-$phase.rbxlx" --server "$server" --phase "$phase"
             done
           done
+      - name: Build isolated carried-trade fixtures
+        run: |
+          for server in active recovery; do
+            for phase in night sell; do
+              for day in 1 3; do
+                python3 scripts/build-instance-carry-guard.py "$RUNNER_TEMP/carry-$server-$phase-$day.rbxlx" --server "$server" --phase "$phase" --day "$day"
+              done
+            done
+          done
       - name: Verify serialized and decoded lighting
         run: |
           python3 tests/LightingXml.test.py "$RUNNER_TEMP/midnight-curio.rbxlx"
@@ -144,6 +153,7 @@ jobs:
           lune run tests/CurioPersistentExhibition.test.luau
           lune run tests/CurioInstanceExhibition.test.luau
           lune run tests/CurioPending.test.luau
+          lune run tests/CurioCarry.test.luau
           lune run tests/CurioPendingUi.test.luau
           lune run tests/CurioInstanceClientCompile.test.luau
           lune run tests/CurioThreeDayServer.test.luau

@@ -5,7 +5,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Rules = require(ReplicatedStorage:WaitForChild("CurioPendingRules"))
-local Envelope = require(ReplicatedStorage:WaitForChild("CurioPendingEnvelope"))
+local Envelope = require(ReplicatedStorage:WaitForChild("CurioCarryEnvelope"))
 local PendingActions = require(ReplicatedStorage:WaitForChild("CurioPendingActions"))
 local store
 if not RunService:IsStudio() then
@@ -85,7 +85,25 @@ local function publicTrial(session)
     if trial and type(trial.sales) == "number" and session.exhibitionLedger and session.exhibitionLedger.pending then
         trial.sales += session.exhibitionLedger.pending.daySales
     end
+    local carry = session.exhibitionLedger and session.exhibitionLedger.pending.currentCarry
+    if trial and carry and carry.final then trial.status, trial.customers = "complete", 3 end
     return trial
+end
+
+local function canCarry(session)
+    local state, trial, ledger = session.state, session.trial, session.exhibitionLedger
+    if not state or not ledger or not ledger.pending or ledger.pending.currentCarry or trial.status ~= "active"
+        or (state.phase ~= "night" and state.phase ~= "sell") or not state.owned
+        or trial.customers ~= 2 or type(trial.sales) ~= "number"
+        or trial.sales + ledger.pending.daySales ~= 2 then return false end
+    return #ledger.pending.records >= Envelope.capacity and #ledger.instances.records >= Envelope.limit
+end
+local function carryFinal(session)
+    local carry = session.exhibitionLedger and session.exhibitionLedger.pending.currentCarry
+    return carry ~= nil and carry.final == true
+end
+local function carryActive(session)
+    return session.exhibitionLedger ~= nil and session.exhibitionLedger.pending.currentCarry ~= nil
 end
 
 -- Compare the entire saved snapshot, including fields from older or newer versions.
@@ -143,17 +161,17 @@ remote.OnServerInvoke = function(player, action, value, expectedVersion)
 	if action == "get" then
 		local object = Rules.itemObject(session.state)
 		local messages = { held = object .. " 보관했어요.", general = object .. " 팔았어요!", collector = object .. " 팔았어요!", display = object .. " 가게에 전시했어요!", declined = "이번에는 사지 않았어요." }
-		local message = session.state.phase == "waiting" and "손님: 안녕하세요! 이 물건 좀 봐 주실래요?" or messages[session.state.result]
+		local message = carryFinal(session) and "3일이 끝났어요. 다시 시작한 뒤 이 물건을 계속 처리해요." or session.state.phase == "waiting" and "손님: 안녕하세요! 이 물건 좀 봐 주실래요?" or messages[session.state.result]
 		if not message and session.state.phase == "night" then
 			local item = session.state.purchasePrice and (session.state.purchasePrice .. "코인에 산 " .. object) or object
 			message = item .. (session.state.observed and " 진열장에 넣어보세요." or " 열어보세요.")
 		elseif not message and session.state.phase == "sell" then
 			message = object .. " 팔거나 가게에 전시할지 골라보세요."
 		end
-		return { ok = true, state = copy(session.state), message = message or ("손님의 " .. object .. " 살펴보세요."), storyToken = session.storyToken, trial = publicTrial(session), pending = copy(session.exhibitionLedger.pending.records) }
+		return { ok = true, state = copy(session.state), message = message or ("손님의 " .. object .. " 살펴보세요."), storyToken = session.storyToken, trial = publicTrial(session), pending = copy(session.exhibitionLedger.pending.records), canCarry = canCarry(session), carryFinal = carryFinal(session), carryActive = carryActive(session) }
 	end
 	if expectedVersion ~= session.state.version then
-		return { ok = false, state = copy(session.state), pending = copy(session.exhibitionLedger.pending.records), trial = publicTrial(session), message = "상태가 변경되어 화면을 새로 고쳤습니다." }
+		return { ok = false, state = copy(session.state), pending = copy(session.exhibitionLedger.pending.records), canCarry = canCarry(session), carryFinal = carryFinal(session), carryActive = carryActive(session), trial = publicTrial(session), message = "상태가 변경되어 화면을 새로 고쳤습니다." }
 	end
 	if action == "start" and session.state.phase == "waiting" then
 		local customer = workspace:FindFirstChild("Customer")
@@ -162,13 +180,13 @@ remote.OnServerInvoke = function(player, action, value, expectedVersion)
 		local root = character and character:FindFirstChild("HumanoidRootPart")
 		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 		if not body or not body:IsA("BasePart") then
-			return { ok = false, state = copy(session.state), pending = copy(session.exhibitionLedger.pending.records), trial = publicTrial(session), message = "손님을 찾을 수 없어요. 잠시 후 다시 눌러 주세요." }
+			return { ok = false, state = copy(session.state), pending = copy(session.exhibitionLedger.pending.records), canCarry = canCarry(session), carryFinal = carryFinal(session), carryActive = carryActive(session), trial = publicTrial(session), message = "손님을 찾을 수 없어요. 잠시 후 다시 눌러 주세요." }
 		end
 		if not root or not root:IsA("BasePart") or not humanoid or humanoid.Health <= 0 then
-			return { ok = false, state = copy(session.state), pending = copy(session.exhibitionLedger.pending.records), trial = publicTrial(session), message = "캐릭터가 준비되면 다시 눌러 주세요." }
+			return { ok = false, state = copy(session.state), pending = copy(session.exhibitionLedger.pending.records), canCarry = canCarry(session), carryFinal = carryFinal(session), carryActive = carryActive(session), trial = publicTrial(session), message = "캐릭터가 준비되면 다시 눌러 주세요." }
 		end
 		if (root.Position - body.Position).Magnitude > 12 then
-			return { ok = false, state = copy(session.state), pending = copy(session.exhibitionLedger.pending.records), trial = publicTrial(session), message = "손님에게 가까이 가서 다시 눌러 주세요." }
+			return { ok = false, state = copy(session.state), pending = copy(session.exhibitionLedger.pending.records), canCarry = canCarry(session), carryFinal = carryFinal(session), carryActive = carryActive(session), trial = publicTrial(session), message = "손님에게 가까이 가서 다시 눌러 주세요." }
 		end
 	end
 
@@ -179,31 +197,59 @@ remote.OnServerInvoke = function(player, action, value, expectedVersion)
 	if blocked and (action == "negotiate" or action == "offer" or action == "counterAccept" or action == "counterReject") then
 		local reason = quota.sales == "unknown" and "오늘 판매 기록을 확인할 수 없어요. 살펴보고 안 살래요를 눌러요."
 			or "오늘 판매 기회를 다 썼어요. 살펴보고 안 살래요를 눌러요."
-		return {ok = false, state = copy(session.state), pending = copy(session.exhibitionLedger.pending.records), trial = publicTrial(session), message = reason}
+		return {ok = false, state = copy(session.state), pending = copy(session.exhibitionLedger.pending.records), canCarry = canCarry(session), carryFinal = carryFinal(session), carryActive = carryActive(session), trial = publicTrial(session), message = reason}
 	end
-	if session.trial.status == "complete" and action ~= "restart" then
-		return {ok = false, state = copy(session.state), pending = copy(session.exhibitionLedger.pending.records), trial = publicTrial(session), message = "3일 결과를 확인하고 다시 시작해요."}
+	if (session.trial.status == "complete" or carryFinal(session)) and action ~= "restart" then
+		return {ok = false, state = copy(session.state), pending = copy(session.exhibitionLedger.pending.records), canCarry = canCarry(session), carryFinal = carryFinal(session), carryActive = carryActive(session), trial = publicTrial(session), message = "3일 결과를 확인하고 다시 시작해요."}
 	end
-	if action == "restart" and (session.trial.status ~= "complete" or session.state.phase ~= "closed" or value ~= nil) then
-		return {ok = false, state = copy(session.state), pending = copy(session.exhibitionLedger.pending.records), trial = publicTrial(session), message = "지금은 다시 시작할 수 없어요."}
+	if action == "restart" and not carryFinal(session) and (session.trial.status ~= "complete" or session.state.phase ~= "closed" or value ~= nil) then
+		return {ok = false, state = copy(session.state), pending = copy(session.exhibitionLedger.pending.records), canCarry = canCarry(session), carryFinal = carryFinal(session), carryActive = carryActive(session), trial = publicTrial(session), message = "지금은 다시 시작할 수 없어요."}
+	end
+	local currentCarry = session.exhibitionLedger.pending.currentCarry
+	if action == "carryDay" and (value ~= nil or not canCarry(session)) then
+		return {ok=false, state=copy(session.state), pending=copy(session.exhibitionLedger.pending.records), canCarry=canCarry(session), carryFinal=carryFinal(session), carryActive=carryActive(session), trial=publicTrial(session), message="지금은 다음 날로 넘길 수 없어요."}
+	end
+	if currentCarry and not currentCarry.final and action ~= "observe" and action ~= "store" and action ~= "sell" and action ~= "display" then
+		return {ok=false, state=copy(session.state), pending=copy(session.exhibitionLedger.pending.records), canCarry=false, carryFinal=false, carryActive=true, trial=publicTrial(session), message="먼저 현재 물건을 처리해 주세요."}
+	end
+	if currentCarry and currentCarry.final and action == "restart" and value ~= nil then
+		return {ok=false, state=copy(session.state), pending=copy(session.exhibitionLedger.pending.records), canCarry=false, carryFinal=true, carryActive=true, trial=publicTrial(session), message="지금은 다시 시작할 수 없어요."}
 	end
 	local isPending = action == "hold" or action == "pendingPrepare" or action == "pendingSellGeneral" or action == "pendingSellCollector" or action == "pendingDisplay"
 	if action == "sell" and type(used) == "number" and used >= 2 then
-		return {ok=false, state=copy(session.state), pending=copy(session.exhibitionLedger.pending.records), trial=publicTrial(session), message="오늘 판매 기회를 다 썼거나 기록을 확인할 수 없어요."}
+		return {ok=false, state=copy(session.state), pending=copy(session.exhibitionLedger.pending.records), canCarry=canCarry(session), carryFinal=carryFinal(session), carryActive=carryActive(session), trial=publicTrial(session), message="오늘 판매 기회를 다 썼거나 기록을 확인할 수 없어요."}
 	end
 	session.busy = true
 	local nextState, trial, ledger, message
-	if isPending then
+	if action == "carryDay" then
+		nextState, trial, ledger = copy(session.state), copy(session.trial), copy(session.exhibitionLedger)
+		ledger.pending.currentCarry = {version=1, sourceDay=trial.day, final=trial.day == 3}
+		if trial.day == 3 then
+			message = "3일이 끝났어요. 다시 시작한 뒤 이 물건을 처리해요."
+		else
+			trial.day, trial.customers, trial.sales = trial.day + 1, 0, 0
+			ledger.pending.daySales = 0
+			for _, record in ipairs(ledger.pending.records) do record.ready = true end
+			message = "다음 날이에요. 먼저 이 물건을 처리해요."
+		end
+	elseif action == "restart" and currentCarry and currentCarry.final then
+		nextState, trial, ledger = copy(session.state), copy(session.trial), copy(session.exhibitionLedger)
+		trial.status, trial.day, trial.customers, trial.sales = "active", 1, 0, 0
+		ledger.pending.daySales = 0
+		ledger.pending.currentCarry.final = false
+		for _, record in ipairs(ledger.pending.records) do record.ready = true end
+		message = "다시 시작했어요. 먼저 이 물건을 처리해요."
+	elseif isPending then
 		local called, nextValue, trialValue, ledgerValue, text = pcall(PendingActions.apply, session.state, session.trial, session.exhibitionLedger, action, value, Rules, Envelope, function()
 			return HttpService:GenerateGUID(false)
 		end)
 		if not called then
 			session.busy=false
-			return {ok=false, state=copy(session.state), pending=copy(session.exhibitionLedger.pending.records), trial=publicTrial(session), message="처리하지 못했어요. 현재 물건은 그대로예요."}
+			return {ok=false, state=copy(session.state), pending=copy(session.exhibitionLedger.pending.records), canCarry=canCarry(session), carryFinal=carryFinal(session), carryActive=carryActive(session), trial=publicTrial(session), message="처리하지 못했어요. 현재 물건은 그대로예요."}
 		end
 		if not nextValue then
 			session.busy=false
-			return {ok=false, state=copy(session.state), pending=copy(session.exhibitionLedger.pending.records), trial=publicTrial(session), message=trialValue}
+			return {ok=false, state=copy(session.state), pending=copy(session.exhibitionLedger.pending.records), canCarry=canCarry(session), carryFinal=carryFinal(session), carryActive=carryActive(session), trial=publicTrial(session), message=trialValue}
 		end
 		nextState,trial,ledger,message=nextValue,trialValue,ledgerValue,text
 	else
@@ -219,10 +265,12 @@ remote.OnServerInvoke = function(player, action, value, expectedVersion)
 	if not ok then
 		session.busy = false
         if session.sharing then publishExhibitions() end
-		return { ok = false, state = copy(session.state), pending = copy(session.exhibitionLedger.pending.records), trial = publicTrial(session), message = message }
+		return { ok = false, state = copy(session.state), pending = copy(session.exhibitionLedger.pending.records), canCarry = canCarry(session), carryFinal = carryFinal(session), carryActive = carryActive(session), trial = publicTrial(session), message = message }
 	end
 	trial = copy(session.trial)
-	if action == "restart" then
+	if currentCarry then
+		-- The carried customer was already finished at the day boundary.
+	elseif action == "restart" then
 		trial.status, trial.day, trial.customers, trial.sales = "active", 1, 0, 0
 	elseif trial.status == "legacy" then
 		trial = Envelope.afterLegacy(trial, session.state, nextState, action)
@@ -239,6 +287,10 @@ remote.OnServerInvoke = function(player, action, value, expectedVersion)
 		end
 	end
 	ledger = copy(session.exhibitionLedger)
+    if currentCarry and (action == "sell" or action == "display") then
+        if action == "sell" then ledger.pending.daySales += 1 end
+        ledger.pending.currentCarry = nil
+    end
     if action == "display" then
         local id
         if nextState.itemId ~= nil then
@@ -248,7 +300,7 @@ remote.OnServerInvoke = function(player, action, value, expectedVersion)
                 local reason = session.trial.status == "active" and type(used) == "number" and used >= 2
                     and "전시 기록이 가득 찼고 오늘 판매 기회도 다 썼어요."
                     or "전시 기록이 가득 찼어요. 팔 수 있어요."
-                return {ok = false, state = copy(session.state), pending = copy(session.exhibitionLedger.pending.records), trial = publicTrial(session), message = reason}
+                return {ok = false, state = copy(session.state), pending = copy(session.exhibitionLedger.pending.records), canCarry = canCarry(session), carryFinal = carryFinal(session), carryActive = carryActive(session), trial = publicTrial(session), message = reason}
             end
             local issued, token = pcall(function() return HttpService:GenerateGUID(false) end)
             if not issued then token = nil end
@@ -267,7 +319,7 @@ remote.OnServerInvoke = function(player, action, value, expectedVersion)
 	if not Rules.validState(nextState) then
 		session.busy = false
         if session.sharing then publishExhibitions() end
-		return { ok = false, state = copy(session.state), pending = copy(session.exhibitionLedger.pending.records), trial = publicTrial(session), message = "이 행동을 처리할 수 없어요." }
+		return { ok = false, state = copy(session.state), pending = copy(session.exhibitionLedger.pending.records), canCarry = canCarry(session), carryFinal = carryFinal(session), carryActive = carryActive(session), trial = publicTrial(session), message = "이 행동을 처리할 수 없어요." }
 	end
 	if not RunService:IsStudio() then
 		-- Compare the exact encoded or legacy snapshot loaded for this session.
@@ -275,7 +327,7 @@ remote.OnServerInvoke = function(player, action, value, expectedVersion)
 		if not savedNext then
 			session.busy = false
             if session.sharing then publishExhibitions() end
-			return {ok = false, state = copy(session.state), pending = copy(session.exhibitionLedger.pending.records), trial = publicTrial(session), message = "이 행동을 처리할 수 없어요."}
+			return {ok = false, state = copy(session.state), pending = copy(session.exhibitionLedger.pending.records), canCarry = canCarry(session), carryFinal = carryFinal(session), carryActive = carryActive(session), trial = publicTrial(session), message = "이 행동을 처리할 수 없어요."}
 		end
 		local conflict = false
 		local success = pcall(function()
@@ -313,5 +365,5 @@ remote.OnServerInvoke = function(player, action, value, expectedVersion)
         if action == "next" or action == "restart" or action == "display" or action == "pendingDisplay" then session.sharing = false end
         publishExhibitions()
     end
-	return { ok = true, state = copy(nextState), message = message, storyToken = action == "start" and session.storyToken or nil, trial = publicTrial(session), pending = copy(session.exhibitionLedger.pending.records) }
+	return { ok = true, state = copy(nextState), message = message, storyToken = action == "start" and session.storyToken or nil, trial = publicTrial(session), pending = copy(session.exhibitionLedger.pending.records), canCarry = canCarry(session), carryFinal = carryFinal(session), carryActive = carryActive(session) }
 end
