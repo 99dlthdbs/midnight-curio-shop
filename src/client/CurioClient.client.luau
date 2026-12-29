@@ -3240,25 +3240,47 @@ task.spawn(function()
     open.Size, open.TextSize = UDim2.fromOffset(100, 30), 15
     open.TextColor3, open.BackgroundColor3 = palette.ink, palette.cream
     open.ZIndex, open.Parent = 30, gui
-    local show = control("Share", "내 전시 공개", UDim2.fromOffset(8, 8), UDim2.new(0.5, -12, 0, 32))
-    local hide = control("Hide", "공개 끄기", UDim2.new(0.5, 4, 0, 8), UDim2.new(0.5, -12, 0, 32))
+    local show = control("Share", "내 전시 공개", UDim2.fromOffset(8, 8), UDim2.new(0.5, -12, 0, 44))
+    local hide = control("Hide", "공개 끄기", UDim2.new(0.5, 4, 0, 8), UDim2.new(0.5, -12, 0, 44))
     local status = Instance.new("TextLabel")
-    status.Position, status.Size = UDim2.fromOffset(8, 44), UDim2.new(1, -16, 0, 25)
+    status.Position, status.Size = UDim2.fromOffset(8, 56), UDim2.new(1, -16, 0, 20)
     status.BackgroundTransparency, status.TextColor3 = 1, palette.ink
     status.TextSize, status.ZIndex, status.Parent = 14, 31, panel
     local list = Instance.new("ScrollingFrame")
-    list.Position, list.Size = UDim2.fromOffset(8, 72), UDim2.new(1, -16, 1, -80)
+    list.Position, list.Size = UDim2.fromOffset(8, 80), UDim2.new(1, -16, 1, -88)
     list.BackgroundTransparency, list.ScrollBarThickness, list.ZIndex = 1, 5, 31
     list.CanvasSize, list.Parent = UDim2.fromOffset(0, 0), panel
     local layout = Instance.new("UIListLayout")
     layout.Padding, layout.Parent = UDim.new(0, 4), list
-    -- A smaller right-shifted panel leaves more of the center visible.
+    -- Reserve a separate pane while trading instead of covering results or actions.
+    local splitActive, adjustingStage = false, false
+    local savedScale, savedOffset, savedClip
+    local function applyStageSplit(split)
+        if split and not splitActive then
+            savedScale, savedOffset, savedClip = stage.Size.X.Scale, stage.Size.X.Offset, stage.ClipsDescendants
+            splitActive = true
+        elseif not split and splitActive then
+            splitActive = false
+        else
+            if not splitActive then return end
+        end
+        local scale, offset = splitActive and 1 or savedScale, splitActive and -220 or savedOffset
+        adjustingStage = true
+        stage.ClipsDescendants = splitActive or savedClip
+        if stage.Size.X.Scale ~= scale or stage.Size.X.Offset ~= offset then
+            stage.Size = UDim2.new(scale, offset, stage.Size.Y.Scale, stage.Size.Y.Offset)
+        end
+        adjustingStage = false
+    end
     local function reflowExhibition()
         local size = viewportMeasure.AbsoluteSize
         local compact = size.X >= 500 and size.X <= 800 and size.Y <= 500
         local landscape = size.X <= 800 and size.Y <= 500
-        panel.AnchorPoint = landscape and Vector2.new(0.5, 0) or Vector2.new(1, 0)
-        panel.Position = landscape and UDim2.new(0.5, compact and 50 or 0, 0, 70) or UDim2.new(1, -12, 0, 70)
+        local split = compact and stage.Visible and panel.Visible
+        applyStageSplit(split)
+        panel.AnchorPoint = split and Vector2.new(1, 0) or (landscape and Vector2.new(0.5, 0) or Vector2.new(1, 0))
+        panel.Position = split and UDim2.new(1, -12, 0, 70)
+            or (landscape and UDim2.new(0.5, compact and 50 or 0, 0, 70) or UDim2.new(1, -12, 0, 70))
         panel.Size = compact and UDim2.fromOffset(200, 160) or UDim2.fromOffset(240, 220)
         local count = 0
         for _, row in list:GetChildren() do
@@ -3277,8 +3299,11 @@ task.spawn(function()
     end
     reflowExhibition()
     viewportMeasure:GetPropertyChangedSignal("AbsoluteSize"):Connect(reflowExhibition)
+    stage:GetPropertyChangedSignal("Visible"):Connect(reflowExhibition)
+    stage:GetPropertyChangedSignal("Size"):Connect(function() if not adjustingStage then reflowExhibition() end end)
     open.Activated:Connect(function()
         panel.Visible = not panel.Visible
+        reflowExhibition()
         if panel.Visible then exhibition:FireServer("view") end
     end)
     show.Activated:Connect(function() exhibition:FireServer("show", state and state.version) end)
