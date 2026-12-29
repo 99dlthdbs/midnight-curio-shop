@@ -28,7 +28,8 @@ local function node(kind)
         end,
     })
 end
-local gui, stage, change = node("ScreenGui"), node("ScrollingFrame"), signal()
+local gui, stage, help, change = node("ScreenGui"), node("ScrollingFrame"), node("TextButton"), signal()
+help.Visible = false
 stage.Size = {X={Scale=1,Offset=0},Y={Scale=1,Offset=-58}}
 stage.Visible, stage.ClipsDescendants, stage.CanvasPosition = true, false, {X=0,Y=25}
 local viewport = {AbsoluteSize={X=677,Y=316}, GetPropertyChangedSignal=function() return change end}
@@ -42,7 +43,7 @@ end}
 local vector = setmetatable({}, {__index=function() return 1 end})
 local env = {
     task={spawn=function(fn) fn() end}, ReplicatedStorage={WaitForChild=function() return remote end},
-    Instance={new=node}, gui=gui, stage=stage, viewportMeasure=viewport,
+    Instance={new=node}, gui=gui, stage=stage, help=help, viewportMeasure=viewport,
     palette={cream=1,ink=2,muted=3}, state={version=7}, musicModel=model, watchModel=model,
     Vector2={new=function(x,y) return {X=x,Y=y} end},
     Vector3={new=function() return vector end}, CFrame={lookAt=function() return {} end},
@@ -55,8 +56,7 @@ local panel, open = gui:FindFirstChild("ExhibitionPanel"), gui:FindFirstChild("E
 assert(panel and open and not panel.Visible)
 local show, hide = panel:FindFirstChild("Share"), panel:FindFirstChild("Hide")
 assert(show and hide and show.Size.yo == 44 and hide.Size.yo == 44)
--- The existing opener is 30px high; actual accessibility remains a QA item.
-assert(open.Size.yo == 30)
+assert(open.Size.yo == 44 and open.Position.yo == 21)
 open.Activated:fire() assert(panel.Visible and events[#events][1] == "view")
 assert(stage.Size.X.Offset == -220 and stage.ClipsDescendants and panel.Position.xo == -12)
 assert(stage.CanvasPosition.Y == 25) -- the split does not reset trade scroll
@@ -81,10 +81,22 @@ for _, row in list:GetChildren() do
     end
 end
 assert(count == 2)
+viewport.AbsoluteSize = {X=565,Y=260} change:fire()
+help.Visible = true
+assert(open.Position.yo == 60 and open.Size.yo == 44 and panel.Position.yo == 109)
+assert(panel.Size.yo == 143 and list.Position.yo == 80 and panel.Size.yo + list.Size.yo == 55)
+for _, row in list:GetChildren() do if row:IsA("Frame") then assert(row.Size.yo == 55) end end
+assert(open.Position.yo >= 56 and open.Position.yo + open.Size.yo <= panel.Position.yo)
+help.Visible = false
 viewport.AbsoluteSize = {X=565,Y=338} change:fire()
+-- Closed-trade result content begins below the 60px header plus 12px inset.
+assert(open.Position.yo + open.Size.yo <= 60 + 12)
+assert(565 - 12 - open.Size.xo > 14 + 88) -- opener is clear of the left return control
 assert(stage.Size.X.Offset == -220 and panel.Position.xo == -12)
 assert(565 + stage.Size.X.Offset + 8 == 565 + panel.Position.xo - panel.Size.xo)
 viewport.AbsoluteSize = {X=677,Y=338} change:fire()
+assert(open.Position.yo + open.Size.yo <= 60 + 12)
+assert(677 - 12 - open.Size.xo > 14 + 88)
 assert(677 + stage.Size.X.Offset + 8 == 677 + panel.Position.xo - panel.Size.xo)
 assert(list.CanvasSize.yo == 128 and stage.CanvasPosition.Y == 25)
 viewport.AbsoluteSize = {X=1200,Y=800} change:fire()
