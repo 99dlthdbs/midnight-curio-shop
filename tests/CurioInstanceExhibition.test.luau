@@ -186,4 +186,92 @@ for index, item in {"musicBox", "pocketWatch"} do
  assert(not second.messages[restored].own)
  second.leave(restored)
 end
+-- Valid but reachability-unproven: cap plus exhausted sales and already-owned item.
+-- No attempted completion may charge, remove, fabricate a record or alter the snapshot.
+local function equal(a,b)
+ if type(a) ~= type(b) then return false end
+ if type(a) ~= "table" then return a == b end
+ for k,v in pairs(a) do if not equal(v,b[k]) then return false end end
+ for k in pairs(b) do if a[k] == nil then return false end end
+ return true
+end
+for _, current in {a,r} do
+ for _, item in {"musicBox","pocketWatch"} do
+  for _, phase in {"night","sell"} do
+   local trade=Rules.newState(false)
+   trade.itemId=item
+   assert(Rules.apply(trade,"negotiate"))
+   assert(Rules.apply(trade,"offer",350))
+   if phase=="sell" then assert(Rules.apply(trade,"observe")); assert(Rules.apply(trade,"store")) end
+   assert(Rules.validState(trade))
+   local id = 100 + writes
+   records["player_"..id]=assert(InstanceCodec.encode(trade,{status="active",day=1,customers=2,sales=2},Rules,nil,full))
+   local owner=current.join(id)
+   local state=current.call(owner,"get")
+   assert(state.ok and state.state.phase==phase and state.state.owned)
+   if phase=="night" then
+    state=current.call(owner,"observe",nil,state.state.version)
+    assert(state.ok and state.state.owned)
+    state=current.call(owner,"store",nil,state.state.version)
+    assert(state.ok and state.state.phase=="sell" and state.state.owned)
+   end
+   local saved=clone(records["player_"..id])
+   local beforeWrites=writes
+   local version=state.state.version
+   for _=1,2 do
+    local blocked=current.call(owner,"display",nil,version)
+    assert(not blocked.ok and blocked.message=="전시 기록이 가득 찼고 오늘 판매 기회도 다 썼어요.")
+   end
+   for _, action in {{"sell","general"},{"sell","collector"},{"decline",nil},{"next",nil},{"restart",nil}} do
+    assert(not current.call(owner,action[1],action[2],version).ok)
+   end
+   assert(writes==beforeWrites and equal(saved,records["player_"..id]))
+   current.leave(owner)
+   local other=current==a and r or a
+   owner=other.join(id)
+   local reloaded=other.call(owner,"get")
+   assert(reloaded.ok and reloaded.state.phase=="sell" and reloaded.state.owned and reloaded.state.money==saved.trade.money)
+   assert(reloaded.trial.sales==2 and #records["player_"..id].exhibition.instances.records==40 and equal(saved,records["player_"..id]))
+   other.leave(owner)
+  end
+ end
+end
+-- In a fresh single-session flow, two sales close two customers before the quota gate.
+for _, current in {a,r} do
+ for _, initialItem in {"musicBox","pocketWatch"} do
+  local id=300+writes
+  local fresh=Rules.newState(true) fresh.itemId=initialItem
+  records["player_"..id]=assert(InstanceCodec.encode(fresh,InstanceCodec.fresh(),Rules,nil,full))
+  local owner=current.join(id)
+  local version=0
+  for sale=1,2 do
+   for _, action in {{"start",nil},{"negotiate",nil},{"offer",350},{"observe",nil},{"store",nil},{"sell","general"},{"next",nil}} do
+    local result=current.call(owner,action[1],action[2],version)
+    assert(result.ok, tostring(action[1]).." "..tostring(result.message))
+    version=result.state.version
+   end
+  end
+  local third=current.call(owner,"start",nil,version)
+  assert(third.ok and third.state.phase=="inspect" and third.trial.customers==2 and third.trial.sales==2)
+  local denied=current.call(owner,"negotiate",nil,third.state.version)
+  assert(not denied.ok and denied.state.phase=="inspect" and not denied.state.owned)
+  current.leave(owner)
+ end
+end
+-- With one known sale or an unknown historical count, existing sale behavior remains unchanged.
+for _, current in {a,r} do
+ for _, item in {"musicBox","pocketWatch"} do
+  for _, quota in {1,"unknown"} do
+   local id=200 + writes
+   records["player_"..id]=assert(InstanceCodec.encode(sell(item),{status="active",day=1,customers=2,sales=quota},Rules,nil,full))
+   local owner=current.join(id)
+   local blocked=current.call(owner,"display",nil,0)
+   assert(not blocked.ok and blocked.message=="전시 기록이 가득 찼어요. 팔 수 있어요.")
+   local sold=current.call(owner,"sell","general",0)
+   assert(sold.ok and sold.state.phase=="closed" and #records["player_"..id].exhibition.instances.records==40)
+   assert(sold.trial.sales==(quota=="unknown" and "unknown" or 2))
+   current.leave(owner)
+  end
+ end
+end
 print("Instance records, counts, v4 fencing, consent, cap, races and recovery passed")

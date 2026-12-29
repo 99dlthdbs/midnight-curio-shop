@@ -210,7 +210,10 @@ remote.OnServerInvoke = function(player, action, value, expectedVersion)
             if #ledger.instances.records >= Envelope.limit then
                 session.busy = false
                 if session.sharing then publishExhibitions() end
-                return {ok = false, state = copy(session.state), trial = copy(session.trial), message = "전시 기록이 가득 찼어요. 팔 수 있어요."}
+                local reason = session.trial.status == "active" and session.trial.sales == 2
+                    and "전시 기록이 가득 찼고 오늘 판매 기회도 다 썼어요."
+                    or "전시 기록이 가득 찼어요. 팔 수 있어요."
+                return {ok = false, state = copy(session.state), trial = copy(session.trial), message = reason}
             end
             local issued, token = pcall(function() return HttpService:GenerateGUID(false) end)
             if not issued then token = nil end
