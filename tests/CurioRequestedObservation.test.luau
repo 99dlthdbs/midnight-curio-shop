@@ -64,6 +64,33 @@ for _,which in {'mark','repair'} do
  assert(not hit(V.new(0,0,1),{left=161,right=320,top=0,bottom=200}))
 end
 print('Requested observation: both items, requested and other region, no fulfilment, selection guards and hit geometry passed')
+-- Both markers must reflect discovery and local selection; opening an already
+-- found or unrelated clue must not leave a misleading clickable repair marker.
+do
+ local a=assert(src:find('\tlocal target = watch and figma.watchMarkTarget or figma.musicMarkTarget\n\tlocal showTarget',1,true))
+ local b=assert(src:find('\n\tfound.Visible',a,true))
+ local e={figma={musicMarkTarget={},musicRepairTarget={},watchMarkTarget={},watchRepairTarget={}}}
+ local update=luau.load('return function(watch,state,selectedClue)\n'..src:sub(a,b-1)..'\nend',{environment=e})()
+ for _,watch in {false,true} do
+  local mark=watch and e.figma.watchMarkTarget or e.figma.musicMarkTarget
+  local repair=watch and e.figma.watchRepairTarget or e.figma.musicRepairTarget
+  for _,phase in {'inspect','negotiate'} do
+   for _,selected in {'none','mark','repair'} do
+    for _,foundMark in {false,true} do for _,foundRepair in {false,true} do
+     local s={phase=phase,discovered={mark=foundMark,repair=foundRepair},money=350,version=1}
+     local clue=selected~='none' and selected or nil
+     update(watch,s,clue)
+     local showMark=phase=='inspect' and not clue and not foundMark
+     local showRepair=phase=='inspect' and not clue and not foundRepair
+     assert(mark.CanQuery==showMark and mark.Transparency==(showMark and 0 or 1))
+     assert(repair.CanQuery==showRepair and repair.Transparency==(showRepair and 0 or 1))
+     assert(s.money==350 and s.version==1 and s.discovered.mark==foundMark and s.discovered.repair==foundRepair)
+    end end
+   end
+  end
+ end
+end
+print('Requested observation: both target visibility and raycast state follow selection and discovery')
 -- The actual instance pointer handler only tries either region after an uncancelled tap.
 do
  local first=assert(src:find('local drag = PreviewDrag.new()',1,true))
