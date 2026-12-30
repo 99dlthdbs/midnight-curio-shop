@@ -143,4 +143,77 @@ otherResult=active.call(other,'start',nil,otherResult.state.version)
 assert(otherResult.ok and not otherResult.trial.request and records[otherKey]~=records[key])
 assert(active.call(existing,'get').trial.request.clue=='repair')
 active.leave(other) active.leave(existing)
+-- Explicit reconfirmation uses the same saved token and version and changes
+-- neither price nor ownership; malformed, stale or repeated requests fail.
+for _,first in {active,recovery} do
+ local second=first==active and recovery or active
+ for _,item in {'musicBox','pocketWatch'} do for _,day in {2,3} do
+  id+=1 key='player_'..id local clue=day==2 and 'mark' or 'repair' local wrong=day==2 and 'repair' or 'mark'
+  local s=Rules.newState(false) s.itemId=item s.discovered[clue]=true s.future={keep='yes'}
+  local token='reconfirm-'..id
+  records[key]=assert(Codec.encode(s,{status='active',day=day,customers=0,sales=0},Rules,nil,Codec.freshLedger(),token,false,{}, {},{clue=clue,done=false,token=token}))
+  p=first.join(id) r=first.call(p,'get') local version=r.state.version local price=Rules.priceInfo(r.state).expected
+  assert(r.trial.request.token==token and not r.trial.request.done)
+  for _,invalid in {{clue=wrong,token=token},{clue=clue,token='old-token'},{clue=clue}} do
+   local bad=first.call(p,'reconfirmRequest',invalid,version)
+   assert(not bad.ok and bad.state.version==version and not bad.trial.request.done)
+  end
+  local stale=first.call(p,'reconfirmRequest',{clue=clue,token=token},version+1)
+  assert(not stale.ok and stale.state.version==version and not stale.trial.request.done)
+  r=first.call(p,'reconfirmRequest',{clue=clue,token=token},version)
+  assert(r.ok and r.trial.request.done and r.state.version==version+1 and r.state.money==1000 and not r.state.owned)
+  assert(Rules.priceInfo(r.state).expected==price and r.state.future.keep=='yes')
+  local repeatResult=first.call(p,'reconfirmRequest',{clue=clue,token=token},r.state.version)
+  assert(not repeatResult.ok and repeatResult.state.version==r.state.version and repeatResult.trial.request.done)
+  first.leave(p) p=second.join(id) r=second.call(p,'get')
+  assert(r.ok and r.trial.request.done and r.trial.request.token==token and r.state.future.keep=='yes')
+  r=second.call(p,'decline',nil,r.state.version) r=second.call(p,'next',nil,r.state.version)
+  r=second.call(p,'start',nil,r.state.version)
+  local old=second.call(p,'reconfirmRequest',{clue=clue,token=token},r.state.version)
+  assert(not old.ok and not old.trial.request.done and old.trial.request.token~=token)
+  second.leave(p)
+ end end
+end
+-- The old/no-token path cannot authorize a reconfirmation.
+id+=1 key='player_'..id local oldNoToken=Rules.newState(false) oldNoToken.discovered.mark=true
+records[key]=assert(Codec.encode(oldNoToken,{status='active',day=2,customers=0,sales=0},Rules,nil,Codec.freshLedger()))
+p=active.join(id) r=active.call(p,'get') local bad=active.call(p,'reconfirmRequest',{clue='mark',token='invented'},r.state.version)
+assert(not bad.ok and not bad.trial.request and bad.state.version==r.state.version) active.leave(p)
+id+=1 key='player_'..id local notFound=Rules.newState(false)
+records[key]=assert(Codec.encode(notFound,{status='active',day=2,customers=0,sales=0},Rules,nil,Codec.freshLedger(),'valid-token',false,{}, {},{clue='mark',done=false,token='valid-token'}))
+p=active.join(id) r=active.call(p,'get')
+bad=active.call(p,'reconfirmRequest',{clue='mark',token='valid-token'},r.state.version)
+assert(not bad.ok and not bad.trial.request.done and not bad.state.discovered.mark)
+active.leave(p)
+-- Both sessions are live: a token from a different player cannot complete
+-- this player's request or mutate the other player's saved record.
+id+=1 local firstKey='player_'..id local firstId=id
+id+=1 local secondKey='player_'..id local secondId=id
+for _,entry in {{firstKey,'own-a'},{secondKey,'own-b'}} do
+ local s=Rules.newState(false) s.discovered.mark=true
+ records[entry[1]]=assert(Codec.encode(s,{status='active',day=2,customers=0,sales=0},Rules,nil,Codec.freshLedger(),entry[2],false,{}, {},{clue='mark',done=false,token=entry[2]}))
+end
+local pa,pb=active.join(firstId),active.join(secondId)
+local ra,rb=active.call(pa,'get'),active.call(pb,'get')
+local impersonate=active.call(pa,'reconfirmRequest',{clue='mark',token=rb.trial.request.token},ra.state.version)
+assert(not impersonate.ok and not impersonate.trial.request.done and not active.call(pb,'get').trial.request.done)
+ra=active.call(pa,'reconfirmRequest',{clue='mark',token=ra.trial.request.token},ra.state.version)
+assert(ra.ok and ra.trial.request.done and not active.call(pb,'get').trial.request.done)
+active.leave(pa) active.leave(pb)
+-- Actual server's storage doubles test failure before write, conflict, and
+-- a committed response loss across the active/recovery implementations.
+for _,failure in {'before','during','lost'} do
+ id+=1 key='player_'..id local s=Rules.newState(false) s.discovered.repair=true
+ local token='failure-'..id
+ records[key]=assert(Codec.encode(s,{status='active',day=3,customers=0,sales=0},Rules,nil,Codec.freshLedger(),token,false,{}, {},{clue='repair',done=false,token=token}))
+ p=active.join(id) r=active.call(p,'get') mode=failure
+ if failure=='during' then during=function() records[key].external={keep=true} end end
+ local response=active.call(p,'reconfirmRequest',{clue='repair',token=token},r.state.version)
+ mode='normal' during=nil assert(not response.ok and not response.state)
+ active.leave(p) p=recovery.join(id) r=recovery.call(p,'get')
+ assert(r.ok and r.trial.request.done==(failure=='lost'))
+ if failure=='during' then assert(records[key].external.keep) end
+ recovery.leave(p)
+end
 print('Request completion: 2 servers, 2 items, day 2/3, wrong/other/correct, legacy and uncertain commit passed')
+print('Request reconfirmation: token/version checks, cross recovery, prewrite failure, conflict and lost response passed')

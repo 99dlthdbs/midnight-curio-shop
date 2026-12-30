@@ -29,12 +29,19 @@ local function boot(studio)
  added(a) added(b)
  local x,y=remote.OnServerInvoke(a,"get"),remote.OnServerInvoke(b,"get")
  assert(x.ok and y.ok and x.state.itemId=="musicBox" and y.state.itemId=="pocketWatch")
- assert(x.state.phase==(process.args[2]=="context" and "waiting" or (process.args[2]=="inspection" and "inspect" or "closed")))
- if process.args[2]=="context" then assert(x.trial.day==tonumber(process.args[3]) and y.trial.day==tonumber(process.args[3])) end
+ assert(x.state.phase==(process.args[2]=="context" and "waiting" or ((process.args[2]=="inspection" or process.args[2]=="prefound") and "inspect" or "closed")))
+ if process.args[2]=="context" or process.args[2]=="prefound" then assert(x.trial.day==tonumber(process.args[3]) and y.trial.day==tonumber(process.args[3])) end
  handler(a,"show",0) assert(#messages[b].items==2 and messages[b].items[1].item=="musicBox" and messages[b].items[1].quantity==2 and messages[b].items[2].ordinal==2)
  assert(messages[b].unknown == (process.args[4] ~= "known"), "synthetic history flag must match fixture")
  handler(b,"show",0) assert(#messages[a].items==2 and messages[a].items[1].item=="pocketWatch")
  handler(a,"hide") assert(#messages[b].items==0 and #messages[a].items==2)
+ if process.args[2]=="prefound" then
+  local clue=tonumber(process.args[3])==2 and "mark" or "repair"
+  assert(x.state.discovered[clue] and x.trial.request.token=="fixture-1" and not x.trial.request.done)
+  local confirmed=remote.OnServerInvoke(a,"reconfirmRequest",{clue=clue,token=x.trial.request.token},x.state.version)
+  assert(confirmed.ok and confirmed.trial.request.done and confirmed.state.money==x.state.money)
+  local other=remote.OnServerInvoke(b,"get") assert(not other.trial.request.done and other.trial.request.token=="fixture-2")
+ end
  if process.args[2]=="display" then
   handler(a,"show",0) assert(remote.OnServerInvoke(a,"next",nil,0).ok and #messages[b].items==0)
   handler(a,"show",1) assert(#messages[b].items==2) -- persisted items, new consent
