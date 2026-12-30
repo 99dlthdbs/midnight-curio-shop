@@ -3199,6 +3199,10 @@ render = function()
 	local showTarget = state.phase == "inspect" and not selectedClue and not state.discovered.mark
 	target.Transparency = showTarget and 0 or 1
 	target.CanQuery = showTarget
+	local repairTarget = watch and figma.watchRepairTarget or figma.musicRepairTarget
+	local showRepairTarget = state.phase == "inspect" and not selectedClue and not state.discovered.repair
+	repairTarget.Transparency = showRepairTarget and 0 or 1
+	repairTarget.CanQuery = showRepairTarget
 	found.Visible = state.discovered.mark or state.discovered.repair
 	found.Text = (state.discovered.mark and "★ 표시  " or "") .. (state.discovered.repair and "★ 자국" or "")
 	updateDisplay()
