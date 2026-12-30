@@ -40,6 +40,22 @@ function Layout.decorations(plan, choosing)
 	return visible
 end
 
+-- Fit the existing Figma controls inside a reserved exhibition sidebar.
+-- Each call receives a fresh plan; reject widths that cannot keep a 44px preview.
+function Layout.narrow(plan, width, choosing)
+    if type(width) ~= "number" or width ~= width or width == math.huge then return false end
+    local right = width - (choosing and 141 or 66)
+    local left = plan.clueBoard.x + plan.clueBoard.width + 8
+    if right - left < 44 then return false end
+    for _, tool in plan.tools do tool.x = width - 58 end
+    plan.answerPanel.x = width - 133
+    plan.itemReference.x = left
+    plan.itemReference.width = math.min(298, right - left)
+    plan.decorShelf.x = math.max(0, width - 126)
+    plan.decorLamp.x = math.max(0, width - 76)
+    return true
+end
+
 -- Dimensions are the actual GUI safe area, not the physical device resolution.
 -- Heights must come from measuring the current question and answer text at the
 -- displayed width, including any symbol space and padding. No answer or game

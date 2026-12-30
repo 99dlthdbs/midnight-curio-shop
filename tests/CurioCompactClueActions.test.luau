@@ -4,7 +4,7 @@ local source = fs.readFile("src/client/CurioClient.client.luau")
 local first = assert(source:find("local function button(name, text, callback, accent)", 1, true))
 local last = assert(source:find("\nrestoredAction = function", first, true))
 local captionFirst = assert(source:find("local function clue(key, name, initial, share)", last, true))
-local captionLast = assert(source:find('\n\t\t\tbutton("Negotiate"', captionFirst, true))
+local captionLast = assert(source:find('\n\t\t\tif not quotaBlocked()', captionFirst, true))
 local labels, callbacks, captions = {}, {}, {}
 local env = {
     state = {phase = "inspect", discovered = {}, disclosed = {}}, actions = {}, palette = {gold = 1, cream = 2},
