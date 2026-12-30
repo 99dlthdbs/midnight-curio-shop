@@ -11,7 +11,7 @@ local purse={AbsolutePosition={X=866,Y=70},AbsoluteSize={X=400,Y=42}}
 local stage,help,open,panel={Visible=false},{Visible=false},{AnchorPoint={X=1}},{Visible=false}
 local start,intro={},{Size=dim(0.45,0,0,42)} local figma={mode=false} local split=false
 local env={viewportMeasure=viewport,purse=purse,stage=stage,help=help,open=open,panel=panel,start=start,intro=intro,figma=figma,state={phase='waiting'},
- list={GetChildren=function() return {} end},applyStageSplit=function(v) split=v end,
+ status={},list={GetChildren=function() return {} end},applyStageSplit=function(v) split=v end,
  Vector2={new=function(x,y) return {X=x,Y=y} end},UDim2={new=dim,fromOffset=function(x,y) return dim(0,x,0,y) end}}
 luau.load(src:sub(a,b-1),{environment=env})()
 local reflow=luau.load(src:sub(c,d-1)..'\nreturn reflowExhibition',{environment=env})()
@@ -21,7 +21,8 @@ local function bounds(pos,anchor,width,height,w,h)
  return {l=left,r=left+w,t=top,b=top+h}
 end
 local function separate(x,y) return x.r<=y.l or y.r<=x.l or x.b<=y.t or y.b<=x.t end
-for _,size in {{565,338},{677,338},{801,600},{900,338},{1280,720},{1920,1080}} do
+-- Dimensions are GUI content sizes, which can differ from camera viewport.
+for _,size in {{565,280},{565,338},{677,280},{677,338},{801,542},{801,600},{900,280},{900,338},{1280,662},{1280,720},{1920,1080}} do
  viewport.AbsoluteSize={X=size[1],Y=size[2]}
  for _,panelVisible in {false,true} do
   panel.Visible=panelVisible stage.Visible=false help.Visible=false
@@ -32,7 +33,7 @@ for _,size in {{565,338},{677,338},{801,600},{900,338},{1280,720},{1920,1080}} d
   local greeting=bounds(intro.Position,intro.AnchorPoint,size[1],size[2],math.min(size[1]*0.45,260),intro.Size.yo)
   local exhibitionPanel=bounds(panel.Position,panel.AnchorPoint,size[1],size[2],panel.Size.xo,panel.Size.yo)
   assert(separate(greeting,exhibitionPanel),'greeting and panel overlap at '..size[1])
-  if size[1]==565 then assert(panel.AnchorPoint.X==0.5 and panel.Position.xo==50 and panel.Position.yo>=120) end
+  if size[1]==565 then assert(panel.AnchorPoint.X==0.5 and panel.Position.xo==50 and panel.Position.yo>=(size[2]<=300 and 112 or 120)) end
   if size[1]==565 and panelVisible then
    local jumpReserve={l=size[1]-120,r=size[1],t=size[2]-124,b=size[2]}
    assert(separate(exhibitionPanel,jumpReserve), 'panel must clear the modeled bottom-right touch region')

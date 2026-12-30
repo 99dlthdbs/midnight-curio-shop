@@ -14,7 +14,8 @@ local panel={Visible=true} local viewport={AbsoluteSize={X=677,Y=338},AbsolutePo
 local purse={AbsolutePosition={X=0,Y=70},AbsoluteSize={X=400,Y=42}}
 local stage={Visible=true} local help={Visible=false} local open={} local split=false
 local list={GetChildren=function() return rows end}
-local env={panel=panel,viewportMeasure=viewport,purse=purse,stage=stage,help=help,open=open,list=list,figma={mode=false},state={phase='closed'},intro={Position=dim(0,14,0,70),Size=dim(0,254,0,46)},
+local status={}
+local env={panel=panel,viewportMeasure=viewport,purse=purse,stage=stage,help=help,open=open,list=list,status=status,figma={mode=false},state={phase='closed'},intro={Position=dim(0,14,0,70),Size=dim(0,254,0,46)},
  applyStageSplit=function(value) split=value end,Vector2={new=function(x,y) return {X=x,Y=y} end},
  UDim2={new=dim,fromOffset=function(x,y) return dim(0,x,0,y) end},
  TextService={GetTextSize=function(_,text,size,font,bounds)
@@ -47,6 +48,28 @@ assert(rows[1].Size.yo <= panel.Size.yo-88,'first row must fit the visible list 
 assert(list.CanvasSize.yo > panel.Size.yo-88,'additional rows must remain scrollable')
 assert(rows[3].Size.yo > panel.Size.yo-88,'long text remains accessible by scrolling')
 assert(panel.Position.yo + panel.Size.yo <= viewport.AbsoluteSize.Y-8)
+-- PR75 Studio measured 565x280 after a 58px top inset, not 565x338.
+-- Use the observed 68px text bounds for both known item rows.
+viewport.AbsoluteSize={X=565,Y=280}
+for _,item in {'회중시계','오르골'} do
+ rows[1].label.Text='내 전시:\n'..item..' #1 ·\n새 기록 2개'
+ local measure=env.TextService.GetTextSize
+ env.TextService.GetTextSize=function(self,text,...) if text==rows[1].label.Text then return {Y=68} end return measure(self,text,...) end
+ reflow()
+ env.TextService.GetTextSize=measure
+ assert(panel.Position.yo==116 and panel.Size.yo==156)
+ assert(list.Position.yo==72 and list.Size.yo==-80)
+ assert(status.Position.yo==52 and status.Size.yo==16)
+ assert(rows[1].Size.yo==76 and rows[1].Size.yo<=panel.Size.yo+list.Size.yo)
+ assert(list.CanvasSize.yo>panel.Size.yo+list.Size.yo,'long rows remain in scroll extent')
+ assert(8+44<=status.Position.yo and status.Position.yo+status.Size.yo<=list.Position.yo)
+end
+-- A viewport-height change restores the normal header and trade split.
+viewport.AbsoluteSize={X=565,Y=338} reflow()
+assert(status.Position.yo==56 and list.Position.yo==80)
+stage.Visible=true viewport.AbsoluteSize={X=565,Y=280} reflow()
+assert(status.Position.yo==56 and list.Position.yo==80 and split)
+stage.Visible=false
 viewport.AbsoluteSize={X=677,Y=338} reflow()
 assert(panel.Size.yo==160,'677 waiting panel height must not change')
 viewport.AbsoluteSize={X=1280,Y=720} reflow()

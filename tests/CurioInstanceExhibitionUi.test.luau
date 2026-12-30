@@ -77,7 +77,7 @@ a.panel:FindFirstChild('Hide').Activated:fire() assert(a.events[#a.events][1]=='
 b.remote.OnClientEvent:fire({},true,true,{ownB}) assert(#labels(b)==1)
 for _,c in {a,b} do
  local old=c.stage.CanvasPosition.Y
- for _,size in {{565,338},{677,338},{1280,720}} do
+ for _,size in {{565,280},{565,338},{677,280},{677,338},{1280,662},{1280,720}} do
   c.viewport.AbsoluteSize={X=size[1],Y=size[2]} c.change:fire()
   assert(c.stage.CanvasPosition.Y==old)
   local count,total=0,0 for _,row in list(c):GetChildren() do if row:IsA('Frame') then count+=1 total+=row.Size.yo+4 end end
