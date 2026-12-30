@@ -3440,6 +3440,27 @@ task.spawn(function()
         local inspectHeader = state and state.phase == "inspect" and figma.mode
         local lowerOpener = help.Visible or inspectHeader
         local panelTop = lowerOpener and 109 or 70
+        local panelWidth = compact and 200 or 240
+        local alignRight, alignBeforeEntry, movedBelow = false, false, false
+        if not stage.Visible then
+            local entryLeftSide = size.X >= 320 and size.X <= 800 and size.Y <= 500 and size.X > size.Y
+            local greetingWidth = math.min(size.X * 0.45, 260)
+            local greetingLeft = entryLeftSide and 14 or size.X - 14 - greetingWidth
+            local greetingRight = greetingLeft + greetingWidth
+            local oldLeft = landscape and (size.X * 0.5 + (compact and 50 or 0) - panelWidth * 0.5) or size.X - 12 - panelWidth
+            if oldLeft < greetingRight and greetingLeft < oldLeft + panelWidth then
+                local rightLeft = size.X - 12 - panelWidth
+                local beforeRight = greetingLeft - 8
+                if entryLeftSide and rightLeft >= greetingRight + 8 then
+                    alignRight = true
+                elseif not entryLeftSide and beforeRight - panelWidth >= size.X * 0.5 + 8 then
+                    alignBeforeEntry = true
+                else
+                    movedBelow = true
+                    panelTop = math.max(panelTop, intro.Position.Y.Offset + math.max(42, intro.Size.Y.Offset) + 8)
+                end
+            end
+        end
         -- At wide entry screens the appraisal button occupies the right edge.
         -- Keep an eight-pixel gap without moving the compact or open-trade layout.
         local openerRight = -12
@@ -3447,13 +3468,14 @@ task.spawn(function()
             openerRight = -(14 + math.min(size.X * 0.45, 260) + 8)
         end
         open.Position = UDim2.new(1, openerRight, 0, lowerOpener and 60 or 21)
-        panel.AnchorPoint = split and Vector2.new(1, 0) or (landscape and Vector2.new(0.5, 0) or Vector2.new(1, 0))
-        panel.Position = split and UDim2.new(1, -12, 0, panelTop)
+        panel.AnchorPoint = (split or alignRight or alignBeforeEntry) and Vector2.new(1, 0) or (landscape and Vector2.new(0.5, 0) or Vector2.new(1, 0))
+        panel.Position = (split or alignRight) and UDim2.new(1, -12, 0, panelTop)
+            or (alignBeforeEntry and UDim2.new(1, -(14 + math.min(size.X * 0.45, 260) + 8), 0, panelTop))
             or (landscape and UDim2.new(0.5, compact and 50 or 0, 0, panelTop) or UDim2.new(1, -12, 0, panelTop))
-        local panelHeight = compact and math.min(160, math.max(100, size.Y - panelTop - 8)) or 220
-        panel.Size = UDim2.fromOffset(compact and 200 or 240, panelHeight)
+        local maxPanelHeight = compact and 160 or 220
+        local panelHeight = (compact or movedBelow) and math.min(maxPanelHeight, math.max(100, size.Y - panelTop - 8)) or maxPanelHeight
+        panel.Size = UDim2.fromOffset(panelWidth, panelHeight)
         local rowHeight = compact and math.min(60, math.max(44, panelHeight - 88)) or 80
-        local panelWidth = compact and 200 or 240
         local canvasHeight = 0
         for _, row in list:GetChildren() do
             if row:IsA("Frame") then
@@ -3477,6 +3499,7 @@ task.spawn(function()
     figma.syncExhibition = reflowExhibition
     reflowExhibition()
     viewportMeasure:GetPropertyChangedSignal("AbsoluteSize"):Connect(reflowExhibition)
+    intro:GetPropertyChangedSignal("Size"):Connect(reflowExhibition)
     stage:GetPropertyChangedSignal("Visible"):Connect(reflowExhibition)
     help:GetPropertyChangedSignal("Visible"):Connect(reflowExhibition)
     stage:GetPropertyChangedSignal("Size"):Connect(function() if not adjustingStage then reflowExhibition() end end)

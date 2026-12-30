@@ -34,6 +34,7 @@ local function boot()
  local gui,stage,help,change=node("ScreenGui"),node("ScrollingFrame"),node("TextButton"),signal()
  help.Visible=false stage.Size={X={Scale=1,Offset=0},Y={Scale=1,Offset=-58}}
  stage.Visible,stage.ClipsDescendants,stage.CanvasPosition=true,false,{X=0,Y=25}
+ local intro=node("TextLabel") intro.Position={Y={Offset=70}} intro.Size={Y={Offset=42}}
  local viewport={AbsoluteSize={X=677,Y=338},GetPropertyChangedSignal=function() return change end}
  local events,remote={}, {OnClientEvent=signal()}
  local guiService,figma,state={SelectedObject=nil},{mode=false},{version=7,phase="inspect"}
@@ -42,7 +43,7 @@ local function boot()
  local model={Clone=function() local x=node("Model") x.GetBoundingBox=function() return {Position=0} end return x end}
  local vector=setmetatable({}, {__index=function() return 1 end,__mul=function() return 1 end})
  local env={task={spawn=function(fn) fn() end,defer=function(fn) fn() end},ReplicatedStorage={WaitForChild=function() return remote end},
- Instance={new=node},gui=gui,stage=stage,help=help,viewportMeasure=viewport,palette={cream=1,ink=2,muted=3},GuiService=guiService,figma=figma,state=state,
+ Instance={new=node},gui=gui,stage=stage,help=help,intro=intro,viewportMeasure=viewport,palette={cream=1,ink=2,muted=3},GuiService=guiService,figma=figma,state=state,
  keyboardEntry={transfer=function(_,a,b) table.insert(transfers,{a,b}) end,selectionGained=function(_,n,v) table.insert(navigations,{n,v}) end},musicModel=model,watchModel=model,
  Vector2={new=function(x,y) return {X=x,Y=y} end},Vector3={new=function() return vector end},CFrame={lookAt=function() return {} end},
  TextService={GetTextSize=function(_,text,size,font,bounds) return {Y=math.max(1,math.ceil(utf8.len(text)*size/bounds.X))*20} end},
@@ -51,10 +52,13 @@ local function boot()
  fromOffset=function(x,y) return {xs=0,xo=x,ys=0,yo=y,X={Scale=0,Offset=x},Y={Scale=0,Offset=y}} end}}
  luau.load(source:sub(marker,stop-1),{environment=env})()
  local panel=assert(gui:FindFirstChild("ExhibitionPanel")) local open=assert(gui:FindFirstChild("ExhibitionOpen"))
- return {panel=panel,open=open,stage=stage,viewport=viewport,change=change,remote=remote,events=events,selection=guiService,figma=figma,state=state,transfers=transfers}
+ return {panel=panel,open=open,stage=stage,intro=intro,viewport=viewport,change=change,remote=remote,events=events,selection=guiService,figma=figma,state=state,transfers=transfers}
 end
 local a,b=boot(),boot()
-for _,c in {a,b} do c.open.Activated:fire() assert(c.panel.Visible and c.stage.Size.X.Offset==-220) end
+for _,c in {a,b} do
+ assert(c.open.Size.yo==44 and c.panel:FindFirstChild('Share').Size.yo==44 and c.panel:FindFirstChild('Hide').Size.yo==44)
+ c.open.Activated:fire() assert(c.panel.Visible and c.stage.Size.X.Offset==-220)
+end
 local function list(c) for _,x in c.panel:GetChildren() do if x:IsA("ScrollingFrame") then return x end end error('no list') end
 local function labels(c) local out={} for _,x in list(c):GetChildren() do if x:IsA('Frame') then table.insert(out,x:FindFirstChild('ItemLabel').Text) end end return out end
 local ownA={name='내 전시',item='musicBox',ordinal=1,quantity=2}
@@ -84,6 +88,14 @@ for _,c in {a,b} do
  c.stage.Visible=false
  assert(c.open.Position.xo==-282, 'wide entry keeps the exhibition opener left of appraisal')
  c.open.Activated:fire() assert(c.panel.Visible and c.open.Position.xo==-282)
+ assert(c.panel.Position.xo==-282, 'wide panel must stay before the greeting')
+ c.viewport.AbsoluteSize={X=900,Y=338} c.change:fire()
+ list(c).CanvasPosition={Y=28}
+ c.intro.Size={Y={Offset=92}}
+ assert(c.panel.Position.yo>=170, 'greeting resize must reflow the fallback panel')
+ assert(list(c).CanvasPosition.Y==28, 'reflow must not explicitly reset the list scroll')
+ c.intro.Size={Y={Offset=42}}
+ assert(c.panel.Position.yo>=120)
  c.stage.Visible=true assert(c.open.Position.xo==-12, 'opening trade restores the previous opener position')
 end
 print('Instance exhibition UI: two player payloads, show/hide, resize, scroll and focus passed with doubles')
