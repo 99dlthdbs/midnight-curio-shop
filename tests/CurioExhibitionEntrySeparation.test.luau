@@ -6,10 +6,11 @@ local b=assert(src:find('\nviewportMeasure:GetPropertyChangedSignal("AbsoluteSiz
 local c=assert(src:find('    local function reflowExhibition()',1,true))
 local d=assert(src:find('    reflowExhibition()',c,true))
 local function dim(xs,xo,ys,yo) return {xs=xs,xo=xo,ys=ys,yo=yo,X={Scale=xs,Offset=xo},Y={Scale=ys,Offset=yo}} end
-local viewport={AbsoluteSize={X=1280,Y=720}}
+local viewport={AbsoluteSize={X=1280,Y=720},AbsolutePosition={X=0,Y=0}}
+local purse={AbsolutePosition={X=866,Y=70},AbsoluteSize={X=400,Y=42}}
 local stage,help,open,panel={Visible=false},{Visible=false},{AnchorPoint={X=1}},{Visible=false}
 local start,intro={},{Size=dim(0.45,0,0,42)} local figma={mode=false} local split=false
-local env={viewportMeasure=viewport,stage=stage,help=help,open=open,panel=panel,start=start,intro=intro,figma=figma,state={phase='waiting'},
+local env={viewportMeasure=viewport,purse=purse,stage=stage,help=help,open=open,panel=panel,start=start,intro=intro,figma=figma,state={phase='waiting'},
  list={GetChildren=function() return {} end},applyStageSplit=function(v) split=v end,
  Vector2={new=function(x,y) return {X=x,Y=y} end},UDim2={new=dim,fromOffset=function(x,y) return dim(0,x,0,y) end}}
 luau.load(src:sub(a,b-1),{environment=env})()
@@ -31,7 +32,11 @@ for _,size in {{565,338},{677,338},{801,600},{900,338},{1280,720},{1920,1080}} d
   local greeting=bounds(intro.Position,intro.AnchorPoint,size[1],size[2],math.min(size[1]*0.45,260),intro.Size.yo)
   local exhibitionPanel=bounds(panel.Position,panel.AnchorPoint,size[1],size[2],panel.Size.xo,panel.Size.yo)
   assert(separate(greeting,exhibitionPanel),'greeting and panel overlap at '..size[1])
-  if size[1]==565 then assert(panel.AnchorPoint.X==1 and panel.Position.xo==-12 and panel.Position.yo==70) end
+  if size[1]==565 then assert(panel.AnchorPoint.X==0.5 and panel.Position.xo==50 and panel.Position.yo>=120) end
+  if size[1]==565 and panelVisible then
+   local jumpReserve={l=size[1]-120,r=size[1],t=size[2]-124,b=size[2]}
+   assert(separate(exhibitionPanel,jumpReserve), 'panel must clear the modeled bottom-right touch region')
+  end
   if size[1]==677 then assert(panel.AnchorPoint.X==0.5 and panel.Position.xo==50 and panel.Position.yo==70, '677 existing panel position must stay') end
   if size[1]==1280 then assert(panel.AnchorPoint.X==1 and panel.Position.xo==-282 and panel.Position.yo==70) end
   assert(exhibition.l>=0 and exhibition.r<=size[1] and exhibition.b<=size[2])
@@ -39,7 +44,12 @@ for _,size in {{565,338},{677,338},{801,600},{900,338},{1280,720},{1920,1080}} d
   if size[1]>800 then assert(entry.l-exhibition.r>=8,'wide opener needs a visible gap') end
  end
  stage.Visible=true panel.Visible=true figma.layoutEntryNotice() reflow()
- assert(open.Position.xo==-12,'open-trade opener must remain in its previous position')
+ if size[1]>=1100 and size[2]>500 then
+  assert(open.Position.xo==-422, 'wide trade opener must clear the purse')
+  local openRight=size[1]+open.Position.xo local purseLeft=size[1]-14-400
+  assert(openRight+8<=purseLeft)
+  assert(panel.Position.yo>=purse.AbsolutePosition.Y+purse.AbsoluteSize.Y+8, 'panel must clear the measured purse')
+ else assert(open.Position.xo==-12,'compact trade opener must stay') end
  if size[1]<=800 then assert(split,'compact trade pane remains reserved') end
 end
 -- Reflow follows a taller measured greeting while keeping the panel on screen.
