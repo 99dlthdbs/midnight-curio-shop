@@ -44,7 +44,7 @@ local function makeServer(path, rules)
     local env = {
         workspace = {FindFirstChild = function() return {FindFirstChild = function() return part end} end},
         game = {GetService = function(_, name) return services[name] end},
-        Instance = {new = function() remote = {}; return remote end},
+        Instance = {new = function(kind) if kind == "RemoteEvent" then return {OnServerEvent = {Connect = function() end}, FireClient = function() end} end remote = {}; return remote end},
         require = function() return rules end,
         os = {clock = function() return now end},
         task = {spawn = function(fn, ...) fn(...) end},

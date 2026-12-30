@@ -141,7 +141,7 @@ local tipEnd = assert(source:find('\n\t\t\tlocal function clue(', tipStart, true
 local summaryStart = assert(source:find("local function discoverySummary(s)", 1, true))
 local summaryEnd = assert(source:find("\nrender = function()", summaryStart, true))
 local summary = luau.load(source:sub(summaryStart, summaryEnd - 1) .. "\nreturn discoverySummary", {environment = {isWatch = function(s) return rules.itemId(s) == "pocketWatch" end}})()
-local detailEnv = {tip = {}, Rules = rules, discoverySummary = summary}
+local detailEnv = {tip = {}, Rules = rules, discoverySummary = summary, quotaBlocked = function() return false end}
 local showDetail = luau.load("return function(watch, state) " .. source:sub(tipStart, tipEnd - 1) .. " end", {environment = detailEnv})()
 local infoState = rules.newState(false)
 showDetail(false, infoState)
@@ -339,7 +339,7 @@ local renderStart = assert(source:find("render = function()", 1, true))
 local modelStart = assert(source:find("local watch = isWatch(state)", renderStart, true))
 local modelEnd = assert(source:find("\n\tfor _, mark in watch and watchRepairMarks", modelStart, true))
 local musicModel, watchModel, itemViewport = {}, {}, {}
-local modelEnv = {musicModel = musicModel, watchModel = watchModel, preview = itemViewport, stage = {Visible = true}, updateCounter = function() end,
+local modelEnv = {musicModel = musicModel, watchModel = watchModel, preview = itemViewport, figma = {previewWorld = itemViewport}, stage = {Visible = true}, updateCounter = function() end,
 	isWatch = function(s) return s.itemId == "pocketWatch" end, fitPreviewCamera = function() end}
 local selectModel = luau.load("return function(state) " .. source:sub(modelStart, modelEnd - 1)
 	.. "\nreturn model end", {environment = modelEnv})()
@@ -359,7 +359,7 @@ for _, item in {"musicBox", "pocketWatch"} do
 		for _, discovered in {{mark = false, repair = false}, {mark = true, repair = true}} do
 			local musicMarks, watchMarks = {{}, {}, {}}, {{}, {}, {}, {}, {}}
 			local musicRepairs, watchRepairs = {{}, {}, {}}, {{}, {}, {}}
-			local env = {watch = item == "pocketWatch", state = {discovered = discovered}, selectedClue = selected,
+			local env = {watch = item == "pocketWatch", state = {phase = "inspect", discovered = discovered}, selectedClue = selected, figma = {watchMarkTarget = {}, musicMarkTarget = {}},
 				visualMarks = {music = musicMarks, watch = watchMarks}, musicRepairMarks = musicRepairs, watchRepairMarks = watchRepairs}
 			luau.load(source:sub(clueFirst, clueLast - 1), {environment = env})()
 			local marks, repairs = env.watch and watchMarks or musicMarks, env.watch and watchRepairs or musicRepairs
