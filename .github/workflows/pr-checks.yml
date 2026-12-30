@@ -82,20 +82,141 @@ jobs:
           echo "$RUNNER_TEMP/curio-tools" >> "$GITHUB_PATH"
       - name: Build Roblox place
         run: sh scripts/build-place.sh "$RUNNER_TEMP/midnight-curio.rbxlx"
+      - name: Verify default instance configuration and serialized sources
+        run: |
+          python3 tests/CurioDefaultInstanceProject.test.py "$RUNNER_TEMP/midnight-curio.rbxlx"
+          python3 tests/CurioRecoveryProject.test.py
+          python3 tests/CurioPersistentProject.test.py
+      - name: Build isolated mark inspection fixtures
+        run: |
+          python3 scripts/build-mark-studio-guard.py "$RUNNER_TEMP/mark-music.rbxlx" music
+          python3 scripts/build-mark-studio-guard.py "$RUNNER_TEMP/mark-watch.rbxlx" watch
+      - name: Build independent recovery place
+        run: sh scripts/build-recovery-place.sh "$RUNNER_TEMP/midnight-curio-recovery.rbxlx"
+      - name: Build guarded Studio-only scenarios
+        run: |
+          python3 tests/CurioStudioGuardBuild.test.py
+          for scenario in cap-music cap-watch unknown-music unknown-watch; do
+            python3 scripts/build-studio-guard.py "$RUNNER_TEMP/guard-$scenario.rbxlx" "$scenario"
+          done
+          for scenario in cap-music cap-watch unknown-music unknown-watch; do
+            python3 scripts/build-studio-guard.py "$RUNNER_TEMP/guard-recovery-$scenario.rbxlx" "$scenario" --server recovery
+          done
+          for server in active recovery; do
+            python3 scripts/build-studio-guard.py "$RUNNER_TEMP/guard-$server-result-music.rbxlx" result-music --server "$server" --displayed one
+            python3 scripts/build-studio-guard.py "$RUNNER_TEMP/guard-$server-result-watch.rbxlx" result-watch --server "$server" --displayed unknown
+          done
+          python3 scripts/build-studio-guard.py "$RUNNER_TEMP/guard-display-unknown.rbxlx" unknown-watch --displayed unknown
+          python3 scripts/build-studio-guard.py "$RUNNER_TEMP/guard-display-max.rbxlx" cap-music --displayed max
+      - name: Build isolated two-player Studio fixture
+        run: |
+          python3 scripts/build-exhibition-studio-guard.py "$RUNNER_TEMP/exhibition-guard.rbxlx"
+          python3 scripts/build-exhibition-studio-guard.py "$RUNNER_TEMP/exhibition-recovery-guard.rbxlx" --server recovery
+          python3 scripts/build-exhibition-studio-guard.py "$RUNNER_TEMP/exhibition-inspect.rbxlx" --inspection
+          python3 scripts/build-exhibition-studio-guard.py "$RUNNER_TEMP/exhibition-inspect-recovery.rbxlx" --inspection --server recovery
+      - name: Build review-only persistent exhibition candidates
+        run: |
+          sh scripts/build-persistent-place.sh active "$RUNNER_TEMP/persistent-active.rbxlx"
+          sh scripts/build-persistent-place.sh recovery "$RUNNER_TEMP/persistent-recovery.rbxlx"
+          python3 scripts/build-persistent-studio-guard.py "$RUNNER_TEMP/persistent-guard.rbxlx"
+          python3 scripts/build-persistent-studio-guard.py "$RUNNER_TEMP/persistent-inspection.rbxlx" --inspection
+          python3 scripts/build-persistent-studio-guard.py "$RUNNER_TEMP/persistent-recovery-guard.rbxlx" --server recovery
+          python3 scripts/build-persistent-studio-guard.py "$RUNNER_TEMP/persistent-recovery-inspection.rbxlx" --server recovery --inspection
+      - name: Build review-only instance exhibition guards
+        run: |
+          python3 scripts/build-instance-studio-guard.py "$RUNNER_TEMP/instance-active.rbxlx"
+          python3 scripts/build-instance-studio-guard.py "$RUNNER_TEMP/instance-recovery.rbxlx" --server recovery
+          python3 scripts/build-instance-studio-guard.py "$RUNNER_TEMP/instance-active-inspection.rbxlx" --inspection
+          python3 scripts/build-instance-studio-guard.py "$RUNNER_TEMP/instance-context-active.rbxlx" --inspection --context-day 2 --server active
+          python3 scripts/build-instance-studio-guard.py "$RUNNER_TEMP/instance-context-known.rbxlx" --inspection --context-day 1 --known-history --server active
+          python3 scripts/build-instance-studio-guard.py "$RUNNER_TEMP/instance-context-recovery.rbxlx" --inspection --context-day 2 --server recovery
+          python3 scripts/build-instance-studio-guard.py "$RUNNER_TEMP/instance-recovery-inspection.rbxlx" --server recovery --inspection
+          for server in active recovery; do
+            for day in 2 3; do
+              python3 scripts/build-instance-studio-guard.py "$RUNNER_TEMP/reconfirm-$server-day$day.rbxlx" --server "$server" --inspection --context-day "$day" --prefound
+            done
+          done
+      - name: Build isolated cap-deadlock fixtures
+        run: |
+          for server in active recovery; do
+            for phase in night sell; do
+              python3 scripts/build-instance-cap-guard.py "$RUNNER_TEMP/cap-$server-$phase.rbxlx" --server "$server" --phase "$phase"
+            done
+          done
+      - name: Build isolated carried-trade fixtures
+        run: |
+          for server in active recovery; do
+            for phase in night sell; do
+              for day in 1 3; do
+                for customers in 0 1 2; do
+                  python3 scripts/build-instance-carry-guard.py "$RUNNER_TEMP/carry-$server-$phase-$day-$customers.rbxlx" --server "$server" --phase "$phase" --day "$day" --customers "$customers"
+                done
+              done
+            done
+          done
+      - name: Build malformed-load review guards
+        run: |
+          python3 scripts/build-malformed-v10-guard.py "$RUNNER_TEMP/malformed-active.rbxlx"
+          python3 scripts/build-malformed-v10-guard.py "$RUNNER_TEMP/malformed-recovery.rbxlx" --server recovery
+      - name: Build ephemeral deletion review guards
+        run: |
+          python3 scripts/build-delete-studio-guard.py "$RUNNER_TEMP/delete-active.rbxlx"
+          python3 scripts/build-delete-studio-guard.py "$RUNNER_TEMP/delete-recovery.rbxlx" --server recovery
       - name: Verify serialized and decoded lighting
         run: |
           python3 tests/LightingXml.test.py "$RUNNER_TEMP/midnight-curio.rbxlx"
           "$RUNNER_TEMP/curio-reader/lune" run tests/LightingRead.test.luau "$RUNNER_TEMP/midnight-curio.rbxlx"
+          "$RUNNER_TEMP/curio-reader/lune" run tests/LightingRead.test.luau "$RUNNER_TEMP/midnight-curio-recovery.rbxlx"
       - name: Verify syncback guard on a disposable project
         run: python3 tests/LightingSyncback.test.py
       - name: Test trade, persistence, recovery and layout
         run: |
           lune run tests/CurioRules.test.luau
+          lune run tests/CurioProgressEnvelope.test.luau
+          lune run tests/CurioPersistentExhibition.test.luau
+          lune run tests/CurioInstanceExhibition.test.luau
+          lune run tests/CurioPending.test.luau
+          lune run tests/CurioRetained.test.luau
+          lune run tests/CurioStoryEnvelope.test.luau
+          lune run tests/CurioLossless.test.luau
+          lune run tests/CurioMalformedV10.test.luau
+          lune run tests/CurioDeletion.test.luau
+          lune run tests/CurioIssued.test.luau
+          lune run tests/CurioDeletionRestoreModel.test.luau
+          lune run tests/CurioLinkedSessionAudit.test.luau
+          lune run tests/CurioCarry.test.luau
+          lune run tests/CurioCarryCycle.test.luau
+          lune run tests/CurioPendingUi.test.luau
+          lune run tests/CurioInstanceClientCompile.test.luau
+          lune run tests/CurioThreeDayServer.test.luau
+          lune run tests/CurioThreeDayRecovery.test.luau
+          lune run tests/CurioCompletedSummary.test.luau
+          lune run tests/CurioCompletedSummary.test.luau src/client/CurioInstanceClient.client.luau
+          lune run tests/CurioCustomerContext.test.luau
+          lune run tests/CurioRequestedObservation.test.luau
+          lune run tests/CurioRequestCompletion.test.luau
+          lune run tests/CurioInstanceReconfirmLayout.test.luau
+          lune run tests/CurioRequestControls.test.luau
+          lune run tests/CurioContextLayout.test.luau
+          lune run tests/CurioQuotaPresentation.test.luau
+          lune run tests/CurioQuotaBanner.test.luau
+          lune run tests/CurioThreeDayPinnedRecovery.test.luau
           lune run tests/CurioArrival.test.luau
           lune run tests/CurioPromptBinding.test.luau
+          lune run tests/CurioClientCompile.test.luau
+          lune run tests/CurioExhibitionPanel.test.luau
+          lune run tests/CurioExhibitionLayout.test.luau
+          lune run tests/CurioInstanceExhibitionRows.test.luau
+          lune run tests/CurioExhibitionEntrySeparation.test.luau
+          lune run tests/CurioInstanceExhibitionUi.test.luau
+          lune run tests/CurioExhibition.test.luau
+          lune run tests/CurioThreeDayExhibition.test.luau src/server/CurioThreeDayServer.server.luau
+          lune run tests/CurioThreeDayExhibition.test.luau src/server/CurioRecoveryServer.server.luau
           lune run tests/CurioServer.mock.test.luau
           lune run tests/CurioMixedVersion.test.luau
           lune run tests/CurioClientRecovery.test.luau
+          lune run tests/CurioInstanceNoRetry.test.luau
+          lune run tests/CurioInstanceRecoveryFull.test.luau
           lune run tests/CurioDiscoverySummary.test.luau
           lune run tests/CurioCompactClueActions.test.luau
           lune run tests/CurioHelpScroll.test.luau
@@ -121,6 +242,7 @@ jobs:
           lune run tests/CurioEntryNoticeLayout.test.luau
           lune run tests/CurioKeyboardEntry.test.luau
           lune run tests/CurioPreview.test.luau
+          lune run tests/CurioMarkTap.test.luau
           lune run tests/CurioNativeIcons.test.luau
           lune run tests/CurioToolHint.test.luau
           lune run tests/CurioRotationMode.test.luau

@@ -27,11 +27,12 @@ end
 local positions = layout.vertical(342, 42, 80, true, true, false, 40, true)
 local stateSnapshot = {phase = "inspect", itemId = "musicBox", version = 1, discovered = {mark = false, repair = false}}
 local env = {
-    stage = stage, Layout = layout, positions = positions, lastViewportHeight = 342, GuiService = {GuiNavigationEnabled = true},
+    figma = {}, stage = stage, Layout = layout, positions = positions, lastViewportHeight = 342, GuiService = {GuiNavigationEnabled = true},
     UserInputService = {GetLastInputType = function() return "Keyboard" end}, isGamepadInput = function() return false end,
     keyboardGuide = {Visible = false, AbsoluteSize = {X = 196}, Size = {Y = {Offset = 24}}, TextSize = 12, Font = "GothamBold"},
     selectedClue = nil, viewScrollRevision = 0, scrollRevision = 0, viewEpoch = 1,
     pending = false, recovering = false, statusMessage = "", recoveryDetail = "", retainedSpeech = nil,
+    quotaBlocked = function() return false end, quotaReason = function() return "" end,
     arrival = {start = function() end},
     speech = {Text = "원래 안내", TextSize = 16, Font = "GothamBold"},
     Vector2 = {zero = {X = 0, Y = 0}, new = function(x, y) return {X = x, Y = y} end},
