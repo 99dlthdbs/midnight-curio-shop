@@ -183,6 +183,7 @@ jobs:
           lune run tests/CurioCompletedSummary.test.luau src/client/CurioInstanceClient.client.luau
           lune run tests/CurioCustomerContext.test.luau
           lune run tests/CurioRequestedObservation.test.luau
+          lune run tests/CurioRequestCompletion.test.luau
           lune run tests/CurioRequestControls.test.luau
           lune run tests/CurioContextLayout.test.luau
           lune run tests/CurioQuotaPresentation.test.luau

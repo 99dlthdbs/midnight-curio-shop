@@ -16,6 +16,7 @@ for _,item in {'musicBox','pocketWatch'} do
   for _,quota in {0,2,'unknown'} do
    env.state.itemId=item env.state.discovered={mark=false,repair=false} env.state.disclosed={mark=false,repair=false}
    env.trial.day,env.trial.sales=day,quota table.clear(labels) env.lastAction=nil
+   env.trial.request=day==2 and {clue='mark',done=false} or day==3 and {clue='repair',done=false} or nil
    local selected,reset=add()
    assert(labels[1]==(day==2 and '표시\n요청' or '표시\n찾기'))
    assert(labels[2]==(day==3 and '자국\n요청' or '자국\n찾기'))

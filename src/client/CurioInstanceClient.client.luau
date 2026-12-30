@@ -3135,7 +3135,7 @@ local function button(name, text, callback, accent)
 		if label then
 			local key = name == "MarkTool" and "mark" or name == "RepairTool" and "repair" or nil
 			if key then
-				local requested = trial and trial.status == "active" and ((trial.day == 2 and key == "mark") or (trial.day == 3 and key == "repair"))
+				local requested = trial and type(trial.request)=="table" and trial.request.clue==key and trial.request.done==false
 				if requested and not state.discovered[key] then node:SetAttribute("CustomerRequested", true); text ..= " · 손님 요청" end
 				label ..= "\n" .. (not state.discovered[key] and (requested and "요청" or "찾기") or state.disclosed[key] and "취소" or "공개")
 				local effect = Rules.priceInfo(state)[key]
@@ -3245,6 +3245,11 @@ render = function()
 			tip.Text = "물건을 돌려 살펴봐요."
 			local summary = discoverySummary(state)
 			if summary ~= "" then tip.Text = summary .. "\n" .. tip.Text end
+			if trial and type(trial.request)=="table" and trial.request.done==true then
+				tip.Text ..= "\n손님: 찾아 줘서 고마워요."
+			elseif trial and trial.status=="active" and (trial.day==2 or trial.day==3) and trial.request==nil then
+				tip.Text ..= "\n손님 요청 기록 확인 안 됨"
+			end
 			local function clue(key, name, initial, share)
 				local discovered, shared = state.discovered[key], state.disclosed[key]
 				local caption = not discovered and initial or (shared and (share .. " 공개 취소") or (share .. " 알리기"))

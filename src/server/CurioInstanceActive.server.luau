@@ -82,6 +82,8 @@ end
 
 local function publicTrial(session)
     local trial = copy(session.trial)
+    if trial then trial.request=nil end
+    if trial and session.request then trial.request={clue=session.request.clue,done=session.request.done} end
     if trial and type(trial.sales) == "number" and session.exhibitionLedger and session.exhibitionLedger.pending then
         trial.sales += session.exhibitionLedger.pending.daySales
     end
@@ -138,20 +140,21 @@ local function loadPlayer(player)
 		local success, value = pcall(function()
 			return store:GetAsync("player_" .. player.UserId)
 		end)
-		local decoded, progress, ledger, storyToken, deleted, issuedRecords, saved
+		local decoded, progress, ledger, storyToken, deleted, issuedRecords, saved, request
         if success and value ~= nil then
-            local ok, a, b, c, d, e, f, snapshot = pcall(function()
-                local trade, trial, exhibition, token, tombstones, issuances = Envelope.decode(value, Rules)
+            local ok, a, b, c, d, e, f, g, snapshot = pcall(function()
+                local trade, trial, exhibition, token, tombstones, issuances, request = Envelope.decode(value, Rules)
                 if not trade then return nil end
-                return trade, trial, exhibition, token, tombstones, issuances, copy(value)
+                return trade, trial, exhibition, token, tombstones, issuances, request, copy(value)
             end)
-            if ok then decoded, progress, ledger, storyToken, deleted, issuedRecords, saved = a, b, c, d, e, f, snapshot end
+            if ok then decoded, progress, ledger, storyToken, deleted, issuedRecords, request, saved = a, b, c, d, e, f, g, snapshot end
         end
 		if success and (value == nil or decoded ~= nil) then
 			session.state = decoded or Rules.newState(true)
 			session.trial = progress or Envelope.fresh()
 			session.exhibitionLedger = ledger or Envelope.freshLedger()
             session.storyToken = storyToken
+            session.request = request
             session.deleted = deleted or {}
             session.issuedRecords = issuedRecords or {}
 			session.hadRecord = value ~= nil
@@ -446,9 +449,20 @@ remote.OnServerInvoke = function(player, action, value, expectedVersion)
     elseif nextState.phase ~= "inspect" and nextState.phase ~= "negotiate" and nextState.phase ~= "counter" then
         nextStoryToken=nil
     end
+    local nextRequest=copy(session.request)
+    if action=="start" then
+        local clue=trial.status=="active" and (trial.day==2 and "mark" or trial.day==3 and "repair" or nil)
+        nextRequest=clue and nextStoryToken and {clue=clue,done=false,token=nextStoryToken} or nil
+    elseif nextStoryToken==nil then
+        nextRequest=nil
+    elseif nextRequest and action=="answer" and type(value)=="table" and value.clue==nextRequest.clue
+        and not session.state.discovered[value.clue] and nextState.discovered[value.clue] then
+        nextRequest.done=true
+        message="손님: 찾아 줘서 고마워요."
+    end
 	if not RunService:IsStudio() then
 		-- Compare the exact encoded or legacy snapshot loaded for this session.
-        local encoded, savedNext = pcall(Envelope.encode, nextState, trial, Rules, session.saved, ledger, nextStoryToken, action == "compactLossless", deleted, issuedRecords)
+        local encoded, savedNext = pcall(Envelope.encode, nextState, trial, Rules, session.saved, ledger, nextStoryToken, action == "compactLossless", deleted, issuedRecords, nextRequest or false)
         if not encoded then
             session.busy=false
             session.error="저장 데이터를 확인하지 못했어요. 다시 접속해 주세요."
@@ -507,6 +521,7 @@ remote.OnServerInvoke = function(player, action, value, expectedVersion)
 	session.exhibitionLedger = ledger
 	session.state = nextState
 	session.storyToken = nextStoryToken
+    session.request = nextRequest
 	session.busy = false
     if action == "deleteConfirm" then publishExhibitions() end
 	if session.sharing then

@@ -3,6 +3,7 @@
 local Previous=require(game:GetService("ReplicatedStorage"):WaitForChild("CurioDeletionEnvelope"))
 local Envelope={capacity=Previous.capacity,limit=Previous.limit}
 local marker="curio-progress-envelope-v12"
+local requestMarker="curio-progress-envelope-v13"
 local function copy(x) if type(x)~="table" then return x end local out={} for k,v in pairs(x) do out[k]=copy(v) end return out end
 local function same(a,b)
  if type(a)~=type(b) then return false end
@@ -55,10 +56,17 @@ function Envelope.makeEvidence(kind,record,original,beforeVersion,rules)
 end
 Envelope.fresh,Envelope.freshLedger,Envelope.afterLegacy,Envelope.record=Previous.fresh,Previous.freshLedger,Previous.afterLegacy,Previous.record
 function Envelope.hasCompaction(raw)
+ if type(raw)=="table" and raw.phase==nil and raw.format==requestMarker then raw=raw.source end
  if type(raw)=="table" and raw.phase==nil and raw.format==marker then raw=raw.source end
  return Previous.hasCompaction(raw)
 end
 function Envelope.decode(raw,rules)
+ local requestWrapped=type(raw)=="table" and raw.phase==nil and raw.format==requestMarker
+ local request=requestWrapped and raw.request or nil
+ if requestWrapped then
+  if type(raw.source)~="table" or (request~=nil and type(request)~="table") then return nil end
+  raw=raw.source
+ end
  local ok,trade,trial,ledger,token,tombs,issued=pcall(function()
   local wrapped=type(raw)=="table" and raw.phase==nil and raw.format==marker
   if wrapped and (type(raw.source)~="table" or not valid(raw.issued)) then return nil end
@@ -67,17 +75,36 @@ function Envelope.decode(raw,rules)
   return a,b,c,d,e,wrapped and copy(raw.issued) or {}
  end)
  if not ok then return nil end
- return trade,trial,ledger,token,tombs,issued
+ if request~=nil then
+  local clue=trial and trial.status=="active" and (trial.day==2 and "mark" or trial.day==3 and "repair" or nil)
+  if not clue or request.clue~=clue or type(request.done)~="boolean" or type(request.token)~="string"
+   or request.token~=token or (trade.phase~="inspect" and trade.phase~="negotiate" and trade.phase~="counter")
+   or (request.done and not trade.discovered[clue]) then return nil end
+ end
+ return trade,trial,ledger,token,tombs,issued,copy(request)
 end
-function Envelope.encode(trade,trial,rules,previous,ledger,token,force,tombs,issued)
+function Envelope.encode(trade,trial,rules,previous,ledger,token,force,tombs,issued,request)
  if issued==nil then if previous~=nil then local _,_,_,_,_,old=Envelope.decode(previous,rules) issued=old else issued={} end end
  if not valid(issued) or (previous~=nil and not Envelope.decode(previous,rules)) then return nil end
+ local requestWrapped=type(previous)=="table" and previous.phase==nil and previous.format==requestMarker
+ if request==nil and requestWrapped then request=copy(previous.request) end
+ if request==false then request=nil end
+ local outer=requestWrapped and copy(previous) or nil
+ if requestWrapped then previous=previous.source end
  local was=type(previous)=="table" and previous.phase==nil and previous.format==marker
  local source=Previous.encode(trade,trial,rules,was and previous.source or previous,ledger,token,force,tombs)
  if not source then return nil end
- if not was and #issued==0 then return source end
- local out=was and copy(previous) or {}
- out.format,out.source,out.issued=marker,source,copy(issued)
- return out
+ if was or #issued~=0 then
+  local out=was and copy(previous) or {}
+  out.format,out.source,out.issued=marker,source,copy(issued)
+  source=out
+ end
+ if outer or request then
+  outer=outer or {}
+  outer.format,outer.source,outer.request=requestMarker,source,copy(request)
+  if not Envelope.decode(outer,rules) then return nil end
+  return outer
+ end
+ return source
 end
 return Envelope
