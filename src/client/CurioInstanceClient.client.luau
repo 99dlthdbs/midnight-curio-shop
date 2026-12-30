@@ -3440,7 +3440,13 @@ task.spawn(function()
         local inspectHeader = state and state.phase == "inspect" and figma.mode
         local lowerOpener = help.Visible or inspectHeader
         local panelTop = lowerOpener and 109 or 70
-        open.Position = UDim2.new(1, -12, 0, lowerOpener and 60 or 21)
+        -- At wide entry screens the appraisal button occupies the right edge.
+        -- Keep an eight-pixel gap without moving the compact or open-trade layout.
+        local openerRight = -12
+        if not stage.Visible and size.X > 800 then
+            openerRight = -(14 + math.min(size.X * 0.45, 260) + 8)
+        end
+        open.Position = UDim2.new(1, openerRight, 0, lowerOpener and 60 or 21)
         panel.AnchorPoint = split and Vector2.new(1, 0) or (landscape and Vector2.new(0.5, 0) or Vector2.new(1, 0))
         panel.Position = split and UDim2.new(1, -12, 0, panelTop)
             or (landscape and UDim2.new(0.5, compact and 50 or 0, 0, panelTop) or UDim2.new(1, -12, 0, panelTop))
