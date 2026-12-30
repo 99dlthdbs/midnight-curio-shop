@@ -2,7 +2,8 @@
 local fs = require("@lune/fs")
 local luau = require("@lune/luau")
 local rules = require("../src/shared/CurioRules")
-local source = fs.readFile("src/client/CurioClient.client.luau")
+local process = require("@lune/process")
+local source = fs.readFile(process.args[1] or "src/client/CurioClient.client.luau")
 local first = assert(string.find(source, "local offer = 320", 1, true))
 local last = assert(string.find(source, "decline.Activated:Connect", first, true))
 local snippet = "local state, invoke, displayConfirmed\n" .. string.sub(source, first, last - 1)
@@ -15,8 +16,8 @@ local function scenario(mode, checks, prelude)
     local initialFocusCount, contentFocusCount, previewFocusCount, messageFocusCount, arrivalCount = 0, 0, 0, 0, 0
     local env = {
         task = { delay = function(delay, fn) table.insert(queue, { at = now + delay, fn = fn }) end },
-        speech = { Text = "" }, stage = {}, Vector2 = { zero = 0 }, GuiService = {}, testedRestoreAction = testedRestoreAction,
-        setInteractive = function() end, setOpen = function() end,
+        figma = {}, speech = { Text = "" }, stage = {}, Vector2 = { zero = 0 }, GuiService = {}, testedRestoreAction = testedRestoreAction,
+        setInteractive = function() end, setOpen = function() end, quotaBlocked = function() return false end, quotaReason = function() return "" end,
         updateHeaderNotice = function() end, os = { clock = function() return now end },
         focusInitial = function() initialFocusCount += 1 end,
         focusContent = function() contentFocusCount += 1 end,
@@ -858,7 +859,7 @@ luau.load(displayCode .. [[
     for _, item in {"musicBox", "pocketWatch"} do
       for _, width in {565, 677, 1081} do
        for _, customer in {1, 2} do
-        for _, phase in {"negotiate", "counter"} do
+        for _, phase in {"inspect", "negotiate", "counter"} do
          for _, count in {-1, 0, 1, 1000000000} do
           for _, status in {"ready", "pending", "recovering"} do
             local recorded = count
@@ -868,11 +869,11 @@ luau.load(displayCode .. [[
             pending, recovering, displayConfirmed = status == "pending", status == "recovering", true
             stage.Visible = true
             updateDisplay()
-            assert(not displayBillboard.Enabled, "trade must hide the world label")
+            assert(not displayBillboard.Enabled, "appraisal must hide the world label")
             assert((displayModel.Parent == displayFolder) == (not uncertain and count > 0))
-            if uncertain or count == -1 then assert(displayLabel.Text == "전시 기록 확인 안 됨")
-            elseif count == 0 then assert(displayLabel.Text == "기록된 전시 수: 0")
-            else assert(displayLabel.Text == "전시 수: " .. count .. " · 예시품") end
+            if uncertain or count == -1 then assert(displayLabel.Text == "전시 기록 확인 안 됨" and purse.Text:find("전시 기록 확인 안 됨", 1, true))
+            elseif count == 0 then assert(displayLabel.Text == "기록된 전시 수: 0" and purse.Text:find("기록된 전시 수: 0", 1, true))
+            else assert(displayLabel.Text == "전시 수: " .. count .. " · 예시품" and purse.Text:find("기록된 전시 수: " .. count, 1, true)) end
             stage.Visible = false
             updateDisplay()
             assert(displayBillboard.Enabled == (uncertain or count <= 0), "shop visibility must be restored")
@@ -935,7 +936,7 @@ local helpSelectionEnv = {
 }
 luau.load(string.sub(source, interactiveStart, interactiveEnd - 1) .. "\nsetInteractive()", {environment = helpSelectionEnv})()
 assert(helpService.SelectedObject == safeClose and helpTransfers == 1)
-assert(string.find(source, 'accept:SetAttribute("Unavailable", state.money < state.counter)', 1, true))
+assert(string.find(source, 'accept:SetAttribute("Unavailable", state.money < state.counter or quotaBlocked())', 1, true))
 local activeArrival = true
 local startButton = {IsA = function(_, name) return name == "TextButton" end, GetAttribute = function() return false end}
 local arrivalEnv = {
@@ -1763,7 +1764,7 @@ for _, newer in {false, true} do
         return {ok = true, state = {phase = "inspect", itemId = "musicBox", discovered = discovered},
             message = count > 1 and "표시를 찾았어요." or "살펴보세요."}
     end, [[
-        figma = {mode = true}
+        figma = {mode = true, completedSummary = figma.completedSummary}
         invoke("get")
         stage.Visible = true
         selectedClue = "mark"
@@ -1879,3 +1880,28 @@ end, [[
     advance(0.1)
     assert(not feedback.Visible)
 ]])
+
+-- Confirmed result is repeatable after reconnect and an uncertain restart never invents a summary.
+for _, item in {"musicBox", "pocketWatch"} do
+    local complete = rules.newState()
+    complete.itemId, complete.phase, complete.money, complete.displayed = item, "closed", 0, nil
+    local waiting = rules.newState()
+    waiting.itemId, waiting.phase, waiting.money, waiting.displayed, waiting.version = item, "waiting", 0, nil, 1
+    scenario(function(action, count)
+        if action == "restart" then error("lost response") end
+        if count >= 4 then return {ok = true, state = waiting, trial = {status = "active", day = 1, customers = 0, sales = 0}, message = "새 손님"} end
+        return {ok = true, state = complete, trial = {status = "complete", day = 3, customers = 3, sales = 2}, message = "완료"}
+    end, [[
+        trialText = function() return "3일 끝 · 손님 9명" end
+        invoke("get")
+        assert(speech.Text:find("잔액 0코인 · 전시 확인 안 됨", 1, true))
+        invoke("get")
+        assert(speech.Text:find("다시 시작해도 유지", 1, true))
+        invoke("restart")
+        assert(recovering)
+        advance(2)
+        assert(not recovering and state.phase == "waiting" and state.money == 0, "recovery state " .. tostring(recovering) .. " " .. tostring(state.phase))
+        assert(not speech.Text:find("다시 시작해도 유지", 1, true), "stale speech " .. speech.Text)
+    ]])
+end
+print("CurioClient: completed result reconnect and uncertain restart passed")

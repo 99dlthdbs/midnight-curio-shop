@@ -45,7 +45,7 @@ local tipCode = source:sub(tipStart, tipEnd - 1)
 for _, item in {"musicBox", "pocketWatch"} do
     local state = Rules.newState()
     state.itemId = item
-    local env = {state = state, watch = item == "pocketWatch", tip = {}, Rules = Rules, discoverySummary = summary}
+    local env = {state = state, watch = item == "pocketWatch", tip = {}, Rules = Rules, discoverySummary = summary, quotaBlocked = function() return false end}
     local renderTip = luau.load(tipCode, {environment = env})
     renderTip()
     assert(not env.tip.Text:find("찾은 표시", 1, true) and not env.tip.Text:find("찾은 자국", 1, true))
