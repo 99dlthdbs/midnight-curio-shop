@@ -185,6 +185,7 @@ jobs:
           lune run tests/CurioDeletionRestoreModel.test.luau
           lune run tests/CurioLinkedSessionAudit.test.luau
           lune run tests/CurioCarry.test.luau
+          lune run tests/CurioCarryCycle.test.luau
           lune run tests/CurioPendingUi.test.luau
           lune run tests/CurioInstanceClientCompile.test.luau
           lune run tests/CurioThreeDayServer.test.luau
