@@ -1,7 +1,7 @@
 import copy, json
 from pathlib import Path
 root=Path(__file__).resolve().parent.parent
-for original,candidate,server in (("default.project.json","persistent.project.json","CurioPersistentActive.server.luau"),("recovery.project.json","persistent-recovery.project.json","CurioPersistentRecovery.server.luau")):
+for original,candidate,server in (("three-day.project.json","persistent.project.json","CurioPersistentActive.server.luau"),("recovery.project.json","persistent-recovery.project.json","CurioPersistentRecovery.server.luau")):
     base=json.loads((root/original).read_text())
     new=json.loads((root/candidate).read_text())
     assert new["tree"]["ServerScriptService"]["CurioServer"]["$path"] == "src/server/" + server

@@ -5,7 +5,7 @@ import json
 from pathlib import Path
 
 root = Path(__file__).resolve().parent.parent
-active = json.loads((root / "default.project.json").read_text(encoding="utf-8"))
+active = json.loads((root / "three-day.project.json").read_text(encoding="utf-8"))
 recovery = json.loads((root / "recovery.project.json").read_text(encoding="utf-8"))
 assert active["tree"]["ServerScriptService"]["CurioServer"]["$path"] == "src/server/CurioThreeDayServer.server.luau"
 assert recovery["tree"]["ServerScriptService"]["CurioServer"]["$path"] == "src/server/CurioRecoveryServer.server.luau"

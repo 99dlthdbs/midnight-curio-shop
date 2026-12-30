@@ -1,4 +1,4 @@
--- Executes the server selected by default.project.json with an in-memory per-key store.
+-- Executes the legacy server selected by three-day.project.json with an in-memory per-key store.
 local fs = require("@lune/fs")
 local luau = require("@lune/luau")
 local Rules = require("../src/shared/CurioRules")

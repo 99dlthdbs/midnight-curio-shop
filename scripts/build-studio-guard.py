@@ -103,7 +103,7 @@ def main():
         client = tmp / "CurioClient.client.luau"
         server.write_text(prepare_server((ROOT / ("src/server/CurioThreeDayServer.server.luau" if args.server == "active" else "src/server/CurioRecoveryServer.server.luau")).read_text(), args.scenario, args.displayed))
         client.write_text('local RunService = game:GetService("RunService")\nif not RunService:IsStudio() then return end\n' + (ROOT / "src/client/CurioClient.client.luau").read_text())
-        project = copy.deepcopy(json.loads((ROOT / ("default.project.json" if args.server == "active" else "recovery.project.json")).read_text()))
+        project = copy.deepcopy(json.loads((ROOT / ("three-day.project.json" if args.server == "active" else "recovery.project.json")).read_text()))
         absolute_paths(project)
         project["tree"]["ServerScriptService"]["CurioServer"]["$path"] = str(server)
         project["tree"]["StarterPlayer"]["StarterPlayerScripts"]["CurioClient"]["$path"] = str(client)
