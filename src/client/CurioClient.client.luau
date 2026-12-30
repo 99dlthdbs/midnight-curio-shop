@@ -44,6 +44,20 @@ local arrivalMessage = "손님: 안녕하세요! 이 물건 좀 봐 주실래요
 local statusMessage, recoveryDetail, retainedSpeech = "", "", nil
 -- Transient only: a confirmed customer story belongs to this trade session.
 local customerStory
+local trial
+local function quotaBlocked()
+	return trial and trial.status == "active" and (trial.sales == 2 or trial.sales == "unknown")
+end
+local function quotaReason()
+	return trial and trial.sales == "unknown" and "오늘 판매 기록을 확인할 수 없어요. 살펴보고 안 살래요를 눌러요."
+		or "오늘 판매 기회를 다 썼어요. 살펴보고 안 살래요를 눌러요."
+end
+local function trialText()
+	if not trial then return "" end
+	if trial.status == "legacy" then return "이전 기록 확인 중" end
+	if trial.status == "complete" then return "3일 끝 · 손님 9명" end
+	return trial.day .. "일 · 손님 " .. trial.customers .. "/3 · 판매 " .. (trial.sales == "unknown" and "확인 안 됨" or (tostring(trial.sales) .. "/2"))
+end
 local function recordSelectionScroll(node, retainPrior, guardScroll)
 	baselineGeneration = (baselineGeneration or 0) + 1
 	local generation = baselineGeneration
@@ -693,7 +707,7 @@ rounded(figma.balance, 14)
 keyboardEntry = KeyboardEntry.new({
 	getSelected = function() return GuiService.SelectedObject end,
 	setSelected = function(node) GuiService.SelectedObject = node end,
-	isOwn = function(node) return node == close or node == help or (figma and node == figma.storyButton) or node == helpPanel or node == recoveryNotice or node == stage or node == preview or node:IsDescendantOf(stage) or node:IsDescendantOf(helpPanel) end,
+	isOwn = function(node) return node == close or node == help or (figma and (node == figma.storyButton or node == figma.exhibitionOpen or (figma.exhibitionPanel and node:IsDescendantOf(figma.exhibitionPanel)))) or node == helpPanel or node == recoveryNotice or node == stage or node == preview or node:IsDescendantOf(stage) or node:IsDescendantOf(helpPanel) end,
 	canInteract = function()
 		return stage.Visible and state ~= nil
 			and GuiService.GuiNavigationEnabled and not GuiService.MenuIsOpen and UserInputService:GetFocusedTextBox() == nil
@@ -861,6 +875,16 @@ customerBubble.BackgroundColor3 = palette.cream
 customerBubble.Visible = false
 customerBubble.ZIndex = 10
 rounded(customerBubble)
+-- Fixed context beside the back control; it never requires opening the details pane.
+local quotaBanner = textLabel(gui, "QuotaBanner", "")
+quotaBanner.Position = UDim2.fromOffset(110, 12)
+quotaBanner.Size = UDim2.fromOffset(125, 44)
+quotaBanner.TextSize = 12
+quotaBanner.BackgroundTransparency = 0
+quotaBanner.BackgroundColor3 = palette.cream
+quotaBanner.Visible = false
+quotaBanner.ZIndex = 10
+rounded(quotaBanner)
 local feedback, feedbackText, syncFeedbackVisibility, resizeFeedback
 figma.canShowToolHint = function(node)
 	return stage.Visible and state and state.phase == "inspect" and not selectedClue
@@ -962,9 +986,18 @@ updateHeaderNotice = function()
 			figma.repairMissing.Visible, figma.repairFound.Visible = not discovered.repair, discovered.repair == true
 		end
 		local money = state and state.money
-		figma.balance.Text = type(money) == "number" and (tostring(money) .. "코인") or "잔액 확인 중"
-		local moneyWidth = TextService:GetTextSize(figma.balance.Text, figma.balance.TextSize, figma.balance.Font, Vector2.new(1000, 1000)).X
-		figma.balance.Size = UDim2.fromOffset(math.clamp(math.ceil(moneyWidth) + 12, 65, 100), 27)
+		local balance = type(money) == "number" and (tostring(money) .. "코인") or "잔액 확인 중"
+		local count = displayConfirmed and state and state.displayed
+		local display = type(count) == "number" and ("전시 " .. count) or "전시 확인 안 됨"
+		figma.balance.Text = balance .. "\n" .. display
+		local fontSize, bounds = 12, nil
+		repeat
+			bounds = TextService:GetTextSize(figma.balance.Text, fontSize, figma.balance.Font, Vector2.new(10000, 10000))
+			if (bounds.X <= 133 and bounds.Y <= 36) or fontSize == 8 then break end
+			fontSize -= 1
+		until false
+		figma.balance.TextSize = fontSize
+		figma.balance.Size = UDim2.fromOffset(math.clamp(math.ceil(bounds.X) + 12, 65, 145), math.clamp(math.ceil(bounds.Y) + 8, 40, 44))
 		local noticeActive = (feedback and feedback.Visible) or statusMessage ~= ""
 		figma.balance.Visible = showFigma and not noticeActive and boardVisible
 		if showFigma then
@@ -978,8 +1011,15 @@ updateHeaderNotice = function()
 			GuiService.SelectedObject = help
 		end
 	end
+	if quotaBanner then
+		quotaBanner.Visible = compactLeft ~= nil and stage.Visible and state and state.phase == "inspect" and not pending and not recovering and quotaBlocked() and true or false
+		if quotaBanner.Visible then
+			quotaBanner.Text = trial.sales == "unknown" and "판매 기록 미확인\n살펴보고 거절해요" or "판매 2회 끝\n살펴보고 거절해요"
+		end
+	end
 	if customerBubble then
 		customerBubble.Visible = compactLeft ~= nil and viewportMeasure.AbsoluteSize.Y <= 500 and state and state.phase == "inspect" and not pending and not recovering
+			and not (quotaBanner and quotaBanner.Visible)
 			and not (showFigma and ((feedback and feedback.Visible) or statusMessage ~= ""))
 		if showFigma then
 			customerBubble.Position = UDim2.new(0.5, 125, 0, 14)
@@ -1009,9 +1049,10 @@ updateHeaderNotice = function()
 	local compactGreeting = state and state.phase == "inspect" and statusMessage == "" and not pending and not recovering
 	local maxHintWidth = compactGreeting and 360 or 10000
 	if scrollHintLimit.MaxSize.X ~= maxHintWidth then scrollHintLimit.MaxSize = Vector2.new(maxHintWidth, 10000) end
+	local fallbackQuota = quotaBanner and not compactLeft and stage.Visible and state and state.phase == "inspect" and not pending and not recovering and quotaBlocked()
 	local noticeText = pending and (tradePending and "거래 처리 중" or "처리하고 있어요. 잠시 기다려 주세요.")
-		or (statusMessage ~= "" and statusMessage or (singleBalance and balanceText or (showTradePrice and ("희망 " .. tostring(Rules.priceInfo(state).expected)) or (state and state.phase == "inspect"
-			and (compactLeft and "화면 옆을 밀어 더 봐요" or "이거 봐 주실래요?") or "옆 여백을 밀어 더 봐요"))))
+		or (statusMessage ~= "" and statusMessage or (fallbackQuota and (trial.sales == "unknown" and "판매 기록 미확인 · 살펴보고 거절해요" or "판매 2회 끝 · 살펴보고 거절해요") or (singleBalance and balanceText or (showTradePrice and ("희망 " .. tostring(Rules.priceInfo(state).expected)) or (state and state.phase == "inspect"
+			and (compactLeft and "화면 옆을 밀어 더 봐요" or "이거 봐 주실래요?") or "옆 여백을 밀어 더 봐요")))))
 	local lastInput = UserInputService:GetLastInputType()
 	local gamepad = isGamepadInput(lastInput)
 	local touchInput = tostring(lastInput):match("Touch$") ~= nil
@@ -1027,7 +1068,7 @@ updateHeaderNotice = function()
 		scrollHint.CanvasPosition = Vector2.zero
 	end
 	scrollHint.Visible = stage.Visible and not recovering and not (feedback and feedback.Visible)
-		and (pending or statusMessage ~= "" or singleBalance or showTradePrice or (state and state.phase == "inspect" and not compactLeft)
+		and (pending or statusMessage ~= "" or fallbackQuota or singleBalance or showTradePrice or (state and state.phase == "inspect" and not compactLeft)
 			or (not showFigma and (not compactLeft or (state and state.phase == "inspect")) and stage.CanvasSize.Y.Offset > stage.AbsoluteSize.Y))
 	if figma and figma.updateTradePriceMask then figma.updateTradePriceMask(showTradePrice and scrollHint.Visible) end
 	if resizeFeedback then resizeFeedback() end
@@ -1203,8 +1244,11 @@ preview.Ambient = Color3.fromRGB(220, 203, 180)
 preview.LightColor = Color3.fromRGB(255, 225, 180)
 preview.Active = true
 preview.Parent = stage
+figma.previewWorld = Instance.new("WorldModel")
+figma.previewWorld.Name = "AppraisalWorld"
+figma.previewWorld.Parent = preview
 local model = Instance.new("Model")
-model.Parent = preview
+model.Parent = figma.previewWorld
 local musicModel, musicRepairMarks, watchModel, watchRepairMarks
 local visualMarks = {music = {}, watch = {}}
 do
@@ -1223,7 +1267,7 @@ part("MusicBox", Vector3.new(4, 1.5, 2.6), Vector3.zero, Color3.fromRGB(103, 61,
 part("Lid", Vector3.new(4.2, 1.0, 0.25), Vector3.new(0, 1.26, -1.15), Color3.fromRGB(130, 80, 47))
 local function ornament(name, size, pos, color, material)
 	local node = part(name, size, pos, color)
-	node.CanCollide, node.CanTouch, node.CanQuery = false, false, false
+	node.CanCollide, node.CanTouch, node.CanQuery = false, false, true
 	node.Material = material or Enum.Material.Metal
 	return node
 end
@@ -1250,6 +1294,10 @@ turntable.Shape, turntable.Orientation = Enum.PartType.Cylinder, Vector3.new(0, 
 ornament("MusicFigureStand", Vector3.new(0.1, 0.27, 0.1), Vector3.new(1.1, 1.015, -0.44), brass)
 local figure = ornament("MusicFigure", Vector3.new(0.2, 0.2, 0.2), Vector3.new(1.1, 1.25, -0.44), Color3.fromRGB(243, 215, 157), Enum.Material.SmoothPlastic)
 figure.Shape = Enum.PartType.Ball
+figma.musicMarkTarget = part("MarkTarget", Vector3.new(0.25, 0.12, 0.25), Vector3.new(0, 0.88, 0.42), Color3.fromRGB(56, 123, 113))
+figma.musicMarkTarget.Shape = Enum.PartType.Ball
+figma.musicMarkTarget.Material = Enum.Material.SmoothPlastic
+figma.musicMarkTarget.CanCollide = false
 for index = 1, 3 do
 	-- Dark, separated shapes rest above the light mechanism and remain visible
 	-- when viewed from the appraisal camera or while the item is rotated.
@@ -1257,6 +1305,7 @@ for index = 1, 3 do
 	mark.Material = Enum.Material.SmoothPlastic
 	if index ~= 2 then mark.Shape = Enum.PartType.Ball else mark.Orientation = Vector3.new(0, 45, 0) end
 	mark.Transparency = 1
+	mark.CanCollide, mark.CanQuery = false, false
 	table.insert(visualMarks.music, mark)
 end
 local repairMarks = {}
@@ -1264,6 +1313,7 @@ for index = 1, 3 do
 	local mark = part("RepairMark" .. index, Vector3.new(0.09, 0.48, 0.04), Vector3.new(0.7 + index * 0.18, -0.1, 1.32), Color3.fromRGB(126, 218, 214))
 	mark.Material = Enum.Material.Neon
 	mark.Transparency = 1
+	mark.CanCollide, mark.CanQuery = false, false
 	table.insert(repairMarks, mark)
 end
 musicModel, musicRepairMarks = model, repairMarks
@@ -1289,6 +1339,10 @@ for index = 0, 11 do
 end
 ornament("WatchHandShort", Vector3.new(0.36, 0.045, 0.035), Vector3.new(-0.18, -0.55, 0.35), Color3.fromRGB(96, 65, 38))
 ornament("WatchHandLong", Vector3.new(0.045, 0.52, 0.035), Vector3.new(0, -0.8, 0.35), Color3.fromRGB(96, 65, 38))
+figma.watchMarkTarget = part("MarkTarget", Vector3.new(0.22, 0.22, 0.12), Vector3.new(0, 0.45, 0.40), Color3.fromRGB(56, 123, 113))
+figma.watchMarkTarget.Shape = Enum.PartType.Ball
+figma.watchMarkTarget.Material = Enum.Material.SmoothPlastic
+figma.watchMarkTarget.CanCollide = false
 for index = 1, 5 do
 	local a = math.pi / 2 + (index - 1) * 2 * math.pi / 5
 	local b = math.pi / 2 + ((index + 1) % 5) * 2 * math.pi / 5
@@ -1298,6 +1352,7 @@ for index = 1, 5 do
 	local star = part("Star" .. index, Vector3.new(math.sqrt(dx * dx + dy * dy), 0.09, 0.06), Vector3.new((x1 + x2) / 2, (y1 + y2) / 2, 0.38), Color3.fromRGB(80, 48, 28))
 	star.Orientation = Vector3.new(0, 0, math.deg(math.atan2(dy, dx)))
 	star.Transparency = 1
+	star.CanCollide, star.CanQuery = false, false
 	table.insert(visualMarks.watch, star)
 end
 local crown = part("Crown", Vector3.new(0.5, 0.35, 0.4), Vector3.new(0, 1.7, 0), Color3.fromRGB(175, 132, 67))
@@ -1306,6 +1361,7 @@ watchRepairMarks = {}
 for index = 1, 3 do
 	local mark = part("RepairMark" .. index, Vector3.new(0.08, 0.45, 0.06), Vector3.new(0.45 + index * 0.17, -0.5, 0.38), Color3.fromRGB(70, 70, 70))
 	mark.Transparency = 1
+	mark.CanCollide, mark.CanQuery = false, false
 	table.insert(watchRepairMarks, mark)
 end
 model = musicModel
@@ -1315,6 +1371,7 @@ local function isWatch(s)
 end
 -- Both the counter replacement and visibility changes are local to this player.
 local counterWatch = watchModel:Clone()
+counterWatch:FindFirstChild("MarkTarget"):Destroy()
 counterWatch.Name = "PersonalPocketWatch"
 counterWatch:PivotTo(CFrame.new(0, 4.25, -9))
 -- A local, noninteractive trade view is independent of the rotated appraisal model.
@@ -1334,6 +1391,8 @@ do
 	figma.tradePreview.CurrentCamera = figma.tradeCamera
 	figma.tradeMusic = musicModel:Clone()
 	figma.tradeWatch = watchModel:Clone()
+	figma.tradeMusic:FindFirstChild("MarkTarget"):Destroy()
+	figma.tradeWatch:FindFirstChild("MarkTarget"):Destroy()
 	figma.canTradePreview = function()
 		local size = viewportMeasure and viewportMeasure.AbsoluteSize
 		return size and size.X >= 565 and size.Y >= 260 or false
@@ -1519,7 +1578,12 @@ UserInputService.InputChanged:Connect(function(input)
 	fitPreviewCamera()
 end)
 UserInputService.InputEnded:Connect(function(input)
-	if input == dragInput then stopDrag() end
+	if input ~= dragInput then return end
+	local p = input.Position
+	local tapped = not drag.moved and (p.X - drag.startX)^2 + (p.Y - drag.startY)^2 <= 8^2
+		and input.UserInputState ~= Enum.UserInputState.Cancel and insidePreview(p)
+	stopDrag()
+	if tapped and figma and figma.openMarkFromPreview then figma.openMarkFromPreview(p) end
 end)
 UserInputService.WindowFocusReleased:Connect(stopDrag)
 
@@ -2015,9 +2079,11 @@ figma.reflow = function(width, height, purseHeight, speechWidth, speechHeight)
 	end
 	local plan = figma.layout.plan(safe.X, safe.Y, {questionHeight = questionHeight, answerHeights = answerHeights})
 	if not plan then return false end
+	local narrowed = width < safe.X
+	if narrowed and not figma.layout.narrow(plan, width, selectedClue ~= nil) then return false end
 	-- Header notices and keyboard guidance may make the stage start lower than
 	-- the reference screen; never place an input above the stage's clip edge.
-	local toolShift = math.max(0, originY - plan.tools[1].y)
+	local toolShift = math.max(0, originY - plan.tools[1].y, narrowed and 0 or (112 - plan.tools[1].y))
 	for _, tool in plan.tools do tool.y += toolShift end
 	plan.answerPanel.y += math.max(0, originY - plan.answerPanel.y)
 	plan.priceHit.y = math.max(plan.priceHit.y, originY)
@@ -2030,6 +2096,7 @@ figma.reflow = function(width, height, purseHeight, speechWidth, speechHeight)
 		-- The information pane occupies the left edge; the header window stays
 		-- above it, while the narrow side strip must leave the reading area.
 		visible.side = visible.side and not helpReading and plan.decorSide.y + plan.decorSide.height <= safe.Y
+		if quotaBanner and quotaBlocked() and not pending and not recovering then visible.window = false end
 		for key, bounds in {window = plan.decorWindow, shelf = plan.decorShelf, lamp = plan.decorLamp, side = plan.decorSide} do
 			figma.decor[key].Position = UDim2.fromOffset(bounds.x, bounds.y)
 			figma.decor[key].Size = UDim2.fromOffset(bounds.width, bounds.height)
@@ -2040,7 +2107,7 @@ figma.reflow = function(width, height, purseHeight, speechWidth, speechHeight)
 	actions.ZIndex = 2
 	figma.inspectTool.Visible = selectedClue == nil
 	figma.answerPanel.Visible = selectedClue ~= nil
-	figma.price.Visible = selectedClue ~= nil
+	figma.price.Visible = selectedClue ~= nil and not quotaBlocked()
 	figma.price.AnchorPoint = Vector2.zero
 	figma.price.Position = UDim2.fromOffset(plan.priceHit.x, plan.priceHit.y - originY)
 	figma.price.Size = UDim2.fromOffset(plan.priceHit.width, plan.priceHit.height)
@@ -2053,7 +2120,7 @@ figma.reflow = function(width, height, purseHeight, speechWidth, speechHeight)
 	preview.Parent = gui
 	preview.ZIndex = 2
 	preview.AnchorPoint = Vector2.new(0.5, 0)
-	preview.Position = UDim2.fromOffset(width / 2, plan.itemReference.y)
+	preview.Position = UDim2.fromOffset(plan.itemReference.x + plan.itemReference.width / 2, plan.itemReference.y)
 	preview.Size = UDim2.fromOffset(plan.itemReference.width, plan.itemReference.height)
 	local previewTop = plan.itemReference.y - originY
 	local previewBottom = previewTop + plan.itemReference.height
@@ -2061,8 +2128,16 @@ figma.reflow = function(width, height, purseHeight, speechWidth, speechHeight)
 	local last = plan.answers[3]
 	local answerBottom = panelTop + last.y + last.height
 	figma.detailsTop = math.huge
+	local directDecline = quotaBlocked() and not helpReading
 	if figma.detailsNodes then
-		for _, node in figma.detailsNodes do node.Parent = helpPanel end
+		for _, node in figma.detailsNodes do
+			if node == decline and directDecline then node.Parent = stage else node.Parent = helpPanel end
+		end
+	end
+	if directDecline then
+		decline.Parent, decline.ZIndex, decline.AnchorPoint = stage, 4, Vector2.zero
+		decline.Position = UDim2.fromOffset(plan.priceHit.x, plan.priceHit.y - originY)
+		decline.Size = UDim2.fromOffset(plan.priceHit.width, plan.priceHit.height)
 	end
 	local controlsTop, detailsTipTop = 0, 0
 	local tipHeight
@@ -2086,7 +2161,7 @@ figma.reflow = function(width, height, purseHeight, speechWidth, speechHeight)
 	if figma.detailsNodes then resizeHelpPanel() end
 	actions.AnchorPoint = Vector2.zero
 	actions.Position = UDim2.fromOffset(0, 0)
-	local canvasHeight = math.max(height, answerBottom + 12, previewBottom + 12, stage.CanvasPosition.Y + height)
+	local canvasHeight = math.max(height, answerBottom + 12, previewBottom + 12, stage.CanvasPosition.Y + height, plan.tools[3].y - originY + plan.tools[3].height + 12)
 	actions.Size = UDim2.new(1, 0, 0, canvasHeight)
 	for _, node in actions:GetChildren() do
 		if node:IsA("TextButton") then
@@ -2153,7 +2228,10 @@ reflow = function()
         speechCenter = left + speechWidth / 2
     end
 	local speechHeight = math.max(46, TextService:GetTextSize(speech.Text, speech.TextSize, speech.Font, Vector2.new(speechWidth - 12, 10000)).Y + 16)
-	if figma and figma.reflow and figma.reflow(width, height, purseHeight, speechWidth, speechHeight) then return end
+	if figma and figma.reflow and figma.reflow(width, height, purseHeight, speechWidth, speechHeight) then
+		if figma.syncExhibition then figma.syncExhibition() end
+		return
+	end
 	if figma and figma.mode then
 		figma.mode = false
 		preview.Parent, preview.ZIndex = stage, 1
@@ -2329,6 +2407,7 @@ reflow = function()
 	end
 	stage.CanvasSize = UDim2.fromOffset(0, positions.canvasHeight)
 	updateHeaderNotice()
+	if figma and figma.syncExhibition then figma.syncExhibition() end
 	lastViewportHeight = height
 end
 focusInitial = function()
@@ -2496,10 +2575,9 @@ local function updateDisplay()
 	end
 	displayBillboard.Size = UDim2.fromOffset(labelWidth, count and count > 0 and 24 or 36)
 	-- The world-space zero/unknown label can project behind trade controls.
-	-- Trade already carries the count in its own status; restore the world label
-	-- when leaving the trade view without changing the representative model.
-	local tradeOpen = stage.Visible and state and (state.phase == "negotiate" or state.phase == "counter")
-	displayBillboard.Enabled = not tradeOpen and not (count and count > 0)
+	-- The on-screen status carries the count while the appraisal is open.
+	-- Hide the projected label so it cannot overlap status controls.
+	displayBillboard.Enabled = not stage.Visible and not (count and count > 0)
 	if displayModel then displayModel.Parent = count and count > 0 and displayFolder or nil end
 	if state then
 		purse.Text = "내 돈 " .. state.money .. "  ·  " .. countText .. "  ·  감정 " .. math.max(0, 100 - (state.appraisalMistakes or 0) * 10) .. "점"
@@ -2552,6 +2630,7 @@ setInteractive = function()
 	local uncertainTrade = not enabled and state and (state.phase == "negotiate" or state.phase == "counter")
 	start.Text = arrival:isActive() and "바로 도착" or "물건 살펴보기"
 	intro.Text = pending and "처리하고 있어요. 잠시 기다려 주세요." or (recovering and recoveryDetail or (arrival:isActive() and "손님이 들어오고 있어요." or (state and state.phase == "waiting" and arrivalMessage or "진행 중인 거래를 살펴보세요.")))
+	if enabled and trial then intro.Text ..= "\n" .. trialText() end
 	if not enabled then stopDrag() if rotationMode then rotationMode:blur() end end
 	for _, node in gui:GetDescendants() do
 		if node:IsA("TextButton") then
@@ -2682,6 +2761,12 @@ local function startRecovery(requestScrollRevision, requestView)
 	end
 	recovering = true
 end
+-- Only a confirmed completed snapshot can describe what survives a restart.
+function figma.completedSummary(snapshot, progress)
+	if not snapshot or snapshot.phase ~= "closed" or not progress or progress.status ~= "complete" or type(snapshot.money) ~= "number" then return nil end
+	local display = type(snapshot.displayed) == "number" and ("전시 " .. tostring(snapshot.displayed)) or "전시 확인 안 됨"
+	return "3일 끝 · 손님 9명\n다시 시작해도 유지\n잔액 " .. tostring(snapshot.money) .. "코인 · " .. display
+end
 invoke = function(action, value)
 	if waitingExpired or pending or (recovering and action ~= "get") then return end
 	if figma then figma.hintNumber = (figma.hintNumber or 0) + 1 end
@@ -2781,6 +2866,7 @@ invoke = function(action, value)
 	local wasFound = action == "answer" and state and state.discovered[value.clue]
 	displayConfirmed = result.ok == true and type(result.state) == "table"
 	if result.state then state = result.state end
+	trial = type(result.trial) == "table" and result.trial or nil
 	-- A rejected, missing or discontinuous revision cannot confirm continuity.
 	if customerStory and (not result.ok or not state or (state.phase ~= "inspect" and state.phase ~= "negotiate" and state.phase ~= "counter")
 		or (state.itemId or "musicBox") ~= customerStory.itemId or state.day ~= customerStory.day
@@ -2829,6 +2915,7 @@ invoke = function(action, value)
 	if samePhase then
 		if action == "get" and retainedSpeech then speech.Text = retainedSpeech end
 		statusMessage = action == "get" and "진행을 확인했어요." or (result.message or "")
+		if quotaBlocked() and statusMessage == quotaReason() then statusMessage = "" end
 		if figma and figma.mode and action == "answer" and result.ok and statusMessage ~= "" then figma.answerStatus = statusMessage end
 	else
 		statusMessage = ""
@@ -2842,6 +2929,13 @@ invoke = function(action, value)
 		local summary = Rules.saleSummary(state)
 		if summary then speech.Text = (state.itemId == "pocketWatch" and "오래된 회중시계를" or "오르골을") .. " 팔았어요!\n" .. summary end
 	end
+	if result.ok and state and state.phase == "closed" and trial and (not samePhase or Rules.saleSummary(state)) then
+		speech.Text ..= "\n" .. trialText()
+	end
+	if result.ok then
+		local summary = figma.completedSummary(state, trial)
+		if summary then speech.Text = summary end
+	end
 	if changedNightContext and action ~= "get" then
 		local item = state.itemId == "pocketWatch" and "오래된 회중시계를" or "오르골을"
 		speech.Text ..= state.observed and ("\n" .. item .. " 진열장에 넣어보세요.") or ("\n" .. item .. " 열어보세요.")
@@ -2852,13 +2946,15 @@ invoke = function(action, value)
 		elseif state.phase == "counter" then speech.Text = "손님의 역제안을 살펴보세요." end
 	end
 	if (not samePhase or changedPriceContext) and state and state.phase == "inspect" then
-		speech.Text ..= "\n찾은 단서를 손님에게 알려주면 원하는 가격이 달라질 수 있어요."
+		if not quotaBlocked() then speech.Text ..= "\n찾은 단서를 손님에게 알려주면 원하는 가격이 달라질 수 있어요." end
 	elseif (not samePhase or changedPriceContext) and state and (state.phase == "negotiate" or state.phase == "counter") then
 		local prices = Rules.priceInfo(state)
 		local shared = (state.disclosed.mark and ("표시 " .. string.format("%+d", prices.mark)) or "") .. (state.disclosed.mark and state.disclosed.repair and ", " or "") .. (state.disclosed.repair and ("수선 " .. string.format("%+d", prices.repair)) or "")
 		speech.Text = (not result.ok and result.message and (result.message .. "\n") or "")
 			.. "희망 " .. prices.expected .. " · 잔액 " .. tostring(state.money or "확인 중") .. "코인\n공개 " .. (shared ~= "" and shared or "없음")
-		if state.phase == "negotiate" then
+		if quotaBlocked() then
+			speech.Text ..= "\n" .. quotaReason()
+		elseif state.phase == "negotiate" then
 			speech.Text ..= "\n제안가에 살 수 있어요."
 		else
 			if state.money < state.counter then
@@ -2883,11 +2979,11 @@ invoke = function(action, value)
 			arrivalMessage = "손님: 안녕하세요! 이 물건 좀 봐 주실래요?"
 			setOpen(true)
 		elseif result.message then arrivalMessage = result.message end
-	elseif action == "next" and result.ok then
+	elseif (action == "next" or action == "restart") and result.ok then
 		arrivalMessage = "손님: 안녕하세요! 이 물건 좀 봐 주실래요?"
 		setOpen(false)
 	end
-	if result.ok and state and state.phase == "waiting" and (initialRequest or action == "next" or (action == "get" and previousPhase == "closed")) then
+	if result.ok and state and state.phase == "waiting" and (initialRequest or action == "next" or action == "restart" or (action == "get" and previousPhase == "closed")) then
 		if stage.Visible then setOpen(false) end
 		arrival:start()
 	end
@@ -3007,14 +3103,18 @@ render = function()
 	model = watch and watchModel or musicModel
 	if watch then
 		musicModel.Parent = nil
-		watchModel.Parent = preview
+		watchModel.Parent = figma.previewWorld
 	else
 		watchModel.Parent = nil
-		musicModel.Parent = preview
+		musicModel.Parent = figma.previewWorld
 	end
 	fitPreviewCamera()
 	for _, mark in watch and watchRepairMarks or musicRepairMarks do mark.Transparency = (state.discovered.repair or selectedClue == "repair") and 0 or 1 end
 	for _, mark in watch and visualMarks.watch or visualMarks.music do mark.Transparency = (state.discovered.mark or selectedClue == "mark") and 0 or 1 end
+	local target = watch and figma.watchMarkTarget or figma.musicMarkTarget
+	local showTarget = state.phase == "inspect" and not selectedClue and not state.discovered.mark
+	target.Transparency = showTarget and 0 or 1
+	target.CanQuery = showTarget
 	found.Visible = state.discovered.mark or state.discovered.repair
 	found.Text = (state.discovered.mark and "★ 표시  " or "") .. (state.discovered.repair and "★ 자국" or "")
 	updateDisplay()
@@ -3069,17 +3169,19 @@ render = function()
 			end
 			clue("mark", "MarkTool", "표시 찾기", "표시")
 			clue("repair", "RepairTool", "자국 찾기", "자국")
-			button("Negotiate", "가격 정하기 →", function() invoke("negotiate") end, true)
+			if not quotaBlocked() then button("Negotiate", "가격 정하기 →", function() invoke("negotiate") end, true) end
 		end
 	elseif state.phase == "negotiate" then
 		offer = math.min(offer, state.money, 1000000)
 		button("OfferDown", "− 10", function() offer = math.max(10, offer - 10) render() end)
-		button("Offer", offer .. "코인에 살래요", function() invoke("offer", offer) end, true)
+		local offerButton = button("Offer", offer .. "코인에 살래요", function() invoke("offer", offer) end, true)
+		offerButton:SetAttribute("Unavailable", quotaBlocked() and true or nil)
 		button("OfferUp", "+ 10", function() offer = math.min(state.money, 1000000, offer + 10) render() end)
 	elseif state.phase == "counter" then
 		local accept = button("CounterAccept", state.counter .. "코인에 살래요", function() invoke("counterAccept") end, true)
-		accept:SetAttribute("Unavailable", state.money < state.counter)
-		button("CounterReject", "다른 가격 말하기", function() invoke("counterReject") end)
+		accept:SetAttribute("Unavailable", state.money < state.counter or quotaBlocked())
+		local rejectCounter = button("CounterReject", "다른 가격 말하기", function() invoke("counterReject") end)
+		rejectCounter:SetAttribute("Unavailable", quotaBlocked() and true or nil)
 	elseif state.phase == "night" then
 		if not state.observed then
 			button("Observe", watch and "시계 열기" or "뚜껑 열기", function() invoke("observe") end, true)
@@ -3091,7 +3193,11 @@ render = function()
 		button("SellCollector", "수집가에게 팔기\n500코인", function() invoke("sell", "collector") end, true)
 		button("Display", "가게에 전시", function() invoke("display") end)
 	elseif state.phase == "closed" then
-		button("Next", "다음 손님 맞기", function() invoke("next") end, true)
+		if trial and trial.status == "complete" then
+			button("Restart", "다시 시작", function() invoke("restart") end, true)
+		else
+			button("Next", "다음 손님 맞기", function() invoke("next") end, true)
+		end
 		button("Done", "가게로 돌아가기", function() setOpen(false) end)
 	else
 		button("Done", "가게로 돌아가기", function() setOpen(false) end, true)
@@ -3103,5 +3209,203 @@ render = function()
 		GuiService.SelectedObject = target
 	end
 end
+figma.openMarkFromPreview = function(position)
+	if pending or recovering or helpReading or not stage.Visible or not preview.Visible
+		or not state or state.phase ~= "inspect" or selectedClue or state.discovered.mark then return end
+	local watch = isWatch(state)
+	local target = watch and figma.watchMarkTarget or figma.musicMarkTarget
+	local surface = model:FindFirstChild(watch and "WatchFace" or "MusicBed")
+	local normal = watch and -target.CFrame.LookVector or target.CFrame.UpVector
+	local localX, localY = position.X - preview.AbsolutePosition.X, position.Y - preview.AbsolutePosition.Y
+	local clip = {left = stage.AbsolutePosition.X - preview.AbsolutePosition.X, top = stage.AbsolutePosition.Y - preview.AbsolutePosition.Y}
+	clip.right, clip.bottom = clip.left + stage.AbsoluteSize.X, clip.top + stage.AbsoluteSize.Y
+	if PreviewDrag.contains(previewCamera, preview.AbsoluteSize, figma.previewWorld, target, surface, normal, localX, localY, clip) then
+		selectedClue = "mark"
+		render()
+		focusContent()
+	end
+end
+
 reflow()
 invoke("get")
+
+-- Same-server, opt-in view: the server sends only the current shared item.
+task.spawn(function()
+    local exhibition = ReplicatedStorage:WaitForChild("CurioExhibition")
+    local panel = Instance.new("Frame")
+    panel.Name = "ExhibitionPanel"
+    panel.AnchorPoint = Vector2.new(1, 0)
+    panel.Position = UDim2.new(1, -12, 0, 70)
+    panel.Size = UDim2.new(0, 240, 0, 220)
+    panel.BackgroundColor3 = palette.cream
+    panel.Visible = false
+    panel.ZIndex = 30
+    panel.Parent = gui
+    local function control(name, text, position, size)
+        local button = Instance.new("TextButton")
+        button.Name, button.Text = name, text
+        button.Position, button.Size = position, size
+        button.TextSize, button.TextColor3 = 16, palette.ink
+        button.BackgroundColor3, button.ZIndex = palette.muted, 31
+        button.Parent = panel
+        return button
+    end
+    local open = Instance.new("TextButton")
+    open.Name, open.Text = "ExhibitionOpen", "전시 보기"
+    open.AnchorPoint, open.Position = Vector2.new(1, 0), UDim2.new(1, -12, 0, 35)
+    open.Size, open.TextSize = UDim2.fromOffset(100, 44), 15
+    open.TextColor3, open.BackgroundColor3 = palette.ink, palette.cream
+    open.ZIndex, open.Parent = 30, gui
+    local show = control("Share", "내 전시 공개", UDim2.fromOffset(8, 8), UDim2.new(0.5, -12, 0, 44))
+    local hide = control("Hide", "공개 끄기", UDim2.new(0.5, 4, 0, 8), UDim2.new(0.5, -12, 0, 44))
+    figma.exhibitionOpen, figma.exhibitionPanel = open, panel
+    for _, controlNode in {open, show, hide} do
+        controlNode.SelectionGained:Connect(function(direction)
+            if keyboardEntry then keyboardEntry:selectionGained(controlNode, direction ~= nil and direction ~= Enum.GuiNavigationDirection.None) end
+        end)
+    end
+    local status = Instance.new("TextLabel")
+    status.Position, status.Size = UDim2.fromOffset(8, 56), UDim2.new(1, -16, 0, 20)
+    status.BackgroundTransparency, status.TextColor3 = 1, palette.ink
+    status.TextSize, status.TextScaled, status.ZIndex, status.Parent = 12, true, 31, panel
+    local list = Instance.new("ScrollingFrame")
+    list.Position, list.Size = UDim2.fromOffset(8, 80), UDim2.new(1, -16, 1, -88)
+    list.BackgroundTransparency, list.ScrollBarThickness, list.ZIndex = 1, 5, 31
+    list.CanvasSize, list.Parent = UDim2.fromOffset(0, 0), panel
+    local layout = Instance.new("UIListLayout")
+    layout.Padding, layout.Parent = UDim.new(0, 4), list
+    -- Reserve a separate pane while trading instead of covering results or actions.
+    local splitActive, adjustingStage = false, false
+    local savedScale, savedOffset, savedClip
+    local function applyStageSplit(split)
+        if split and not splitActive then
+            savedScale, savedOffset, savedClip = stage.Size.X.Scale, stage.Size.X.Offset, stage.ClipsDescendants
+            splitActive = true
+        elseif not split and splitActive then
+            splitActive = false
+        else
+            if not splitActive then return end
+        end
+        local scale, offset = splitActive and 1 or savedScale, splitActive and -220 or savedOffset
+        adjustingStage = true
+        stage.ClipsDescendants = splitActive or savedClip
+        if stage.Size.X.Scale ~= scale or stage.Size.X.Offset ~= offset then
+            stage.Size = UDim2.new(scale, offset, stage.Size.Y.Scale, stage.Size.Y.Offset)
+        end
+        adjustingStage = false
+    end
+    local function reflowExhibition()
+        local size = viewportMeasure.AbsoluteSize
+        local compact = size.X >= 500 and size.X <= 800 and size.Y <= 500
+        local landscape = size.X <= 800 and size.Y <= 500
+        local split = compact and stage.Visible and panel.Visible
+        applyStageSplit(split)
+        -- Keep the opener above the panel and clear of the help button when visible.
+        local inspectHeader = state and state.phase == "inspect" and figma.mode
+        local lowerOpener = help.Visible or inspectHeader
+        local panelTop = lowerOpener and 109 or 70
+        open.Position = UDim2.new(1, -12, 0, lowerOpener and 60 or 21)
+        panel.AnchorPoint = split and Vector2.new(1, 0) or (landscape and Vector2.new(0.5, 0) or Vector2.new(1, 0))
+        panel.Position = split and UDim2.new(1, -12, 0, panelTop)
+            or (landscape and UDim2.new(0.5, compact and 50 or 0, 0, panelTop) or UDim2.new(1, -12, 0, panelTop))
+        local panelHeight = compact and math.min(160, math.max(100, size.Y - panelTop - 8)) or 220
+        panel.Size = UDim2.fromOffset(compact and 200 or 240, panelHeight)
+        local rowHeight = compact and math.min(60, math.max(44, panelHeight - 88)) or 80
+        local count = 0
+        for _, row in list:GetChildren() do
+            if row:IsA("Frame") then
+                count += 1
+                row.Size = UDim2.new(1, -5, 0, rowHeight)
+                local view, label = row:FindFirstChild("ItemView"), row:FindFirstChild("ItemLabel")
+                if view then view.Size = UDim2.fromOffset(compact and rowHeight - 4 or 74, compact and rowHeight - 4 or 74) end
+                if label then
+                    local left = compact and 60 or 78
+                    label.Position, label.Size = UDim2.fromOffset(left, 0), UDim2.new(1, -left, 1, 0)
+                end
+            end
+        end
+        list.CanvasSize = UDim2.fromOffset(0, count * (rowHeight + 4))
+    end
+    figma.syncExhibition = reflowExhibition
+    reflowExhibition()
+    viewportMeasure:GetPropertyChangedSignal("AbsoluteSize"):Connect(reflowExhibition)
+    stage:GetPropertyChangedSignal("Visible"):Connect(reflowExhibition)
+    help:GetPropertyChangedSignal("Visible"):Connect(reflowExhibition)
+    stage:GetPropertyChangedSignal("Size"):Connect(function() if not adjustingStage then reflowExhibition() end end)
+    local savedSelection
+    local function visibleInStage(target)
+        local node = target
+        while node and node ~= stage do
+            if node:IsA("GuiObject") and not node.Visible then return false end
+            node = node.Parent
+        end
+        return node == stage
+    end
+    open.Activated:Connect(function()
+        local opening = not panel.Visible
+        local selected = GuiService.SelectedObject
+        if opening then
+            savedSelection = stage.Visible and selected and selected:IsDescendantOf(stage) and selected or nil
+            if savedSelection then
+                if keyboardEntry then keyboardEntry:transfer(savedSelection, open) end
+                GuiService.SelectedObject = open
+            end
+        end
+        panel.Visible = opening
+        reflowExhibition()
+        if opening then
+            exhibition:FireServer("view")
+        else
+            local target = savedSelection
+            savedSelection = nil
+            task.defer(function()
+                if target and stage.Visible and not panel.Visible and GuiService.SelectedObject == open
+                    and visibleInStage(target) and target.Selectable and target.Active then
+                    if keyboardEntry then keyboardEntry:transfer(open, target) end
+                    GuiService.SelectedObject = target
+                end
+            end)
+        end
+    end)
+    show.Activated:Connect(function() exhibition:FireServer("show", state and state.version) end)
+    hide.Activated:Connect(function() exhibition:FireServer("hide") end)
+    exhibition.OnClientEvent:Connect(function(items, sharing, unknownHistory, mine)
+        status.Text = mine == "error" and "다시 접속해 주세요" or mine == false and "전시 확인 중" or unknownHistory and (sharing and "공개 중 · 이전 전시 미상" or "비공개 · 이전 전시 미상")
+            or (sharing and "내 전시 공개 중" or "내 전시 비공개")
+        for _, child in list:GetChildren() do if child:IsA("Frame") then child:Destroy() end end
+        local entries = {}
+        for _, entry in items do table.insert(entries, entry) end
+        if type(mine) == "table" then
+            for _, itemId in mine do
+                if itemId == "musicBox" or itemId == "pocketWatch" then
+                    table.insert(entries, {name = "내 전시", item = itemId})
+                end
+            end
+        end
+        for _, entry in entries do
+            local row = Instance.new("Frame")
+            row.Size, row.BackgroundTransparency, row.ZIndex = UDim2.new(1, -5, 0, 80), 1, 31
+            row.Parent = list
+            local label = Instance.new("TextLabel")
+            label.Name = "ItemLabel"
+            label.Position, label.Size = UDim2.fromOffset(78, 0), UDim2.new(1, -78, 1, 0)
+            label.BackgroundTransparency, label.ZIndex = 1, 32
+            label.TextColor3, label.TextSize, label.TextWrapped = palette.ink, 15, true
+            label.Text = entry.name .. ": " .. (entry.item == "pocketWatch" and "회중시계" or "오르골") .. (entry.partial and " · 이전 전시 미상" or "")
+            label.Parent = row
+            local view = Instance.new("ViewportFrame")
+            view.Name = "ItemView"
+            view.Size, view.BackgroundTransparency, view.ZIndex = UDim2.fromOffset(74, 74), 1, 32
+            view.Parent = row
+            local item = (entry.item == "pocketWatch" and watchModel or musicModel):Clone()
+            item.Parent = view
+            local camera = Instance.new("Camera")
+            camera.FieldOfView, camera.Parent = 48, view
+            local box = item:GetBoundingBox()
+            camera.CFrame = CFrame.lookAt(box.Position + Vector3.new(0, 4.5, 7).Unit * 6.3, box.Position)
+            view.CurrentCamera = camera
+        end
+        reflowExhibition()
+    end)
+    status.Text = "내 전시 비공개"
+end)
