@@ -3486,7 +3486,9 @@ task.spawn(function()
         panel.Position = (split or alignRight) and UDim2.new(1, -12, 0, panelTop)
             or (alignBeforeEntry and UDim2.new(1, -(14 + math.min(size.X * 0.45, 260) + 8), 0, panelTop))
             or (landscape and UDim2.new(0.5, compact and 50 or 0, 0, panelTop) or UDim2.new(1, -12, 0, panelTop))
-        local maxPanelHeight = compact and 160 or 220
+        -- Give the first wrapped row room on the narrow waiting screen; the
+        -- panel is already moved clear of the right-hand touch controls here.
+        local maxPanelHeight = compact and (movedBelow and size.X <= 600 and 192 or 160) or 220
         local panelHeight = (compact or movedBelow or wideTrade) and math.min(maxPanelHeight, math.max(100, size.Y - panelTop - 8)) or maxPanelHeight
         panel.Size = UDim2.fromOffset(panelWidth, panelHeight)
         local rowHeight = compact and math.min(60, math.max(44, panelHeight - 88)) or 80
