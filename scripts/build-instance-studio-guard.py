@@ -18,7 +18,7 @@ def replace_once(source, old, new):
     return source.replace(old, new, 1)
 
 
-def prepare_server(source, inspection=False, context_day=None, known_history=False):
+def prepare_server(source, inspection=False, context_day=None, known_history=False, prefound=False):
     source = replace_once(source, 'local DataStoreService = game:GetService("DataStoreService")\n',
                           'local RunService = game:GetService("RunService")\nif not RunService:IsStudio() then return end\n')
     source = replace_once(source, 'local RunService = game:GetService("RunService")\n\nlocal Rules', '\nlocal Rules')
@@ -46,6 +46,13 @@ end
         fixture = replace_once(fixture, 'Rules.newState(false)', 'Rules.newState(true)')
         fixture = replace_once(fixture, 'trial = {status = "legacy"}',
             f'trial = {{status = "active", day = {context_day}, customers = 0, sales = 0}}')
+    if prefound:
+        if not inspection or context_day not in (2, 3):
+            raise ValueError("prefound requires inspection and context day 2 or 3")
+        clue = 'mark' if context_day == 2 else 'repair'
+        fixture = replace_once(fixture, 'Rules.newState(true)', 'Rules.newState(false)')
+        fixture = replace_once(fixture, '    sessions[player] = {busy = false',
+            f'    state.discovered.{clue}=true\n    local token="fixture-"..tostring(player.UserId)\n    sessions[player] = {{storyToken=token,request={{clue="{clue}",done=false,token=token}},busy = false')
     source = source[:start] + fixture + source[stop:]
     start = source.index('\tif not RunService:IsStudio() then\n\t\t-- Compare the exact encoded')
     stop = source.index('\n\tsession.trial = trial', start)
@@ -95,10 +102,13 @@ def main():
     parser.add_argument("--inspection", action="store_true")
     parser.add_argument("--context-day", type=int, choices=(1, 2, 3))
     parser.add_argument("--known-history", action="store_true")
+    parser.add_argument("--prefound", action="store_true")
     parser.add_argument("--server", choices=("active", "recovery"), default="active")
     args = parser.parse_args()
     if args.context_day is not None and not args.inspection:
         parser.error("--context-day requires --inspection")
+    if args.prefound and (not args.inspection or args.context_day not in (2, 3)):
+        parser.error("--prefound requires --inspection and --context-day 2 or 3")
     output = args.output.resolve()
     if output.suffix != ".rbxlx" or output.exists():
         parser.error("Output must be a new .rbxlx file")
@@ -106,7 +116,7 @@ def main():
         tmp = Path(tmp)
         server = tmp / "CurioServer.server.luau"
         client = tmp / "CurioClient.client.luau"
-        server.write_text(prepare_server((ROOT / ("src/server/CurioInstanceActive.server.luau" if args.server == "active" else "src/server/CurioInstanceRecovery.server.luau")).read_text(), args.inspection, args.context_day, args.known_history))
+        server.write_text(prepare_server((ROOT / ("src/server/CurioInstanceActive.server.luau" if args.server == "active" else "src/server/CurioInstanceRecovery.server.luau")).read_text(), args.inspection, args.context_day, args.known_history, args.prefound))
         client.write_text('local RunService = game:GetService("RunService")\nif not RunService:IsStudio() then return end\n' + (ROOT / "src/client/CurioInstanceClient.client.luau").read_text())
         project = copy.deepcopy(json.loads((ROOT / ("instances.project.json" if args.server == "active" else "instances-recovery.project.json")).read_text()))
         absolute_paths(project)
@@ -116,7 +126,7 @@ def main():
         project_path.write_text(json.dumps(project, ensure_ascii=False, indent=2))
         subprocess.run(["python3", str(ROOT / "scripts/check-lighting-project.py"), str(project_path)], check=True)
         guard_test = "CurioInstanceGuardSource.luau"
-        subprocess.run(["lune", "run", str(ROOT / "tests" / guard_test), str(server), "context" if args.context_day else ("inspection" if args.inspection else "display"), str(args.context_day or 0), "known" if args.known_history else "unknown"], cwd=ROOT, check=True)
+        subprocess.run(["lune", "run", str(ROOT / "tests" / guard_test), str(server), "prefound" if args.prefound else ("context" if args.context_day else ("inspection" if args.inspection else "display")), str(args.context_day or 0), "known" if args.known_history else "unknown"], cwd=ROOT, check=True)
         built = tmp / "guard.rbxlx"
         subprocess.run(["rojo", "build", str(project_path), "-o", str(built)], check=True)
         subprocess.run(["python3", str(ROOT / "tests/LightingXml.test.py"), str(built)], check=True)

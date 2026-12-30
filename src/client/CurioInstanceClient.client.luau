@@ -2083,7 +2083,9 @@ figma.reflow = function(width, height, purseHeight, speechWidth, speechHeight)
 	local question = selectedClue == "mark" and "어떤 표시일까요?" or "자국은 몇 줄일까요?"
 	local questionHeight = math.ceil(TextService:GetTextSize(question, 14, tip.Font, Vector2.new(99, 10000)).Y)
 	local measured = {}
+	local hasReconfirm = false
 	for _, node in actions:GetChildren() do
+		if node:IsA("TextButton") and node.Name == "ReconfirmRequest" and node.Visible ~= false then hasReconfirm = true end
 		if node:IsA("TextButton") and node:GetAttribute("AnswerClue") then
 			local textHeight = TextService:GetTextSize(node.Text, node.TextSize, node.Font, Vector2.new(89, 10000)).Y
 			table.insert(measured, {order = node.LayoutOrder, height = math.ceil(textHeight) + (node:GetAttribute("HasSymbols") and 28 or 12)})
@@ -2182,7 +2184,10 @@ figma.reflow = function(width, height, purseHeight, speechWidth, speechHeight)
 	if figma.detailsNodes then resizeHelpPanel() end
 	actions.AnchorPoint = Vector2.zero
 	actions.Position = UDim2.fromOffset(0, 0)
-	local canvasHeight = math.max(height, answerBottom + 12, previewBottom + 12, stage.CanvasPosition.Y + height, plan.tools[3].y - originY + plan.tools[3].height + 12)
+	local lastTool = plan.tools[3]
+	local reconfirmTarget = hasReconfirm and not selectedClue and {x=lastTool.x,y=lastTool.y+lastTool.height+7,width=44,height=44} or nil
+	local canvasHeight = math.max(height, answerBottom + 12, previewBottom + 12, stage.CanvasPosition.Y + height, lastTool.y - originY + lastTool.height + 12,
+		reconfirmTarget and reconfirmTarget.y - originY + reconfirmTarget.height + 12 or 0)
 	actions.Size = UDim2.new(1, 0, 0, canvasHeight)
 	for _, node in actions:GetChildren() do
 		if node:IsA("TextButton") then
@@ -2190,6 +2195,7 @@ figma.reflow = function(width, height, purseHeight, speechWidth, speechHeight)
 			if node.Name == "InspectTool" and not selectedClue then target = plan.tools[1]
 			elseif node.Name == "MarkTool" and not selectedClue then target = plan.tools[2]
 			elseif node.Name == "RepairTool" and not selectedClue then target = plan.tools[3]
+			elseif node.Name == "ReconfirmRequest" and not selectedClue then target = reconfirmTarget
 			elseif node.Name == "Negotiate" and not selectedClue then target = plan.priceHit
 			elseif node:GetAttribute("AnswerClue") then
 				local answer = plan.answers[node.LayoutOrder]
@@ -2349,6 +2355,18 @@ reflow = function()
 		end
 		if helpVertical then Layout.expandHelpActions(positions, neededHeight) end
 	end
+	local visibleActionCount, hasReconfirm = 0, false
+	for _, node in actions:GetChildren() do
+		if node:IsA("TextButton") and node.Visible ~= false then
+			visibleActionCount += 1
+			if node.Name == "ReconfirmRequest" then hasReconfirm = true end
+		end
+	end
+	local confirmVertical = hasReconfirm and not positions.sideTools and not helpVertical
+		and width * actionsWidth / math.max(1, visibleActionCount) - 6 < 44
+	if hasReconfirm and (positions.sideTools or confirmVertical) and not helpVertical then
+		Layout.expandHelpActions(positions, visibleActionCount * 44 + math.max(0, visibleActionCount - 1) * 8)
+	end
 	local declineX, declineWidth, foundWidth, foundY, foundHeight = 14, 88, 150, positions.controlsTop, 50
 	if panelRight then
 		local clueBesideScene = selectedClue ~= nil and positions.previewFirst and width < 700 and height <= 260
@@ -2373,12 +2391,13 @@ reflow = function()
 	actions.AnchorPoint = Vector2.new(0.5, 0)
 	actions.Position = UDim2.new(actionsX, 0, 0, positions.actionsTop)
 	actions.Size = UDim2.new(actionsWidth, 0, 0, positions.actionsHeight or 72)
-	local verticalActions = positions.sideTools or helpVertical or (positions.landscapeAnswers and not positions.landscapeRow)
+	local verticalActions = positions.sideTools or helpVertical or confirmVertical or (positions.landscapeAnswers and not positions.landscapeRow)
 	layout.FillDirection = verticalActions and Enum.FillDirection.Vertical or Enum.FillDirection.Horizontal
 	layout.Padding = UDim.new(0, 8)
 	for _, node in actions:GetChildren() do
 		if node:IsA("TextButton") then
-			node.Size = verticalActions and UDim2.new(1, 0, 0, helpVertical and helpRowHeight or positions.landscapeAnswers and positions.landscapeRowHeight or positions.sideTools and 44 or helpRowHeight) or UDim2.new(0.31, -6, 1, 0)
+			node.Size = verticalActions and UDim2.new(1, 0, 0, helpVertical and helpRowHeight or positions.landscapeAnswers and positions.landscapeRowHeight or positions.sideTools and 44 or helpRowHeight)
+				or (hasReconfirm and UDim2.new(1 / visibleActionCount, -8 * (visibleActionCount - 1) / visibleActionCount, 1, 0) or UDim2.new(0.31, -6, 1, 0))
 			if node:GetAttribute("AnswerClue") then
 				local face = node:FindFirstChild("CompactFace")
 				if face then
@@ -3262,6 +3281,13 @@ render = function()
 			end
 			clue("mark", "MarkTool", "표시 찾기", "표시")
 			clue("repair", "RepairTool", "자국 찾기", "자국")
+			local req = trial and trial.request
+			if type(req)=="table" and req.done==false and (req.clue=="mark" or req.clue=="repair")
+				and type(req.token)=="string" and req.token~="" and state.discovered[req.clue] then
+				local clueKey, token = req.clue, req.token
+				local reconfirm=button("ReconfirmRequest", "요청\n재확인", function() invoke("reconfirmRequest", {clue=clueKey,token=token}) end)
+				reconfirm.TextSize = 12
+			end
 			if not quotaBlocked() then button("Negotiate", "가격 정하기 →", function() invoke("negotiate") end, true) end
 		end
 	elseif state.phase == "negotiate" then

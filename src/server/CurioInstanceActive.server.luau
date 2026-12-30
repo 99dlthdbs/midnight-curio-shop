@@ -83,7 +83,7 @@ end
 local function publicTrial(session)
     local trial = copy(session.trial)
     if trial then trial.request=nil end
-    if trial and session.request then trial.request={clue=session.request.clue,done=session.request.done} end
+    if trial and session.request then trial.request={clue=session.request.clue,done=session.request.done,token=session.request.token} end
     if trial and type(trial.sales) == "number" and session.exhibitionLedger and session.exhibitionLedger.pending then
         trial.sales += session.exhibitionLedger.pending.daySales
     end
@@ -294,6 +294,15 @@ remote.OnServerInvoke = function(player, action, value, expectedVersion)
 	if action == "sell" and type(used) == "number" and used >= 2 then
 		return {ok=false, state=copy(session.state), pending=copy(session.exhibitionLedger.pending.records), canCarry=canCarry(session), carryFinal=carryFinal(session), carryActive=carryActive(session), trial=publicTrial(session), message="오늘 판매 기회를 다 썼거나 기록을 확인할 수 없어요."}
 	end
+    if action == "reconfirmRequest" then
+        local req=session.request
+        local clue=session.trial.status=="active" and (session.trial.day==2 and "mark" or session.trial.day==3 and "repair" or nil)
+        if type(value)~="table" or type(req)~="table" or not clue or value.clue~=clue or req.clue~=clue
+            or type(value.token)~="string" or value.token=="" or value.token~=req.token or req.token~=session.storyToken
+            or req.done~=false or session.state.phase~="inspect" or session.state.discovered[clue]~=true then
+            return {ok=false,state=copy(session.state),trial=publicTrial(session),message="이 요청은 확인할 수 없어요."}
+        end
+    end
 	session.busy = true
 	local nextState, trial, ledger, message
     local deleted=copy(session.deleted or {})
@@ -304,7 +313,10 @@ remote.OnServerInvoke = function(player, action, value, expectedVersion)
             if record.id==value then pendingOriginal=copy(record) break end
         end
     end
-    if action == "deleteConfirm" then
+    if action == "reconfirmRequest" then
+        nextState,trial,ledger=copy(session.state),copy(session.trial),copy(session.exhibitionLedger)
+        message="손님: 다시 봐 줘서 고마워요."
+    elseif action == "deleteConfirm" then
         nextState,trial,ledger=copy(session.state),copy(session.trial),copy(session.exhibitionLedger)
         local proposal=session.deleteProposal local found
         for index,record in ipairs(ledger.instances.records) do if record.id==proposal.id and record.item==proposal.item then found=index break end end
@@ -455,6 +467,8 @@ remote.OnServerInvoke = function(player, action, value, expectedVersion)
         nextRequest=clue and nextStoryToken and {clue=clue,done=false,token=nextStoryToken} or nil
     elseif nextStoryToken==nil then
         nextRequest=nil
+    elseif nextRequest and action=="reconfirmRequest" then
+        nextRequest.done=true
     elseif nextRequest and action=="answer" and type(value)=="table" and value.clue==nextRequest.clue
         and not session.state.discovered[value.clue] and nextState.discovered[value.clue] then
         nextRequest.done=true

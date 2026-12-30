@@ -26,6 +26,23 @@ for _,item in {'musicBox','pocketWatch'} do
   end
  end
 end
+-- The separate action is offered only for a confirmed, already found request.
+-- Opening the tools or toggling disclosure never invokes reconfirmation.
+for _,item in {'musicBox','pocketWatch'} do for _,day in {2,3} do
+ local clue=day==2 and 'mark' or 'repair'
+ env.state.itemId=item env.state.discovered={mark=clue=='mark',repair=clue=='repair'} env.state.disclosed={mark=false,repair=false}
+ env.trial.day=day env.trial.request={clue=clue,done=false,token='trade-token'}
+ table.clear(callbacks) env.lastAction=nil
+ add() assert(callbacks.ReconfirmRequest and env.lastAction==nil)
+ callbacks[clue=='mark' and 'MarkTool' or 'RepairTool']()
+ assert(env.lastAction=='disclose' and env.lastKey==clue)
+ callbacks.ReconfirmRequest()
+ assert(env.lastAction=='reconfirmRequest' and env.lastKey.clue==clue and env.lastKey.token=='trade-token')
+ env.trial.request.done=true table.clear(callbacks) add() assert(not callbacks.ReconfirmRequest)
+ env.trial.request={clue=clue,done=false} table.clear(callbacks) add() assert(not callbacks.ReconfirmRequest)
+ env.trial.request={clue=clue,done=false,token='trade-token'} env.state.discovered[clue]=false
+ table.clear(callbacks) add() assert(not callbacks.ReconfirmRequest)
+end end
 assert(source:find('if not quotaBlocked() then button("Negotiate"',1,true))
 print('Request controls: two items, days, quota, both buttons and unchanged price passed')
 -- After a local choice, the existing authoritative answer/disclosure rules still differ.
