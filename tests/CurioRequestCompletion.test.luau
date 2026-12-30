@@ -98,6 +98,19 @@ assert(oldResult.ok and not oldResult.storyToken and not oldResult.trial.request
 local dup=active.call(p,'answer',{clue='mark',answer='dot-diamond-dot'},oldResult.state.version)
 assert(not dup.ok and not dup.trial.request and dup.state.discovered.mark)
 active.leave(p)
+-- If a confirmed request predates this implementation but the requested
+-- clue is already found, do not interpret disclosure or an answer replay as
+-- explicit reconfirmation; the existing controls cannot perform it.
+id+=1 key='player_'..id
+local prefound=Rules.newState(false) prefound.discovered.mark=true
+records[key]=assert(Codec.encode(prefound,{status='active',day=2,customers=0,sales=0},Rules,nil,Codec.freshLedger(),'same-trade',false,{}, {}, {clue='mark',done=false,token='same-trade'}))
+p=active.join(id) local pending=active.call(p,'get')
+assert(pending.ok and pending.trial.request and not pending.trial.request.done)
+pending=active.call(p,'disclose','mark',pending.state.version)
+assert(pending.ok and not pending.trial.request.done)
+local replay=active.call(p,'answer',{clue='mark',answer='dot-diamond-dot'},pending.state.version)
+assert(not replay.ok and not replay.trial.request.done)
+active.leave(p)
 -- Uncertain commit: a lost answer must be read from durable state on rejoin.
 id+=1 key='player_'..id
 local waiting=Rules.newState(true)
