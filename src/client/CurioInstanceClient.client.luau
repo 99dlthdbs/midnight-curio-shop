@@ -3435,6 +3435,9 @@ task.spawn(function()
         local compact = size.X >= 500 and size.X <= 800 and size.Y <= 500
         local landscape = size.X <= 800 and size.Y <= 500
         local wideTrade = stage.Visible and size.X >= 1100 and size.Y > 500
+        -- ViewportMeasure excludes the top inset; a 338px camera can leave
+        -- only 280px for this GUI. Preserve both 44px controls and the row.
+        local tightWaiting = not stage.Visible and compact and size.X <= 600 and size.Y <= 300
         local split = compact and stage.Visible and panel.Visible
         applyStageSplit(split)
         -- Keep the opener above the panel and clear of the help button when visible.
@@ -3456,7 +3459,7 @@ task.spawn(function()
                     if compact and size.X <= 600 then
                         -- Keep the panel away from the bottom-right touch-control region.
                         movedBelow = true
-                        panelTop = math.max(panelTop, intro.Position.Y.Offset + math.max(42, intro.Size.Y.Offset) + 8)
+                        panelTop = math.max(panelTop, intro.Position.Y.Offset + math.max(42, intro.Size.Y.Offset) + (tightWaiting and 0 or 8))
                     else
                         alignRight = true
                     end
@@ -3491,6 +3494,11 @@ task.spawn(function()
         local maxPanelHeight = compact and (movedBelow and size.X <= 600 and 192 or 160) or 220
         local panelHeight = (compact or movedBelow or wideTrade) and math.min(maxPanelHeight, math.max(100, size.Y - panelTop - 8)) or maxPanelHeight
         panel.Size = UDim2.fromOffset(panelWidth, panelHeight)
+        local tightHeader = tightWaiting and movedBelow
+        status.Position = UDim2.fromOffset(8, tightHeader and 52 or 56)
+        status.Size = UDim2.new(1, -16, 0, tightHeader and 16 or 20)
+        list.Position = UDim2.fromOffset(8, tightHeader and 72 or 80)
+        list.Size = UDim2.new(1, -16, 1, tightHeader and -80 or -88)
         local rowHeight = compact and math.min(60, math.max(44, panelHeight - 88)) or 80
         local canvasHeight = 0
         for _, row in list:GetChildren() do
