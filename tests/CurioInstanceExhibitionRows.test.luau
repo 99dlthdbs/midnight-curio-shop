@@ -10,10 +10,11 @@ for _,text in {'Player1: 오르골 #1 · 새 기록 2개','Player2: 회중시계
  local row={label=label,view=view,IsA=function(_,k) return k=='Frame' end,FindFirstChild=function(self,name) return name=='ItemView' and self.view or self.label end}
  table.insert(rows,row)
 end
-local panel={Visible=true} local viewport={AbsoluteSize={X=677,Y=338}}
+local panel={Visible=true} local viewport={AbsoluteSize={X=677,Y=338},AbsolutePosition={X=0,Y=0}}
+local purse={AbsolutePosition={X=0,Y=70},AbsoluteSize={X=400,Y=42}}
 local stage={Visible=true} local help={Visible=false} local open={} local split=false
 local list={GetChildren=function() return rows end}
-local env={panel=panel,viewportMeasure=viewport,stage=stage,help=help,open=open,list=list,figma={mode=false},state={phase='closed'},
+local env={panel=panel,viewportMeasure=viewport,purse=purse,stage=stage,help=help,open=open,list=list,figma={mode=false},state={phase='closed'},
  applyStageSplit=function(value) split=value end,Vector2={new=function(x,y) return {X=x,Y=y} end},
  UDim2={new=dim,fromOffset=function(x,y) return dim(0,x,0,y) end},
  TextService={GetTextSize=function(_,text,size,font,bounds)

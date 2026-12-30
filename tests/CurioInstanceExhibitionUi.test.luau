@@ -35,7 +35,8 @@ local function boot()
  help.Visible=false stage.Size={X={Scale=1,Offset=0},Y={Scale=1,Offset=-58}}
  stage.Visible,stage.ClipsDescendants,stage.CanvasPosition=true,false,{X=0,Y=25}
  local intro=node("TextLabel") intro.Position={Y={Offset=70}} intro.Size={Y={Offset=42}}
- local viewport={AbsoluteSize={X=677,Y=338},GetPropertyChangedSignal=function() return change end}
+ local viewport={AbsoluteSize={X=677,Y=338},AbsolutePosition={X=0,Y=0},GetPropertyChangedSignal=function() return change end}
+ local purse=node("TextLabel") purse.AbsolutePosition={X=866,Y=70} purse.AbsoluteSize={X=400,Y=42}
  local events,remote={}, {OnClientEvent=signal()}
  local guiService,figma,state={SelectedObject=nil},{mode=false},{version=7,phase="inspect"}
  local transfers,navigations={},{}
@@ -43,7 +44,7 @@ local function boot()
  local model={Clone=function() local x=node("Model") x.GetBoundingBox=function() return {Position=0} end return x end}
  local vector=setmetatable({}, {__index=function() return 1 end,__mul=function() return 1 end})
  local env={task={spawn=function(fn) fn() end,defer=function(fn) fn() end},ReplicatedStorage={WaitForChild=function() return remote end},
- Instance={new=node},gui=gui,stage=stage,help=help,intro=intro,viewportMeasure=viewport,palette={cream=1,ink=2,muted=3},GuiService=guiService,figma=figma,state=state,
+ Instance={new=node},gui=gui,stage=stage,help=help,intro=intro,purse=purse,viewportMeasure=viewport,palette={cream=1,ink=2,muted=3},GuiService=guiService,figma=figma,state=state,
  keyboardEntry={transfer=function(_,a,b) table.insert(transfers,{a,b}) end,selectionGained=function(_,n,v) table.insert(navigations,{n,v}) end},musicModel=model,watchModel=model,
  Vector2={new=function(x,y) return {X=x,Y=y} end},Vector3={new=function() return vector end},CFrame={lookAt=function() return {} end},
  TextService={GetTextSize=function(_,text,size,font,bounds) return {Y=math.max(1,math.ceil(utf8.len(text)*size/bounds.X))*20} end},
@@ -52,7 +53,7 @@ local function boot()
  fromOffset=function(x,y) return {xs=0,xo=x,ys=0,yo=y,X={Scale=0,Offset=x},Y={Scale=0,Offset=y}} end}}
  luau.load(source:sub(marker,stop-1),{environment=env})()
  local panel=assert(gui:FindFirstChild("ExhibitionPanel")) local open=assert(gui:FindFirstChild("ExhibitionOpen"))
- return {panel=panel,open=open,stage=stage,intro=intro,viewport=viewport,change=change,remote=remote,events=events,selection=guiService,figma=figma,state=state,transfers=transfers}
+ return {panel=panel,open=open,stage=stage,intro=intro,purse=purse,viewport=viewport,change=change,remote=remote,events=events,selection=guiService,figma=figma,state=state,transfers=transfers}
 end
 local a,b=boot(),boot()
 for _,c in {a,b} do
@@ -96,6 +97,10 @@ for _,c in {a,b} do
  assert(list(c).CanvasPosition.Y==28, 'reflow must not explicitly reset the list scroll')
  c.intro.Size={Y={Offset=42}}
  assert(c.panel.Position.yo>=120)
- c.stage.Visible=true assert(c.open.Position.xo==-12, 'opening trade restores the previous opener position')
+ c.stage.Visible=true assert(c.open.Position.xo==-12, 'compact trade preserves the previous opener position')
+ c.viewport.AbsoluteSize={X=1280,Y=720} c.change:fire()
+ assert(c.open.Position.xo==-422 and c.panel.Position.yo>=120)
+ c.purse.AbsolutePosition={X=866,Y=110}
+ assert(c.panel.Position.yo>=160, 'purse movement must reflow the open panel')
 end
 print('Instance exhibition UI: two player payloads, show/hide, resize, scroll and focus passed with doubles')

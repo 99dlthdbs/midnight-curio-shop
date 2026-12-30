@@ -32,6 +32,8 @@ local function node(kind)
     })
 end
 local gui = node("ScreenGui")
+local stage = node("Frame") stage.Visible = false
+local close = node("TextButton") close.Visible, close.Active, close.Selectable = true, true, true
 local calls = {}
 local deleteCalls = {}
 local deleteMode = false
@@ -41,7 +43,7 @@ local records = {
 }
 local figma, selection = {pendingRecords=records}, {SelectedObject=nil}
 local env = {
-    task={spawn=function(fn) fn() end}, Instance={new=node}, gui=gui, figma=figma,
+    task={spawn=function(fn) fn() end, defer=function(fn) fn() end}, Instance={new=node}, gui=gui, figma=figma, stage=stage, close=close,
     GuiService=selection, palette={cream=1,ink=2,muted=3}, statusMessage="", speech={Text=""},
     UDim={new=function(x,y) return {x=x,y=y} end},
     UDim2={new=function(xs,xo,ys,yo) return {xs=xs,xo=xo,ys=ys,yo=yo} end,
@@ -108,6 +110,14 @@ choice.Activated:fire()
 assert(deleteCalls[2][1]=="deletePrepare" and deleteCalls[2][2]=="private-item" and confirm.Visible)
 assert(impact.Text:find("private-item",1,true) and impact.Text:find("복구할 수 없습니다",1,true) and impact.Text:find("비교",1,true) and selection.SelectedObject==cancel)
 cancel.Activated:fire() assert(not deletePane.Visible and #deleteCalls==2)
+deleteOpen.Activated:fire() choice=deleteList:FindFirstChild("DeleteChoice") choice.Activated:fire()
+assert(figma.deleteProposal and deletePane.Visible)
+local beforeSwitch=#deleteCalls
+stage.Visible=true
+assert(#deleteCalls==beforeSwitch, "entering trade must not send a deletion")
+assert(not deleteOpen.Visible and not deletePane.Visible and figma.deleteProposal==nil and selection.SelectedObject==close)
+local n=#deleteCalls deleteOpen.Activated:fire() assert(#deleteCalls==n, "hidden deletion control must not invoke")
+stage.Visible=false assert(deleteOpen.Visible)
 deleteOpen.Activated:fire() choice=deleteList:FindFirstChild("DeleteChoice") choice.Activated:fire()
 confirm.Activated:fire()
 local request=deleteCalls[#deleteCalls] assert(request[1]=="deleteConfirm" and request[2].id=="private-item" and request[2].nonce=="nonce" and request[2].requestId=="request")
