@@ -81,5 +81,9 @@ for _,c in {a,b} do
  local tool=node('TextButton') tool.Visible,tool.Active,tool.Selectable,tool.Parent=true,true,true,c.stage
  c.open.Activated:fire() c.selection.SelectedObject=tool c.open.Activated:fire() assert(c.selection.SelectedObject==c.open)
  c.open.Activated:fire() assert(c.selection.SelectedObject==tool)
+ c.stage.Visible=false
+ assert(c.open.Position.xo==-282, 'wide entry keeps the exhibition opener left of appraisal')
+ c.open.Activated:fire() assert(c.panel.Visible and c.open.Position.xo==-282)
+ c.stage.Visible=true assert(c.open.Position.xo==-12, 'opening trade restores the previous opener position')
 end
 print('Instance exhibition UI: two player payloads, show/hide, resize, scroll and focus passed with doubles')

@@ -194,6 +194,7 @@ jobs:
           lune run tests/CurioExhibitionPanel.test.luau
           lune run tests/CurioExhibitionLayout.test.luau
           lune run tests/CurioInstanceExhibitionRows.test.luau
+          lune run tests/CurioExhibitionEntrySeparation.test.luau
           lune run tests/CurioInstanceExhibitionUi.test.luau
           lune run tests/CurioExhibition.test.luau
           lune run tests/CurioThreeDayExhibition.test.luau src/server/CurioThreeDayServer.server.luau
