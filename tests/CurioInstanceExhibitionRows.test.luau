@@ -3,7 +3,7 @@ local fs,luau=require('@lune/fs'),require('@lune/luau')
 local source=fs.readFile('src/client/CurioInstanceClient.client.luau')
 local first=assert(source:find('    local function reflowExhibition()',1,true))
 local last=assert(source:find('    reflowExhibition()',first,true))
-local function dim(xs,xo,ys,yo) return {xs=xs,xo=xo,ys=ys,yo=yo} end
+local function dim(xs,xo,ys,yo) return {xs=xs,xo=xo,ys=ys,yo=yo,X={Scale=xs,Offset=xo},Y={Scale=ys,Offset=yo}} end
 local rows={}
 for _,text in {'Player1: 오르골 #1 · 새 기록 2개','Player2: 회중시계 #1 · 새 기록 2개',string.rep('긴이름',20)..': 오르골 · 이전 수량 미상'} do
  local label={Text=text,TextSize=15,Font='font'} local view={}
@@ -14,7 +14,7 @@ local panel={Visible=true} local viewport={AbsoluteSize={X=677,Y=338},AbsolutePo
 local purse={AbsolutePosition={X=0,Y=70},AbsoluteSize={X=400,Y=42}}
 local stage={Visible=true} local help={Visible=false} local open={} local split=false
 local list={GetChildren=function() return rows end}
-local env={panel=panel,viewportMeasure=viewport,purse=purse,stage=stage,help=help,open=open,list=list,figma={mode=false},state={phase='closed'},
+local env={panel=panel,viewportMeasure=viewport,purse=purse,stage=stage,help=help,open=open,list=list,figma={mode=false},state={phase='closed'},intro={Position=dim(0,14,0,70),Size=dim(0,254,0,46)},
  applyStageSplit=function(value) split=value end,Vector2={new=function(x,y) return {X=x,Y=y} end},
  UDim2={new=dim,fromOffset=function(x,y) return dim(0,x,0,y) end},
  TextService={GetTextSize=function(_,text,size,font,bounds)
@@ -37,4 +37,18 @@ for _,case in {{565,338},{677,338},{1280,720}} do
  assert((case[1] <= 800)==split,'trade pane reservation changed')
  assert(rows[3].Size.yo>rows[1].Size.yo,'long names must expand, not be clipped')
 end
+-- Waiting at 565: the observed three-line first row must fit without
+-- scrolling, while later and unusually long rows remain scrollable.
+stage.Visible=false viewport.AbsoluteSize={X=565,Y=338}
+rows[1].label.Text='내 전시:\n회중시계 #1 ·\n새 기록 2개'
+reflow()
+assert(panel.Position.yo==124 and panel.Size.yo==192)
+assert(rows[1].Size.yo <= panel.Size.yo-88,'first row must fit the visible list viewport')
+assert(list.CanvasSize.yo > panel.Size.yo-88,'additional rows must remain scrollable')
+assert(rows[3].Size.yo > panel.Size.yo-88,'long text remains accessible by scrolling')
+assert(panel.Position.yo + panel.Size.yo <= viewport.AbsoluteSize.Y-8)
+viewport.AbsoluteSize={X=677,Y=338} reflow()
+assert(panel.Size.yo==160,'677 waiting panel height must not change')
+viewport.AbsoluteSize={X=1280,Y=720} reflow()
+assert(panel.Size.yo==220,'wide waiting panel height must not change')
 print('Instance exhibition rows: text sizes, long names, scroll extent and trade split passed with doubles')
