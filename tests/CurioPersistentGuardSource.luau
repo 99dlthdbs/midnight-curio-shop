@@ -1,0 +1,32 @@
+local fs, luau, process = require("@lune/fs"), require("@lune/luau"), require("@lune/process")
+local rules = require("../src/shared/CurioRules")
+local base = require("../src/server/CurioProgressEnvelope")
+local recovery = require("../src/server/CurioRecoveryProgress")
+local persistent = luau.load(fs.readFile("src/server/CurioPersistentEnvelope.luau"), {environment={game={GetService=function() return {WaitForChild=function() return "base" end} end},require=function() return base end}})()
+local source = fs.readFile(process.args[1])
+local function boot(studio)
+ local added, removed, remote, handler, messages = nil, nil, nil, nil, {}
+ local players={PlayerAdded={Connect=function(_, f) added=f end},PlayerRemoving={Connect=function(_, f) removed=f end},GetPlayers=function() return {} end}
+ local services={Players=players,RunService={IsStudio=function() return studio end},ReplicatedStorage={WaitForChild=function(_, n) return n end},HttpService={GenerateGUID=function() return "token" end}}
+ local env={game={GetService=function(_, n) assert(services[n],"unexpected service "..n) return services[n] end},workspace={},require=function(n) return n=="CurioPersistentEnvelope" and persistent or (n=="CurioProgressEnvelope" and base or (n=="CurioRecoveryProgress" and recovery or rules)) end,os={clock=function() return 100 end},task={spawn=function(f,...) f(...) end},Instance={new=function(k)
+  if k=="RemoteFunction" then remote={} return remote end
+  return {OnServerEvent={Connect=function(_,f) handler=f end},FireClient=function(_,p,items,own,unknown) messages[p]={items=items,own=own,unknown=unknown} end}
+ end}}
+ luau.load(source,{environment=env})()
+ if not studio then assert(not remote and not handler) return end
+ local a,b={UserId=1,DisplayName="A"},{UserId=2,DisplayName="B"}
+ added(a) added(b)
+ local x,y=remote.OnServerInvoke(a,"get"),remote.OnServerInvoke(b,"get")
+ assert(x.ok and y.ok and x.state.itemId=="musicBox" and y.state.itemId=="pocketWatch")
+ assert(x.state.phase==(process.args[2]=="inspection" and "inspect" or "closed"))
+ handler(a,"show",0) assert(#messages[b].items==1 and messages[b].items[1].item=="musicBox" and messages[b].items[1].partial)
+ handler(b,"show",0) assert(#messages[a].items==1 and messages[a].items[1].item=="pocketWatch")
+ handler(a,"hide") assert(#messages[b].items==0 and #messages[a].items==1)
+ if process.args[2]~="inspection" then
+  handler(a,"show",0) assert(remote.OnServerInvoke(a,"next",nil,0).ok and #messages[b].items==0)
+  handler(a,"show",1) assert(#messages[b].items==1) -- persisted type, new consent
+ end
+ removed(b) assert(#messages[a].items==0)
+end
+boot(false) boot(true)
+print("Persistent guard: non-Studio stopped, synthetic records and consent passed")
