@@ -351,8 +351,6 @@ remote.OnServerInvoke = function(player, action, value, expectedVersion)
 		trial.status, trial.day, trial.customers, trial.sales = "active", 1, 0, 0
 		ledger.pending.daySales = 0
 		ledger.pending.currentCarry.final = false
-        ledger.pending.earlyCloseLog.cycle += 1
-        ledger.pending.earlyCloseLog.previousUnknown = false
 		for _, record in ipairs(ledger.pending.records) do record.ready = true end
 		message = "다시 시작했어요. 먼저 이 물건을 처리해요."
 	elseif isPending then
