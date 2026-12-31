@@ -2,6 +2,18 @@
   "name": "Sprint 6 isolated observation review",
   "tree": {
     "$className": "DataModel",
-    "StarterPlayer": {"StarterPlayerScripts": {"Candidate": {"$path": "Candidate.luau"}, "CandidateClient": {"$path": "Candidate.client.luau"}}}
+    "StarterPlayer": {
+      "StarterPlayerScripts": {
+        "Candidate": {
+          "$path": "Candidate.luau"
+        },
+        "CandidateClient": {
+          "$path": "Candidate.client.luau"
+        },
+        "PreviewDrag": {
+          "$path": "../../src/shared/CurioPreviewDrag.luau"
+        }
+      }
+    }
   }
 }

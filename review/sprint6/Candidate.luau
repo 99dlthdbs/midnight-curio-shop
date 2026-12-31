@@ -13,7 +13,8 @@ function Candidate.cancel(s)
 end
 function Candidate.answer(s, choice)
     local clue = s.open
-    if not clue or s.found[clue] then return false, "먼저 살펴볼 곳을 골라 주세요." end
+    if not clue then return false, "먼저 살펴볼 곳을 골라 주세요." end
+    if s.found[clue] then return false, "이미 찾은 단서예요. 다시 확인했어요." end
     local answers = clue == "seam" and {"겹쳐 있어요", "떨어져 있어요"} or {"빛이 고르게 나와요", "한쪽이 어두워요"}
     if choice ~= answers[1] and choice ~= answers[2] then return false, "보기에서 골라 주세요." end
     if choice ~= answers[1] then return true, "다시 살펴보고 골라 보세요." end
