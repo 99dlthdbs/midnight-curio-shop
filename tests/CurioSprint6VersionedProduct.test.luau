@@ -10,9 +10,10 @@ local function once(old,new)
  setup=setup:sub(1,i-1)..new..setup:sub(i+#old)
 end
 once('local function server(path, codec)', [[local PriceSession=require('../src/server/sprint6/versioned/PriceSession')
+local PriceView=require('../src/server/sprint6/versioned/PriceView')
 local PriceFactory=luau.load(fs.readFile('src/server/sprint6/versioned/PriceRulesFactory.luau'))()
 local current='v350'
-local versions={v350={base=350,mark=20,repair=-20,general=350,collector=500},v400={base=400,mark=20,repair=-20,general=420,collector=600}}
+local versions={v300={base=300,mark=20,repair=-20,general=350,collector=500},v350={base=350,mark=20,repair=-20,general=350,collector=500},v400={base=400,mark=20,repair=-20,general=420,collector=600}}
 local registry={versions=function() return clone(versions) end,issue=function() return current end,trustedStoreProvenance=function() return true end}
 local function server(path, codec)]])
 once('assert(child=="ProductionPolicy") return child','return child')
@@ -30,6 +31,8 @@ for _,path in {'src/server/sprint6/versioned/VersionedActive.server.luau','src/s
 end
 local defaultRegistry=require('../src/server/sprint6/versioned/PriceRegistry')
 assert(defaultRegistry.issue()==nil and next(defaultRegistry.versions())==nil and defaultRegistry.trustedStoreProvenance()==false)
+local missing,empty=PriceView.read({state={version=1},prices={revision=2,current={expected=350}}}) assert(not missing and next(empty)==nil)
+assert(PriceView.saleLabel('판매',nil,'general')=='판매\n가격 확인 안 됨')
 assert(not PriceSession.open(nil,versions,Rules,PriceFactory,false))
 local active=server('src/server/sprint6/versioned/VersionedActive.server.luau',Codec)
 local recovery=server('src/server/sprint6/versioned/VersionedRecovery.server.luau',Codec)
@@ -52,11 +55,31 @@ for i,item in {'musicBox','pocketWatch','paperLantern'} do
   current='v350'
   r=call(first,p,'start',nil,r)
   local token=r.state.curioPriceRef assert(token and records[key].format=='curio-sprint6-price-v15')
+  local shown=PriceView.read(r) assert(shown and shown.expected==350 and shown.general==350)
+  local markAnswer=item=='pocketWatch' and 'star' or 'dot-diamond-dot'
+  r=call(first,p,'answer',{clue='mark',answer=markAnswer},r)
+  r=call(first,p,'disclose','mark',r) shown=PriceView.read(r) assert(shown and shown.expected==370)
+  r=call(first,p,'disclose','mark',r) shown=PriceView.read(r) assert(shown and shown.expected==350)
   assert(#records[key].entries>=1 and records[key].entries[#records[key].entries].version=='v350')
   assert(not PreviousCodec.decode(records[key],Rules) and not Codec.decode(records[key],Rules))
   r=call(first,p,'negotiate',nil,r) r=call(first,p,'offer',333,r)
   assert(r.state.purchasePrice==333)
   r=call(first,p,'hold',nil,r) local held=r.pending[1] assert(held.origin.curioPriceRef==token)
+  if i==1 and j==1 then
+   local before=clone(records[key]) local corrupted=clone(before)
+   table.insert(corrupted.entries,{token='forged-other',version='v300',values=clone(versions.v300),retired=false})
+   local function change(v)
+    if type(v)~='table' then return false end
+    if type(v.pending)=='table' and type(v.pending.records)=='table' and v.pending.records[1] then
+     v.pending.records[1].trade.curioPriceRef='forged-other' return true
+    end
+    for _,nested in v do if change(nested) then return true end end
+    return false
+   end
+   assert(change(corrupted.source)) records[key]=corrupted
+   local other=second.join(id) assert(not second.call(other,'get').ok) second.leave(other)
+   records[key]=before
+  end
   -- A restart or day transition makes held items ready.
   if r.trial.customers~=3 then
    for _=1,2 do r=call(first,p,'next',nil,r); r=call(first,p,'start',nil,r); r=call(first,p,'decline',nil,r) end
@@ -65,6 +88,7 @@ for i,item in {'musicBox','pocketWatch','paperLantern'} do
   local heldId=r.pending[1].id
   first.leave(p) current='v400' p=second.join(id) r=second.call(p,'get')
   assert(r.ok and r.pending[1].origin.purchasePrice==333 and r.state.future.keep=='original')
+  local _, pendingView=PriceView.read(r) assert(pendingView[heldId] and pendingView[heldId].general==350 and pendingView[heldId].collector==500)
   r=call(second,p,'pendingPrepare',heldId,r)
   r=call(second,p,'pendingDisplay',heldId,r)
   assert(#r.pending==0)
@@ -75,6 +99,7 @@ for i,item in {'musicBox','pocketWatch','paperLantern'} do
   assert(Codec.findVerified(issued,ledger.instances.records[1],book.rules,state.version))
   r=call(first,p,'start',nil,r)
   assert(records[key].entries[#records[key].entries].version=='v400')
+  local nowPrice=PriceView.read(r) assert(nowPrice and nowPrice.expected==400 and nowPrice.general==420 and nowPrice.collector==600)
   r=call(first,p,'negotiate',nil,r) r=call(first,p,'offer',380,r)
   assert(r.state.purchasePrice==380)
   assert(records[key].opaque==nil and records[key].source~=nil) -- legacy opaque stays nested, not overwritten
