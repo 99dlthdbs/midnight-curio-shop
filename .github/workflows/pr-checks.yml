@@ -188,6 +188,7 @@ jobs:
           lune run tests/CurioSprint6HistoricalPriceBlocker.test.luau
           lune run tests/CurioSprint6VersionedProduct.test.luau
           lune run tests/CurioSprint6PriceDisplay.test.luau
+          lune run tests/CurioSprint6EntryControls.test.luau
           python3 scripts/build-sprint6-versioned-guard.py "$RUNNER_TEMP/price-guard-active-350.rbxlx" --base 350
           python3 scripts/test-sprint6-versioned-guard.py "$RUNNER_TEMP/price-guard-active-350.rbxlx" --base 350
           python3 scripts/build-sprint6-versioned-guard.py "$RUNNER_TEMP/price-guard-active-400.rbxlx" --base 400
