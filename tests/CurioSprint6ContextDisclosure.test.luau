@@ -108,11 +108,12 @@ local function signal()
  local calls={}
  return {Connect=function(_,fn) table.insert(calls,fn) end,fire=function(_,...) for _,fn in calls do fn(...) end end}
 end
-local function boot(width,height,id)
+local function boot(width,height,id,topInset,bottomInset)
+ local safeHeight=height-topInset-bottomInset
  local all={} local panel
  local function node(kind)
   local data={ClassName=kind,Children={},Activated=signal(),signals={},Visible=true}
-  if kind=="ScrollingFrame" then data.AbsoluteSize={X=width*0.9,Y=height*0.9} end
+  if kind=="ScrollingFrame" then data.AbsoluteSize={X=width*0.9,Y=safeHeight*0.9-28} end
   local object={}
   setmetatable(object,{
    __index=function(_,k)
@@ -132,7 +133,7 @@ local function boot(width,height,id)
   Players={LocalPlayer={WaitForChild=function() return node("PlayerGui") end}},
   Instance={new=node},UDim2={fromScale=function(x,y) return {X=x,Y=y} end,new=function(xs,xo,ys,yo) return {X={Scale=xs,Offset=xo},Y={Scale=ys,Offset=yo}} end},
   UDim={new=function(a,b) return {a,b} end},Color3={fromRGB=function(...) return {...} end},
-  Enum={SortOrder={LayoutOrder="LayoutOrder"},AutomaticSize={Y="Y"}},Vector3={new=function(...) return {...} end,zero={}},
+  Enum={SortOrder={LayoutOrder="LayoutOrder"},AutomaticSize={Y="Y"},ScreenInsets={CoreUISafeInsets="core"},HorizontalAlignment={Center="center"}},Vector3={new=function(...) return {...} end,zero={}},
   CFrame={lookAt=function() return {} end},PaperLanternModel={create=function() return node("Model"),{},{},{} end},
   Candidate=require("../review/sprint6/Candidate"),handoff={Fire=function() end}}
  env.remote={InvokeServer=function(_,action,value,version)
@@ -148,19 +149,33 @@ local function boot(width,height,id)
  end
  return {panel=panel,all=all,find=findButton,invoke=invoke,calls=calls,lose=function() lose=true end}
 end
-for i,dimensions in {{320,240},{320,568},{565,338},{677,338},{1280,720}} do
- local c=boot(dimensions[1],dimensions[2],9100+i)
+for i,dimensions in {{320,240,36,0},{320,568,36,0},{565,338,58,0},{677,338,58,0},{1280,720,36,0}} do
+ local c=boot(dimensions[1],dimensions[2],9100+i,dimensions[3],dimensions[4])
  local elements={} local layout
  for _,n in c.panel.Children do
   if n.ClassName=="UIListLayout" then layout=n else table.insert(elements,n) end
  end
- assert(layout.SortOrder=="LayoutOrder")
+ assert(layout.SortOrder=="LayoutOrder" and layout.HorizontalAlignment=="center")
+ local screenGui=c.panel.Parent
+ assert(screenGui.ScreenInsets=="core")
+ local safeHeight=dimensions[2]-dimensions[3]-dimensions[4]
+ local panelTop=dimensions[3]+c.panel.Position.Y.Scale*safeHeight+c.panel.Position.Y.Offset
+ local bannerBottom=dimensions[3]+28
+ assert(panelTop>=bannerBottom,"panel overlaps review banner")
+ assert(c.panel.Size.Y.Offset==-28 and c.panel.Position.Y.Offset==28)
  table.sort(elements,function(a,b) return a.LayoutOrder<b.LayoutOrder end)
- assert(elements[1].ClassName=="TextLabel" and elements[2].Text:find("손님",1,true))
- assert(elements[5].ClassName=="ViewportFrame")
+ assert(elements[1].ClassName=="TextLabel" and elements[1].Text:find("손님",1,true))
+ assert(elements[4].ClassName=="ViewportFrame")
  local bottom=0
- for j=1,5 do assert(elements[j].LayoutOrder==j) bottom+=elements[j].Size.Y.Offset+4 end
- assert(bottom-4<=c.panel.AbsoluteSize.Y,"initial preview clipped in simulated geometry")
+ for j=1,4 do assert(elements[j].LayoutOrder==j) bottom+=elements[j].Size.Y.Offset+4 end
+ local previewTop=bottom-4-elements[4].Size.Y.Offset
+ assert(previewTop<c.panel.AbsoluteSize.Y,"initial preview starts outside simulated panel")
+ if dimensions[2]>=338 then assert(bottom-4<=c.panel.AbsoluteSize.Y,"initial preview clipped in simulated geometry") end
+ for _,n in elements do
+  assert(n.Size.X.Offset==-16,"content must leave room for scrollbar")
+ end
+ assert(elements[2].TextScaled and elements[2].TextWrapped and elements[2].Size.Y.Offset>=56)
+ assert(#elements[2].Children==1 and elements[2].Children[1].ClassName=="UITextSizeConstraint" and elements[2].Children[1].MaxTextSize==18)
  for j=2,#elements do assert(elements[j-1].LayoutOrder<elements[j].LayoutOrder) end
  -- Model the LayoutOrder stack and a scroll that places the button in view.
  -- This checks calculated coordinates only; Activated below is a separate event.
@@ -171,22 +186,40 @@ for i,dimensions in {{320,240},{320,568},{565,338},{677,338},{1280,720}} do
  end
  local scroll=math.max(0,markY-(c.panel.AbsoluteSize.Y-44)/2)
  local markCenter=markY-scroll+22
- local statusCenter=markY-scroll-24
+ local statusCenter=markY-scroll-40
  assert(markCenter>=0 and markCenter<c.panel.AbsoluteSize.Y)
  assert(statusCenter>=0 and statusCenter<c.panel.AbsoluteSize.Y)
  local start=c.find("손님 맞기") start.Activated:fire()
+ local function positionOf(text)
+  local y=0
+  for _,n in elements do
+   if n.Text==text then return y end
+   if n.Visible then y+=n.Size.Y.Offset+4 end
+  end
+  error("missing coordinate target")
+ end
+ local beforeQuestion=positionOf("이음새 공개하기")
+ c.find("이음새 살펴보기").Activated:fire()
+ local afterQuestion=positionOf("이음새 공개하기")
+ assert(afterQuestion-beforeQuestion==96,"two answer rows move subsequent buttons")
+ c.find("질문 닫기").Activated:fire()
+ assert(positionOf("이음새 공개하기")==beforeQuestion)
  local mark=c.find("이음새 공개하기") local shade=c.find("불빛 공개하기")
  shade.Activated:fire()
  local rejected=c.calls[#c.calls] assert(rejected.action=="disclose" and rejected.value=="repair" and not rejected.result.ok)
  assert(shade.Text=="불빛 공개하기")
  c.invoke("answer",{clue="mark",answer="dot-diamond-dot"})
  local prev=c.calls[#c.calls].result.state.version
+ local beforeResponse=positionOf("이음새 공개하기")
  mark.Activated:fire() local ok=c.calls[#c.calls]
  assert(ok.action=="disclose" and ok.value=="mark" and ok.version==prev and ok.result.ok and ok.result.state.disclosed.mark)
  assert(mark.Text=="이음새 공개 중 · 공개 취소")
+ assert(positionOf(mark.Text)==beforeResponse,"response text must not move the button")
  local responseLabel
- for _,n in elements do if n.ClassName=="TextLabel" and n.Text==ok.result.message.." · 단계: inspect" then responseLabel=n end end
+ for _,n in elements do if n.ClassName=="TextLabel" and n.Text==ok.result.message then responseLabel=n end end
  assert(responseLabel and responseLabel.LayoutOrder+1==mark.LayoutOrder,"response must be next to controls")
+ assert(responseLabel.Size.Y.Offset==72 and responseLabel.TextScaled and responseLabel.TextWrapped)
+ assert(#responseLabel.Children==1 and responseLabel.Children[1].MaxTextSize==18)
  mark.Activated:fire() assert(not c.calls[#c.calls].result.state.disclosed.mark and mark.Text=="이음새 공개하기")
  c.lose() local n=#c.calls mark.Activated:fire() assert(#c.calls==n+1)
  assert(mark.Text=="이음새 공개하기")

@@ -6,6 +6,7 @@ local remote = ReplicatedStorage:WaitForChild("CurioAction")
 local gui = Instance.new("ScreenGui")
 gui.Name = "Sprint6ReviewBanner"
 gui.ResetOnSpawn = false
+gui.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets
 gui.DisplayOrder = 100
 gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
 local banner = Instance.new("TextLabel")
