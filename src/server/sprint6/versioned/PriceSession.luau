@@ -103,6 +103,32 @@ function M.open(raw,registry,legacy,factory,trustedProvenance)
    return rules.priceInfo(state)
   end
   local session={source=source,entries=entries,rules=facade}
+  function session.view(state)
+   if type(state)~='table' or not name(state[REF]) or not facade.validState(state) then return nil end
+   local version=byToken[state[REF]] local policy=version and registry[version]
+   if not policy then return nil end
+   local info=facade.priceInfo(state)
+   if type(info)~='table' then return nil end
+   return {base=info.base,mark=info.mark,repair=info.repair,expected=info.expected,
+    general=policy.general,collector=policy.collector}
+  end
+  function session.consistent(ledger,issued)
+   if type(ledger)~='table' or type(ledger.pending)~='table' or type(ledger.pending.records)~='table' or type(issued)~='table' then return false end
+   local function matches(row)
+    return type(row)=='table' and type(row.origin)=='table' and type(row.trade)=='table'
+     and row.origin[REF]==row.trade[REF]
+   end
+   for _,row in ipairs(ledger.pending.records) do if not matches(row) then return false end end
+   if type(ledger.instances)~='table' or type(ledger.instances.records)~='table' then return false end
+   for _,record in ipairs(ledger.instances.records) do
+    if record.retainedPending~=nil and (not matches(record.retainedPending) or type(record.origin)~='table'
+     or record.origin[REF]~=record.retainedPending.origin[REF]) then return false end
+   end
+   for _,e in ipairs(issued) do
+    if e.kind=='pending' and not matches(e.original) then return false end
+   end
+   return true
+  end
   function session.issue(state,token,version)
    if type(state)~='table' or state[REF]~=nil or not name(token) or byToken[token] or not name(version) or not values(registry[version]) then return false end
    table.insert(entries,{token=token,version=version,values=copy(registry[version]),retired=false}) byToken[token]=version state[REF]=token return true

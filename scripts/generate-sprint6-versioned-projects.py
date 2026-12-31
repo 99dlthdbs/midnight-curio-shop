@@ -8,6 +8,9 @@ for source,target in [('default.project.json','price-product-review.project.json
  data=json.loads((root/source).read_text());candidate=data['tree']['ServerStorage']['Sprint6Candidate']
  for mode in ('Active','Recovery'): candidate['Production'+mode]['$path']='src/server/sprint6/versioned/Versioned'+mode+'.server.luau'
  for name in ('PriceSession','PriceRulesFactory','PriceRegistry'):candidate[name]={'$path':'src/server/sprint6/versioned/'+name+'.luau'}
+ candidate['ProductionBootstrap']['$path']='src/server/sprint6/versioned/VersionedBootstrap.luau'
+ for name in ('Lantern','Legacy'):candidate['ProductAssets'][name]['$path']='src/server/sprint6/versioned/Versioned'+name+'.client.luau'
+ candidate['ProductAssets']['PriceView']={'$path':'src/server/sprint6/versioned/PriceView.luau'}
  result=json.dumps(data,ensure_ascii=False,indent=2)+'\n';path=root/target
  if args.check:
   previous=path.read_text() if path.exists() else ''

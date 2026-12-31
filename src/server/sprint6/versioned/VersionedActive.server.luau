@@ -158,7 +158,7 @@ local function loadPlayer(player)
         if book and value ~= nil then
             local ok, a, b, c, d, e, f, g, snapshot = pcall(function()
                 local trade, trial, exhibition, token, tombstones, issuances, request = Envelope.decode(book.source, book.rules)
-                if not trade then return nil end
+                if not trade or not book.consistent(exhibition, issuances) then return nil end
                 return trade, trial, exhibition, token, tombstones, issuances, request, copy(value)
             end)
             if ok then decoded, progress, ledger, storyToken, deleted, issuedRecords, request, saved = a, b, c, d, e, f, g, snapshot end
@@ -528,6 +528,7 @@ remote.OnServerInvoke = function(player, action, value, expectedVersion)
             if session.sharing then publishExhibitions() end
 			return {ok = false, state = copy(session.state), pending = copy(session.exhibitionLedger.pending.records), canCarry = canCarry(session), carryFinal = carryFinal(session), carryActive = carryActive(session), trial = publicTrial(session), message = "이 행동을 처리할 수 없어요."}
 		end
+        if not book.consistent(ledger, issuedRecords) then session.busy=false; session.error="거래 가격 이력을 확인할 수 없어요. 다시 접속해 주세요."; return {ok=false,message=session.error} end
         savedNext = book.wrap(savedNext)
         if not savedNext then session.busy=false; session.error="가격 이력을 저장할 수 없어요. 다시 접속해 주세요."; return {ok=false,message=session.error} end
         if action == "compactLossless" then
@@ -581,4 +582,27 @@ remote.OnServerInvoke = function(player, action, value, expectedVersion)
         publishExhibitions()
     end
 	return { ok = true, state = copy(nextState), message = message, storyToken = action == "start" and session.storyToken or nil, trial = publicTrial(session), pending = copy(session.exhibitionLedger.pending.records), canCarry = canCarry(session), carryFinal = carryFinal(session), carryActive = carryActive(session) }
+end
+
+local runConfirmedAction = remote.OnServerInvoke
+remote.OnServerInvoke = function(player, action, value, expectedVersion)
+    local result = runConfirmedAction(player, action, value, expectedVersion)
+    local session = sessions[player]
+    if type(result) ~= "table" or type(result.state) ~= "table" or not session or session.error
+        or not session.state or result.state.version ~= session.state.version then return result end
+    local ok, registry = pcall(PriceRegistry.versions)
+    local trustOk, trusted = pcall(PriceRegistry.trustedStoreProvenance)
+    local book = ok and trustOk and PriceSession.open(session.saved, registry, Rules, PriceFactory, trusted) or nil
+    if not book then return result end
+    local prices = {revision=result.state.version, current=book.view(result.state), pending={}}
+    if type(result.pending) == "table" then
+        for _,record in ipairs(result.pending) do
+            if type(record.id) == "string" and type(record.trade) == "table" then
+                prices.pending[record.id] = book.view(record.trade)
+            end
+        end
+    end
+    if session.busy or session.error or not session.state or result.state.version ~= session.state.version then return result end
+    result.prices=prices
+    return result
 end

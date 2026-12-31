@@ -1918,18 +1918,21 @@
           }
         },
         "ProductionBootstrap": {
-          "$path": "src/server/sprint6/ProductionBootstrap.luau"
+          "$path": "src/server/sprint6/versioned/VersionedBootstrap.luau"
         },
         "ProductAssets": {
           "$className": "Folder",
           "Lantern": {
-            "$path": "src/server/sprint6/product/Lantern.client.luau"
+            "$path": "src/server/sprint6/versioned/VersionedLantern.client.luau"
           },
           "Legacy": {
-            "$path": "src/server/sprint6/product/Legacy.client.luau"
+            "$path": "src/server/sprint6/versioned/VersionedLegacy.client.luau"
           },
           "Launcher": {
             "$path": "src/server/sprint6/product/Launcher.client.luau"
+          },
+          "PriceView": {
+            "$path": "src/server/sprint6/versioned/PriceView.luau"
           }
         },
         "PriceSession": {
