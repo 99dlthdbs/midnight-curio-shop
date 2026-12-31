@@ -57,7 +57,12 @@ if len(sys.argv) > 1:
         assert name is not None and source is not None
         if "ServerStorage" in path and "Sprint6Candidate" in path:
             if kind in ("Script", "LocalScript"):
-                assert source.startswith('local RunService = game:GetService("RunService")\nif not RunService:IsStudio() then return end\n')
+                if name.text in ("ProductionActive", "ProductionRecovery"):
+                    assert source.startswith("-- Private review candidate: the server-only policy rejects before storage.\n")
+                    assert source.index("if not Policy.allow() then return end") < source.index('game:GetService("DataStoreService")')
+                    assert source == (root / "src/server/sprint6/durable" / (name.text + ".server.luau")).read_text()
+                else:
+                    assert source.startswith('local RunService = game:GetService("RunService")\nif not RunService:IsStudio() then return end\n')
                 if kind == "Script":
                     assert props.find("bool[@name='Disabled']").text == "true"
                 private.append((kind, name.text))
@@ -69,6 +74,7 @@ if len(sys.argv) > 1:
     assert len(runnable) == 2, "unexpected runnable script in default build"
     assert sorted(private) == sorted([
         ("Script", "Active"), ("Script", "Recovery"),
+        ("Script", "ProductionActive"), ("Script", "ProductionRecovery"),
         ("LocalScript", "ThreeDayLauncher"), ("LocalScript", "Sprint6LanternTemplate"),
         ("LocalScript", "Sprint6LegacyTemplate"),
     ]), "unexpected private candidate scripts"

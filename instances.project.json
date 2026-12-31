@@ -1901,6 +1901,21 @@
           "Sprint6LegacyTemplate": {
             "$path": "src/server/sprint6/generated/Legacy.client.luau"
           }
+        },
+        "ProductionPolicy": {
+          "$path": "src/server/sprint6/ProductionPolicy.luau"
+        },
+        "ProductionActive": {
+          "$path": "src/server/sprint6/durable/ProductionActive.server.luau",
+          "$properties": {
+            "Disabled": true
+          }
+        },
+        "ProductionRecovery": {
+          "$path": "src/server/sprint6/durable/ProductionRecovery.server.luau",
+          "$properties": {
+            "Disabled": true
+          }
         }
       }
     }

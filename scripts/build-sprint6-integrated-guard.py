@@ -33,6 +33,11 @@ with tempfile.TemporaryDirectory(prefix="sprint6-integrated-guard-", dir=output.
     client.write_text('local RunService = game:GetService("RunService")\nif not RunService:IsStudio() then return end\n' + (ROOT / "src/client/CurioInstanceClient.client.luau").read_text())
     project = copy.deepcopy(json.loads((ROOT / ("default.project.json" if args.server == "active" else "instances-recovery.project.json")).read_text()))
     guard.absolute_paths(project)
+    # Durable review scripts contain real storage API calls and are never part
+    # of a Studio-only, no-DataStore fixture, even though they are disabled.
+    candidate = project["tree"]["ServerStorage"]["Sprint6Candidate"]
+    candidate.pop("ProductionActive", None)
+    candidate.pop("ProductionRecovery", None)
     project["tree"]["ServerScriptService"]["CurioServer"]["$path"] = str(server_path)
     project["tree"]["StarterPlayer"]["StarterPlayerScripts"]["CurioClient"]["$path"] = str(client)
     project_path = temporary / "review.project.json"
