@@ -1,0 +1,1 @@
+{"name":"ExtraStoriesReview","tree":{"$className":"DataModel","StarterPlayer":{"StarterPlayerScripts":{"Rules":{"$path":"../../src/shared/CurioRules.luau"},"Stories":{"$path":"Stories.luau"},"ReviewClient":{"$path":"Review.client.luau"}}}}}

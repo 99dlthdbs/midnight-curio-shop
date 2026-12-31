@@ -250,6 +250,8 @@ jobs:
           lune run tests/CurioSprint6CompassUi.test.luau
           lune run tests/CurioNextFour.test.luau
           lune run tests/CurioNextFourUi.test.luau
+          lune run tests/CurioExtraStories.test.luau
+          lune run tests/CurioExtraStoriesUi.test.luau
           lune run tests/CurioProgressEnvelope.test.luau
           lune run tests/CurioPersistentExhibition.test.luau
           lune run tests/CurioInstanceExhibition.test.luau
