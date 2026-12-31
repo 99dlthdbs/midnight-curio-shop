@@ -9,13 +9,14 @@ import xml.etree.ElementTree as ET
 
 root = Path(__file__).resolve().parent.parent
 if len(sys.argv) != 2:
-    raise SystemExit("usage: build-sprint6-review.py NEW_OUTPUT.rbxlx")
+    raise SystemExit("usage: build-sprint6-cup-review.py NEW_OUTPUT.rbxlx")
 out = Path(sys.argv[1]).resolve()
 if out.suffix != ".rbxlx" or out.exists():
     raise SystemExit("output must be a new .rbxlx file")
 with tempfile.TemporaryDirectory(dir=out.parent) as tmp:
     built = Path(tmp) / "candidate.rbxlx"
     subprocess.run(["lune", "run", "tests/CurioSprint6Cup.test.luau"], cwd=root, check=True)
+    subprocess.run(["lune", "run", "tests/CurioSprint6CupUi.test.luau"], cwd=root, check=True)
     subprocess.run(["rojo", "build", "review/sprint6-cup/review.project.json", "-o", str(built)], cwd=root, check=True)
     runnable = []
     for item in ET.parse(built).iter("Item"):

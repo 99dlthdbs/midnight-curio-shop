@@ -207,6 +207,7 @@ jobs:
           python3 scripts/test-sprint6-integrated.py "$RUNNER_TEMP/sprint6-integrated-recovery.rbxlx"
           lune run tests/CurioSprint6Candidate.test.luau
           lune run tests/CurioSprint6Cup.test.luau
+          lune run tests/CurioSprint6CupUi.test.luau
           python3 scripts/build-sprint6-cup-review.py "$RUNNER_TEMP/sprint6-cup-review.rbxlx"
           lune run tests/CurioSprint6Input.test.luau
           lune run tests/CurioSprint6FixtureServer.test.luau
