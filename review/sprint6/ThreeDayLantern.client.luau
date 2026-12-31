@@ -40,7 +40,7 @@ local function invoke(action, value)
     end
     state.found.seam, state.found.shade = trade.discovered.mark, trade.discovered.repair
     locked = false
-    status.Text = (result.message or "확인했어요.") .. " · 단계: " .. trade.phase
+    status.Text = result.message or "확인했어요."
     if trade.itemId ~= "paperLantern" then status.Text = "다음 물건은 기존 게임에서 확인해야 해요. 이 사본은 종이 등 전용이에요." end
     if result.trial and result.trial.request then
         status.Text ..= result.trial.request.done and " · 부탁 확인됨" or " · 부탁 확인 전"
@@ -51,10 +51,13 @@ end
 gui = Instance.new("ScreenGui")
 gui.Name = "Sprint6Review"
 gui.ResetOnSpawn = false
+gui.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets
 gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
 local panel = Instance.new("ScrollingFrame")
-panel.Size = UDim2.fromScale(0.9, 0.9)
-panel.Position = UDim2.fromScale(0.05, 0.05)
+-- Both ScreenGuis use the same core-safe coordinate space. Reserve the
+-- launcher's 28-pixel banner inside that space before laying out content.
+panel.Size = UDim2.new(0.9, 0, 0.9, -28)
+panel.Position = UDim2.new(0.05, 0, 0.05, 28)
 panel.AutomaticCanvasSize = Enum.AutomaticSize.Y
 panel.CanvasSize = UDim2.new()
 panel.ScrollBarThickness = 6
@@ -63,6 +66,7 @@ panel.Parent = gui
 local layout = Instance.new("UIListLayout")
 layout.Padding = UDim.new(0, 4)
 layout.SortOrder = Enum.SortOrder.LayoutOrder
+layout.HorizontalAlignment = Enum.HorizontalAlignment.Center
 layout.Parent = panel
 local nextOrder = 0
 local function place(node)
@@ -72,7 +76,7 @@ local function place(node)
 end
 local function label(text, height)
     local x = Instance.new("TextLabel")
-    x.Size = UDim2.new(1, 0, 0, height)
+    x.Size = UDim2.new(1, -16, 0, height)
     x.Text = text
     x.TextWrapped = true
     x.TextScaled = true
@@ -83,7 +87,7 @@ local function label(text, height)
 end
 local function button(text, callback)
     local x = Instance.new("TextButton")
-    x.Size = UDim2.new(1, 0, 0, 44)
+    x.Size = UDim2.new(1, -16, 0, 44)
     x.Text = text
     x.TextScaled = true
     x.TextWrapped = true
@@ -91,13 +95,18 @@ local function button(text, callback)
     x.Activated:Connect(callback)
     return x
 end
-label("Studio 검토 전용 · 가격은 합성 시험값", 28)
 label("손님: 빛이 고르게 나오는지 살펴봐 줄래요?", 32)
-status = label("종이 등에서 살펴볼 곳을 골라 주세요.", 36)
+status = label("종이 등에서 살펴볼 곳을 골라 주세요.", 56)
+local function constrainStatus(target)
+    local limit = Instance.new("UITextSizeConstraint")
+    limit.MaxTextSize = 18
+    limit.Parent = target
+end
+constrainStatus(status)
 label("종이 등을 돌리고 보이는 이음새와 불빛을 눌러 보세요.", 32)
 local preview = Instance.new("ViewportFrame")
 local function fitPreview()
-    preview.Size = UDim2.new(1, 0, 0, math.clamp(panel.AbsoluteSize.Y - 150, 56, 230))
+    preview.Size = UDim2.new(1, -16, 0, math.clamp(panel.AbsoluteSize.Y - 138, 40, 230))
 end
 preview.BackgroundColor3 = Color3.fromRGB(35, 30, 35)
 preview.Ambient = Color3.fromRGB(180, 180, 180)
@@ -147,7 +156,8 @@ two = button("", function()
 end)
 button("질문 닫기", function() Candidate.cancel(state); status.Text = "질문을 닫았어요."; refresh() end)
 button("손님 맞기", function() invoke("start") end)
-actionStatus = label("단서를 찾은 뒤 손님에게 알려줄 수 있어요.", 40)
+actionStatus = label("단서를 찾은 뒤 손님에게 알려줄 수 있어요.", 72)
+constrainStatus(actionStatus)
 markDisclosure = button("이음새 공개하기", function() invoke("disclose", "mark") end)
 shadeDisclosure = button("불빛 공개하기", function() invoke("disclose", "repair") end)
 button("가격 정하기", function() invoke("negotiate") end)

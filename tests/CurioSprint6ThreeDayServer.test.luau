@@ -162,6 +162,7 @@ local function startClient(id, loseNext)
   if loseNext and action=="next" then loseNext=false error("simulated lost response") end
   return result
  end}
+ env.constrainStatus=function() end
  env.label=function(text) return {Text=text} end
  env.button=function(name,fn) local button={fn=fn,Text=name} buttons[name]=button return button end
  local invoke,one,two=luau.load(client:sub(begin,finish-1).."\n"..client:sub(buttonsBegin,buttonsEnd-1).."\nreturn invoke,one,two",{environment=env})()
@@ -192,6 +193,8 @@ assert(legacy:find('entry.item == "paperLantern" and "종이 등"',1,true))
 assert(legacy:find('entry.itemId == "paperLantern" and "종이 등"',1,true))
 assert(legacy:find('entry.item == "musicBox" and musicModel or nil',1,true),"no legacy model for paper lantern")
 local launch=fs.readFile(assert(process.args[4])) assert(luau.load(launch))
+assert(launch:find('gui.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets',1,true))
+assert(launch:find('banner.Size = UDim2.new(1, 0, 0, 28)',1,true))
 local routeStart=assert(launch:find('local busy, legacyLoaded, lanternLoaded',1,true))
 local routeEnd=assert(launch:find('retry.Activated:Connect(route)',routeStart,true))
 local current="paperLantern" local launches={} local fail=false
