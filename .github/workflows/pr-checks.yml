@@ -172,6 +172,8 @@ jobs:
       - name: Test trade, persistence, recovery and layout
         run: |
           lune run tests/CurioRules.test.luau
+          lune run tests/CurioExtraStories.test.luau
+          lune run tests/CurioExtraStoriesUi.test.luau
           lune run tests/CurioProgressEnvelope.test.luau
           lune run tests/CurioPersistentExhibition.test.luau
           lune run tests/CurioInstanceExhibition.test.luau
