@@ -56,10 +56,15 @@ if len(sys.argv) > 1:
         source = next((p.text or "" for p in props if p.get("name") == "Source"), None)
         assert name is not None and source is not None
         if "ServerStorage" in path and "Sprint6Candidate" in path:
+            if kind == "ModuleScript" and name.text in ("ProductionPolicy", "ProductionBootstrap"):
+                assert source == (root / "src/server/sprint6" / (name.text + ".luau")).read_text()
             if kind in ("Script", "LocalScript"):
-                if name.text in ("ProductionActive", "ProductionRecovery"):
+                if "ProductAssets" in path:
+                    assert kind == "LocalScript" and name.text in ("Lantern", "Legacy", "Launcher")
+                    assert source == (root / "src/server/sprint6/product" / (name.text + ".client.luau")).read_text()
+                elif name.text in ("ProductionActive", "ProductionRecovery"):
                     assert source.startswith("-- Private review candidate: the server-only policy rejects before storage.\n")
-                    assert source.index("if not Policy.allow() then return end") < source.index('game:GetService("DataStoreService")')
+                    assert source.index("if not Policy.allow() or not Policy.priceVersionReady() or not Policy.writerExclusionReady() then return end") < source.index('game:GetService("DataStoreService")')
                     assert source == (root / "src/server/sprint6/durable" / (name.text + ".server.luau")).read_text()
                 else:
                     assert source.startswith('local RunService = game:GetService("RunService")\nif not RunService:IsStudio() then return end\n')
@@ -75,6 +80,7 @@ if len(sys.argv) > 1:
     assert sorted(private) == sorted([
         ("Script", "Active"), ("Script", "Recovery"),
         ("Script", "ProductionActive"), ("Script", "ProductionRecovery"),
+        ("LocalScript", "Lantern"), ("LocalScript", "Legacy"), ("LocalScript", "Launcher"),
         ("LocalScript", "ThreeDayLauncher"), ("LocalScript", "Sprint6LanternTemplate"),
         ("LocalScript", "Sprint6LegacyTemplate"),
     ]), "unexpected private candidate scripts"

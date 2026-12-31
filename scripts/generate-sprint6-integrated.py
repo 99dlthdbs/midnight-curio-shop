@@ -10,6 +10,13 @@ ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "src/server/sprint6/generated"
 
 
+def strip_bootstrap_gates(source):
+    start = source.index("-- Separate product candidate remains closed")
+    studio = source.index("-- Server-only review gate.", start)
+    end = source.index("\nend\n", studio) + len("\nend\n")
+    return source[:start] + source[end:]
+
+
 def generate(destination):
     destination.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="sprint6-source-") as directory:
@@ -32,7 +39,8 @@ def generate(destination):
             source = source.replace('game:GetService("ReplicatedStorage"):WaitForChild(', 'game:GetService("ReplicatedStorage"):WaitForChild("Sprint6Modules"):WaitForChild(')
             (destination / (name + ".luau")).write_text(source)
         for mode in ("Active", "Recovery"):
-            source = namespace["server_source"]((temporary / ("CurioInstance" + mode + ".server.luau")).read_text())
+            source = strip_bootstrap_gates((temporary / ("CurioInstance" + mode + ".server.luau")).read_text())
+            source = namespace["server_source"](source)
             for name in ("CurioPendingRules", "ReviewEnvelope", "CurioPendingActions", "CurioRecoveryProgress"):
                 source = source.replace('ReplicatedStorage:WaitForChild("' + name + '")', 'ReplicatedStorage:WaitForChild("Sprint6Modules"):WaitForChild("' + name + '")')
             (destination / (mode + ".server.luau")).write_text(source)

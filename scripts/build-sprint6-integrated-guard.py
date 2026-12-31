@@ -38,6 +38,7 @@ with tempfile.TemporaryDirectory(prefix="sprint6-integrated-guard-", dir=output.
     candidate = project["tree"]["ServerStorage"]["Sprint6Candidate"]
     candidate.pop("ProductionActive", None)
     candidate.pop("ProductionRecovery", None)
+    candidate.pop("ProductAssets", None)
     project["tree"]["ServerScriptService"]["CurioServer"]["$path"] = str(server_path)
     project["tree"]["StarterPlayer"]["StarterPlayerScripts"]["CurioClient"]["$path"] = str(client)
     project_path = temporary / "review.project.json"

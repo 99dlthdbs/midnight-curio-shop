@@ -1,6 +1,6 @@
 -- Private review candidate: the server-only policy rejects before storage.
 local Policy = require(game:GetService("ServerStorage"):WaitForChild("Sprint6Candidate"):WaitForChild("ProductionPolicy"))
-if not Policy.allow() then return end
+if not Policy.allow() or not Policy.priceVersionReady() or not Policy.writerExclusionReady() then return end
 local DataStoreService = game:GetService("DataStoreService")
 local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
@@ -10,13 +10,6 @@ local RunService = game:GetService("RunService")
 local Rules = require(ReplicatedStorage:WaitForChild("Sprint6Modules"):WaitForChild("CurioPendingRules"))
 local Envelope = require(ReplicatedStorage:WaitForChild("Sprint6Modules"):WaitForChild("ReviewEnvelope"))
 local PendingActions = require(ReplicatedStorage:WaitForChild("Sprint6Modules"):WaitForChild("CurioPendingActions"))
--- Server-only review gate. Enabling this constant alone can never enable
--- the candidate outside Studio; published servers keep the existing path.
-local SPRINT6_STUDIO_PREVIEW = false
-if SPRINT6_STUDIO_PREVIEW and RunService:IsStudio() then
-    require(game:GetService("ServerStorage"):WaitForChild("Sprint6Candidate"):WaitForChild("Bootstrap")).start("recovery")
-    return
-end
 local RecoveryProgress = require(ReplicatedStorage:WaitForChild("Sprint6Modules"):WaitForChild("CurioRecoveryProgress"))
 local store
 if not RunService:IsStudio() then

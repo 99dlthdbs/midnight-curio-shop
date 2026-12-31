@@ -7,6 +7,15 @@ local RunService = game:GetService("RunService")
 local Rules = require(ReplicatedStorage:WaitForChild("CurioPendingRules"))
 local Envelope = require(ReplicatedStorage:WaitForChild("CurioIssuedEnvelope"))
 local PendingActions = require(ReplicatedStorage:WaitForChild("CurioPendingActions"))
+-- Separate product candidate remains closed until policy and price-version
+-- contracts are explicitly implemented and approved on the server.
+local SPRINT6_PRODUCT_CANDIDATE = false
+if SPRINT6_PRODUCT_CANDIDATE then
+    local root = game:GetService("ServerStorage"):WaitForChild("Sprint6Candidate")
+    assert(require(root:WaitForChild("ProductionPolicy")).allow(), "Sprint 6 release is not approved")
+    require(root:WaitForChild("ProductionBootstrap")).start("active")
+    return
+end
 -- Server-only review gate. Enabling this constant alone can never enable
 -- the candidate outside Studio; published servers keep the existing path.
 local SPRINT6_STUDIO_PREVIEW = false

@@ -7,13 +7,6 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Rules = require(ReplicatedStorage:WaitForChild("Sprint6Modules"):WaitForChild("CurioPendingRules"))
 local Envelope = require(ReplicatedStorage:WaitForChild("Sprint6Modules"):WaitForChild("ReviewEnvelope"))
 local PendingActions = require(ReplicatedStorage:WaitForChild("Sprint6Modules"):WaitForChild("CurioPendingActions"))
--- Server-only review gate. Enabling this constant alone can never enable
--- the candidate outside Studio; published servers keep the existing path.
-local SPRINT6_STUDIO_PREVIEW = false
-if SPRINT6_STUDIO_PREVIEW and RunService:IsStudio() then
-    require(game:GetService("ServerStorage"):WaitForChild("Sprint6Candidate"):WaitForChild("Bootstrap")).start("recovery")
-    return
-end
 local RecoveryProgress = require(ReplicatedStorage:WaitForChild("Sprint6Modules"):WaitForChild("CurioRecoveryProgress"))
 local remote = Instance.new("RemoteFunction")
 remote.Name = "CurioAction"

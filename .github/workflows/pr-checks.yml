@@ -174,6 +174,9 @@ jobs:
           lune run tests/CurioRules.test.luau
           python3 scripts/generate-sprint6-integrated.py --check
           python3 scripts/generate-sprint6-durable.py --check
+          python3 scripts/generate-sprint6-product.py --check
+          lune run tests/CurioSprint6ProductGate.test.luau
+          lune run tests/CurioSprint6ProductConnection.test.luau
           lune run tests/CurioSprint6DurableAdapter.test.luau
           lune run tests/CurioSprint6DefaultGate.test.luau
           lune run tests/CurioSprint6NoExposure.test.luau
