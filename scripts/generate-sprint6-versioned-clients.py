@@ -53,19 +53,19 @@ local pendingRecords = {}
 local trade, pending, locked, handedOff = nil, false, false, false'''
  s=once(s,a,b)
  s=once(s,'    trade = result.state\n','    trade = result.state\n    confirmedCurrent, confirmedPending = PriceView.read(result)\n    pendingRecords = type(result.pending)=="table" and result.pending or {}\n')
- s=once(s,'local prompt = label("", 36)','local priceStatus = label("가격 확인 안 됨", 72)\nlocal pendingPriceText = label("", 0)\npendingPriceText.TextScaled = false\npendingPriceText.TextSize = 16\npendingPriceText.AutomaticSize = Enum.AutomaticSize.Y\nlocal prompt = label("", 36)')
+ s=once(s,'local prompt = label("", 36)','local priceStatus = label("가격 확인 안 됨", 0)\npriceStatus.TextScaled = false\npriceStatus.TextSize = 16\npriceStatus.AutomaticSize = Enum.AutomaticSize.Y\nlocal pendingPriceText = label("", 0)\npendingPriceText.TextScaled = false\npendingPriceText.TextSize = 16\npendingPriceText.AutomaticSize = Enum.AutomaticSize.Y\nlocal function fitPriceWidth()\n    local fraction = panel.AbsoluteSize.X < 400 and 0.40 or 0.55\n    priceStatus.Size = UDim2.new(fraction, 0, 0, 0)\n    pendingPriceText.Size = UDim2.new(fraction, 0, 0, 0)\nend\npanel:GetPropertyChangedSignal("AbsoluteSize"):Connect(fitPriceWidth)\nfitPriceWidth()\nlocal prompt = label("", 36)')
  s=once(s,'local one, two\nrefresh = function()','local one, two, lowOffer, fullOffer, generalSale, collectorSale, counterAccept\nrefresh = function()')
  a='''refresh = function()
     local clue = state.open'''
  b='''refresh = function()
     local price = confirmedCurrent
-    priceStatus.Text = price and ("희망 "..price.expected.."코인 · 일반 "..price.general.." · 수집가 "..price.collector) or "가격 확인 안 됨"
+    priceStatus.Text = price and ("희망 "..price.expected.."코인\\n일반 "..price.general.."코인\\n수집가 "..price.collector.."코인") or "가격 확인 안 됨"
     local pendingLines={}
     for _,record in ipairs(pendingRecords) do
         local old=confirmedPending[record.id]
         local item=type(record.trade)=="table" and record.trade.itemId
         local itemName=item=="paperLantern" and "종이 등" or item=="pocketWatch" and "회중시계" or item=="musicBox" and "오르골" or "종류 확인 안 됨"
-        table.insert(pendingLines,old and (itemName.." · 일반 "..old.general.." · 수집가 "..old.collector) or (itemName.." · 가격 확인 안 됨"))
+        table.insert(pendingLines,old and (itemName.."\\n일반 "..old.general.."코인\\n수집가 "..old.collector.."코인") or (itemName.."\\n가격 확인 안 됨"))
     end
     pendingPriceText.Text=table.concat(pendingLines,"\\n")
     if lowOffer and fullOffer and generalSale and collectorSale and counterAccept then

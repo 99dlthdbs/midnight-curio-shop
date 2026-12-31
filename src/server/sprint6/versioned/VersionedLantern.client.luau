@@ -126,22 +126,32 @@ camera.FieldOfView = 50
 camera.CFrame = CFrame.lookAt(Vector3.new(0, 0, 7), Vector3.zero)
 camera.Parent = preview
 preview.CurrentCamera = camera
-local priceStatus = label("가격 확인 안 됨", 72)
+local priceStatus = label("가격 확인 안 됨", 0)
+priceStatus.TextScaled = false
+priceStatus.TextSize = 16
+priceStatus.AutomaticSize = Enum.AutomaticSize.Y
 local pendingPriceText = label("", 0)
 pendingPriceText.TextScaled = false
 pendingPriceText.TextSize = 16
 pendingPriceText.AutomaticSize = Enum.AutomaticSize.Y
+local function fitPriceWidth()
+    local fraction = panel.AbsoluteSize.X < 400 and 0.40 or 0.55
+    priceStatus.Size = UDim2.new(fraction, 0, 0, 0)
+    pendingPriceText.Size = UDim2.new(fraction, 0, 0, 0)
+end
+panel:GetPropertyChangedSignal("AbsoluteSize"):Connect(fitPriceWidth)
+fitPriceWidth()
 local prompt = label("", 36)
 local one, two, lowOffer, fullOffer, generalSale, collectorSale, counterAccept
 refresh = function()
     local price = confirmedCurrent
-    priceStatus.Text = price and ("희망 "..price.expected.."코인 · 일반 "..price.general.." · 수집가 "..price.collector) or "가격 확인 안 됨"
+    priceStatus.Text = price and ("희망 "..price.expected.."코인\n일반 "..price.general.."코인\n수집가 "..price.collector.."코인") or "가격 확인 안 됨"
     local pendingLines={}
     for _,record in ipairs(pendingRecords) do
         local old=confirmedPending[record.id]
         local item=type(record.trade)=="table" and record.trade.itemId
         local itemName=item=="paperLantern" and "종이 등" or item=="pocketWatch" and "회중시계" or item=="musicBox" and "오르골" or "종류 확인 안 됨"
-        table.insert(pendingLines,old and (itemName.." · 일반 "..old.general.." · 수집가 "..old.collector) or (itemName.." · 가격 확인 안 됨"))
+        table.insert(pendingLines,old and (itemName.."\n일반 "..old.general.."코인\n수집가 "..old.collector.."코인") or (itemName.."\n가격 확인 안 됨"))
     end
     pendingPriceText.Text=table.concat(pendingLines,"\n")
     if lowOffer and fullOffer and generalSale and collectorSale and counterAccept then
