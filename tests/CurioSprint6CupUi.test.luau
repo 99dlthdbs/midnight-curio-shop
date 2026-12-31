@@ -44,11 +44,11 @@ for _,x in instances do
     if x.ClassName == "TextLabel" or x.ClassName == "TextButton" then table.insert(controls,x) end
 end
 assert(layout.SortOrder == "LayoutOrder")
-assert(panel.Parent == root and panel.Position.xo == 144 and panel.Size.xo == 389)
+assert(panel.Parent == root and panel.Position.xo == 338 and panel.Size.xo == 243)
 root.AbsoluteSize={X=1280,Y=720} root.resized()
 assert(panel.Position.xo == 64 and panel.Size.xo == 1152)
 root.AbsoluteSize={X=565,Y=280} root.resized()
-assert(panel.Position.xo == 144 and panel.Size.xo == 277)
+assert(panel.Position.xo == 282 and panel.Size.xo == 187)
 root.AbsoluteSize={X=320,Y=280} root.resized()
 assert(panel.Position.xo == 72 and panel.Size.xo == 176)
 for i,x in controls do assert(x.LayoutOrder == i) end
@@ -69,7 +69,7 @@ for _,size in {{320,280},{565,280},{677,280},{677,338},{1280,720}} do
     assert(panel.Position.xo >= 0 and panel.Size.xo > 0 and panel.Position.xo + panel.Size.xo <= size[1])
     if size[1] == 677 and size[2] == 280 then
         -- Synthetic side reservations only; actual overlay bounds were not recorded.
-        assert(panel.Position.xo >= 144 and panel.Position.xo + panel.Size.xo <= 533)
+        assert(panel.Position.xo >= 338 and panel.Position.xo + panel.Size.xo <= 581)
     end
     panel.AbsolutePosition={Y=size[2]*0.05} panel.AbsoluteSize={Y=size[2]*0.9} panel.CanvasPosition={X=0,Y=0}
     local y=0

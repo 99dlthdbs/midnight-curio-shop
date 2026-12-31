@@ -1,0 +1,185 @@
+local RunService = game:GetService("RunService")
+if not RunService:IsStudio() then return end
+local Players = game:GetService("Players")
+local Candidate = require(script.Parent:WaitForChild("Candidate"))
+local PreviewDrag = require(script.Parent:WaitForChild("PreviewDrag"))
+local CupLayout = require(script.Parent:WaitForChild("CupLayout"))
+local UserInputService = game:GetService("UserInputService")
+local GuiService = game:GetService("GuiService")
+local state = Candidate.new()
+local gui = Instance.new("ScreenGui")
+gui.Name = "Cup3DReview"
+gui.ResetOnSpawn = false
+gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
+local root = Instance.new("Frame")
+root.Size = UDim2.fromScale(1, 1)
+root.BackgroundTransparency = 1
+root.Parent = gui
+local panel = Instance.new("ScrollingFrame")
+panel.AutomaticCanvasSize = Enum.AutomaticSize.Y
+panel.CanvasSize = UDim2.new()
+panel.ScrollBarThickness = 6
+panel.BackgroundColor3 = Color3.fromRGB(43, 34, 36)
+panel.Parent = root
+local function updatePanelLayout()
+    local left, width = CupLayout.panel(root.AbsoluteSize.X, root.AbsoluteSize.Y)
+    panel.Size = UDim2.new(0, width, 0.9, 0)
+    panel.Position = UDim2.new(0, left, 0.05, 0)
+end
+root:GetPropertyChangedSignal("AbsoluteSize"):Connect(updatePanelLayout)
+updatePanelLayout()
+local layout = Instance.new("UIListLayout")
+layout.Padding = UDim.new(0, 4)
+layout.SortOrder = Enum.SortOrder.LayoutOrder
+layout.Parent = panel
+local order = 0
+local function place(node)
+    order += 1
+    node.LayoutOrder = order
+    node.Parent = panel
+end
+local function label(text, height)
+    local x = Instance.new("TextLabel")
+    x.Size = UDim2.new(1, 0, 0, height)
+    x.Text = text
+    x.TextWrapped = true
+    x.TextScaled = true
+    x.TextColor3 = Color3.fromRGB(255, 245, 222)
+    x.BackgroundTransparency = 1
+    place(x)
+    return x
+end
+local function button(text, callback)
+    local x = Instance.new("TextButton")
+    x.Size = UDim2.new(1, 0, 0, 44)
+    x.Text = text
+    x.TextScaled = true
+    x.TextWrapped = true
+    place(x)
+    x.Activated:Connect(callback)
+    return x
+end
+label("기획 검토 전 3D 후보 · 금 간 찻잔", 40)
+label("손님: 친구와 함께 쓰던 잔이에요. 물이 새는지 살펴봐 주세요.", 56)
+local status = label("붓기 전: 빈 잔과 마른 받침을 살펴보세요.", 48)
+local function show(target, message)
+    target.Text = message
+    task.defer(function()
+        local top = target.AbsolutePosition.Y - panel.AbsolutePosition.Y + panel.CanvasPosition.Y
+        local bottom = top + target.AbsoluteSize.Y
+        local maxScroll = math.max(0, panel.AbsoluteCanvasSize.Y - panel.AbsoluteSize.Y)
+        local nextY = math.clamp(bottom - panel.AbsoluteSize.Y + 8, 0, maxScroll)
+        if top < panel.CanvasPosition.Y then nextY = math.clamp(top, 0, maxScroll) end
+        panel.CanvasPosition = Vector2.new(panel.CanvasPosition.X, nextY)
+    end)
+end
+label("잔을 돌리고 보이는 금과 물 표식을 선택해 보세요.", 44)
+local preview = Instance.new("ViewportFrame")
+preview.Size = UDim2.new(1, 0, 0, 230)
+preview.BackgroundColor3 = Color3.fromRGB(35, 30, 35)
+preview.Ambient = Color3.fromRGB(180, 180, 180)
+preview.LightColor = Color3.fromRGB(255, 240, 205)
+place(preview)
+local world = Instance.new("WorldModel")
+world.Parent = preview
+local model = Instance.new("Model")
+model.Parent = world
+local function part(name, size, position, color, material)
+    local x = Instance.new("Part")
+    x.Name, x.Anchored, x.Size, x.CFrame = name, true, size, CFrame.new(position)
+    x.Color, x.Material, x.Parent = color, material, model
+    return x
+end
+local body = part("Cup", Vector3.new(2.8, 2, 1.8), Vector3.zero, Color3.fromRGB(237, 225, 201), Enum.Material.SmoothPlastic)
+local seam = part("Crack", Vector3.new(0.15, 1.0, 0.12), Vector3.new(-0.65, 0.1, 0.96), Color3.fromRGB(85, 65, 55), Enum.Material.SmoothPlastic)
+local light = part("WaterMark", Vector3.new(0.5, 0.5, 0.12), Vector3.new(0.65, 0, 0.96), Color3.fromRGB(100, 180, 220), Enum.Material.SmoothPlastic)
+light.Shape = Enum.PartType.Ball
+light.Transparency = 0.65
+part("Rim", Vector3.new(3, 0.18, 2), Vector3.new(0, 1.08, 0), Color3.fromRGB(220, 205, 178), Enum.Material.SmoothPlastic)
+part("Saucer", Vector3.new(3.6, 0.18, 2.6), Vector3.new(0, -1.12, 0), Color3.fromRGB(220, 205, 178), Enum.Material.SmoothPlastic)
+part("Handle", Vector3.new(0.4, 1.1, 0.3), Vector3.new(1.6, 0, 0), Color3.fromRGB(220, 205, 178), Enum.Material.SmoothPlastic)
+local camera = Instance.new("Camera")
+camera.FieldOfView = 50
+camera.CFrame = CFrame.lookAt(Vector3.new(0, 0, 7), Vector3.zero)
+camera.Parent = preview
+preview.CurrentCamera = camera
+local prompt = label("", 36)
+local one, two
+local function refresh()
+    local clue = state.open
+    local found = clue and state.found[clue]
+    prompt.Text = found and (clue == "seam" and "다시 보기: 잔에 금이 보여요." or "다시 보기: 관찰 중 물은 새지 않았어요.") or (clue == "seam" and "잔에 금이 보이나요?" or clue == "shade" and "관찰 중 물이 새나요?" or "살펴볼 곳을 고르세요.")
+    one.Visible, two.Visible = clue ~= nil and not found, clue ~= nil and not found
+    if clue then
+        one.Text = clue == "seam" and "금이 보여요" or "새지 않아요"
+        two.Text = clue == "seam" and "금이 없어요" or "새요"
+    end
+end
+-- Alternative buttons remain available for keyboard users.
+button("물을 부어 비교하기", function() light.Transparency = 0; show(status, Candidate.pour(state)) end)
+button("금 살펴보기", function() Candidate.open(state, "seam"); refresh() end)
+button("물 살펴보기", function() if not Candidate.open(state, "shade") then show(status, "먼저 물을 부어 주세요.") end; refresh() end)
+one = button("", function() local _, message = Candidate.answer(state, one.Text); show(status, message); refresh() end)
+two = button("", function() local _, message = Candidate.answer(state, two.Text); show(status, message); refresh() end)
+button("질문 닫기", function() Candidate.cancel(state); show(status, "질문을 닫았어요."); refresh() end)
+button("함께한 시간을 간직해요", function() show(status, Candidate.respond(state, "remember")) end)
+button("다른 쓰임을 천천히 생각해요", function() show(status, Candidate.respond(state, "use")) end)
+refresh()
+
+local drag = PreviewDrag.new()
+local pointer, oldScroll
+local function position(input)
+    local inset = GuiService:GetGuiInset()
+    return Vector2.new(input.Position.X-inset.X, input.Position.Y-inset.Y)
+end
+local function stopDrag()
+    drag:cancel()
+    pointer = nil
+    if oldScroll ~= nil then panel.ScrollingEnabled = oldScroll; oldScroll = nil end
+end
+local function inside(p)
+    local a, z, c, d = preview.AbsolutePosition, preview.AbsoluteSize, panel.AbsolutePosition, panel.AbsoluteSize
+    return p.X >= a.X and p.X < a.X + z.X and p.Y >= a.Y and p.Y < a.Y + z.Y
+        and p.X >= c.X and p.X < c.X + d.X and p.Y >= c.Y and p.Y < c.Y + d.Y
+end
+local function selectAt(p)
+    if state.open then return end
+    local a, c, d = preview.AbsolutePosition, panel.AbsolutePosition, panel.AbsoluteSize
+    local clip = {left=c.X-a.X, top=c.Y-a.Y, right=c.X-a.X+d.X, bottom=c.Y-a.Y+d.Y}
+    local function hit(target)
+        return PreviewDrag.contains(camera, preview.AbsoluteSize, world, target, body, -target.CFrame.LookVector, p.X-a.X, p.Y-a.Y, clip)
+    end
+    local s, l = hit(seam), hit(light)
+    if s == l then return end
+    if not Candidate.open(state, s and "seam" or "shade") then show(status, "먼저 물을 부어 주세요.") end
+    refresh()
+end
+preview.InputBegan:Connect(function(input)
+    local p = position(input)
+    if state.open or not inside(p) then return end
+    if input.UserInputType ~= Enum.UserInputType.MouseButton1 and input.UserInputType ~= Enum.UserInputType.Touch then return end
+    if not drag:begin(input, p.X, p.Y) then return end
+    pointer, oldScroll = input, panel.ScrollingEnabled
+    panel.ScrollingEnabled = false
+end)
+UserInputService.InputChanged:Connect(function(input)
+    if not pointer then return end
+    local mouse = pointer.UserInputType == Enum.UserInputType.MouseButton1
+    if input ~= pointer and not (mouse and input.UserInputType == Enum.UserInputType.MouseMovement) then return end
+    if input.UserInputState == Enum.UserInputState.Cancel or state.open then stopDrag(); return end
+    local p = position(input)
+    local dx, dy = drag:move(pointer, p.X, p.Y)
+    if not dx then stopDrag(); return end
+    local pivot = model:GetPivot()
+    local rotation = CFrame.fromAxisAngle(camera.CFrame.UpVector, math.rad(dx * 0.5)) * CFrame.fromAxisAngle(camera.CFrame.RightVector, math.rad(dy * 0.5))
+    model:PivotTo(CFrame.new(pivot.Position) * rotation * (pivot - pivot.Position))
+end)
+UserInputService.InputEnded:Connect(function(input)
+    if input ~= pointer then return end
+    local p = position(input)
+    local tapped = not drag.moved and (p.X-drag.startX)^2 + (p.Y-drag.startY)^2 <= 8^2
+        and input.UserInputState ~= Enum.UserInputState.Cancel and inside(p)
+    stopDrag()
+    if tapped then selectAt(p) end
+end)
+UserInputService.WindowFocusReleased:Connect(stopDrag)
