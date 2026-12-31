@@ -1,0 +1,375 @@
+local Players = game:GetService("Players")
+local Candidate = require(script.Parent:WaitForChild("CupCandidate"))
+local PreviewDrag = require(script.Parent:WaitForChild("PreviewDrag"))
+local CupLayout = require(script.Parent:WaitForChild("CupLayout"))
+local PriceView = require(script.Parent:WaitForChild("Sprint6PriceView"))
+local PendingSelection = require(script.Parent:WaitForChild("CupPendingSelection"))
+local UserInputService = game:GetService("UserInputService")
+local GuiService = game:GetService("GuiService")
+local state = Candidate.new()
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local CupModel = require(ReplicatedStorage:WaitForChild("CupModel"))
+local remote = ReplicatedStorage:WaitForChild("CurioAction")
+local exhibition = ReplicatedStorage:WaitForChild("CurioExhibition")
+local handoff = script.Parent:WaitForChild("Sprint6Handoff")
+local trade, pendingRecords, pending, locked, handedOff = nil, {}, false, false, false
+local confirmedCurrent, confirmedPending = nil, {}
+local status, gui, refresh, refreshPending
+local selectedPendingId
+local function invoke(action, value)
+    if handedOff or pending or (locked and action ~= "get") or (action ~= "get" and not trade) then return false end
+    if (action == "offer" or action == "counterAccept" or action == "sell") and not confirmedCurrent then return false end
+    if (action == "pendingSellGeneral" or action == "pendingSellCollector") and not confirmedPending[value] then return false end
+    pending = true
+    local ok, result = pcall(function() return remote:InvokeServer(action, value, trade and trade.version or nil) end)
+    pending = false
+    if not ok or type(result) ~= "table" or type(result.state) ~= "table" then
+        locked, confirmedCurrent, confirmedPending = true, nil, {}
+        if status then status.Text = "결과를 확인하지 못했어요. 현재 상태를 다시 확인해 주세요." end
+        if refresh then refresh() end
+        return false
+    end
+    trade, pendingRecords, locked = result.state, type(result.pending)=="table" and result.pending or {}, false
+    confirmedCurrent, confirmedPending = PriceView.read(result)
+    if trade.itemId ~= "teaCup" then
+        if result.ok then
+            handedOff = true
+            if gui then gui:Destroy() end
+            handoff:Fire(script)
+        else
+            locked = true
+            if status then status.Text = "현재 물건을 다시 확인해 주세요." end
+        end
+        return false
+    end
+    state.water = trade.cupWater == true
+    if result.ok and (action == "next" or action == "restart") then Candidate.cancel(state) end
+    if type(trade.discovered) == "table" then
+        state.found.seam = trade.discovered.mark == true
+        state.found.shade = trade.discovered.repair == true
+    end
+    if status then status.Text = result.message or "확인했어요." end
+    if refresh then refresh() end
+    return result.ok == true
+end
+gui = Instance.new("ScreenGui")
+gui.Name = "Cup3DReview"
+gui.ResetOnSpawn = false
+gui.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets
+gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
+local root = Instance.new("Frame")
+root.Size = UDim2.fromScale(1, 1)
+root.BackgroundTransparency = 1
+root.Parent = gui
+local panel = Instance.new("ScrollingFrame")
+panel.AutomaticCanvasSize = Enum.AutomaticSize.Y
+panel.CanvasSize = UDim2.new()
+panel.ScrollBarThickness = 6
+panel.BackgroundColor3 = Color3.fromRGB(43, 34, 36)
+panel.Parent = root
+local function updatePanelLayout()
+    local left, width = CupLayout.panel(root.AbsoluteSize.X, root.AbsoluteSize.Y)
+    panel.Size = UDim2.new(0, width, 0.9, -28)
+    panel.Position = UDim2.new(0, left, 0.05, 28)
+end
+root:GetPropertyChangedSignal("AbsoluteSize"):Connect(updatePanelLayout)
+updatePanelLayout()
+local layout = Instance.new("UIListLayout")
+layout.Padding = UDim.new(0, 4)
+layout.SortOrder = Enum.SortOrder.LayoutOrder
+layout.Parent = panel
+local order = 0
+local function place(node)
+    order += 1
+    node.LayoutOrder = order
+    node.Parent = panel
+end
+local function label(text, height)
+    local x = Instance.new("TextLabel")
+    x.Size = UDim2.new(1, 0, 0, height)
+    x.Text = text
+    x.TextWrapped = true
+    x.TextScaled = true
+    x.TextColor3 = Color3.fromRGB(255, 245, 222)
+    x.BackgroundTransparency = 1
+    place(x)
+    return x
+end
+local function button(text, callback)
+    local x = Instance.new("TextButton")
+    x.Size = UDim2.new(1, 0, 0, 44)
+    x.Text = text
+    x.TextScaled = true
+    x.TextWrapped = true
+    place(x)
+    x.Activated:Connect(callback)
+    return x
+end
+label("기획 검토 전 3D 후보 · 금 간 찻잔", 40)
+label("손님: 친구와 함께 쓰던 잔이에요. 물이 새는지 살펴봐 주세요.", 56)
+status = label("진행을 확인하고 있어요.", 58)
+local priceStatus = label("가격 확인 안 됨", 60)
+local function show(target, message)
+    if handedOff or not target.Parent then return end
+    target.Text = message
+    task.defer(function()
+        if handedOff or not target.Parent then return end
+        local top = target.AbsolutePosition.Y - panel.AbsolutePosition.Y + panel.CanvasPosition.Y
+        local bottom = top + target.AbsoluteSize.Y
+        local maxScroll = math.max(0, panel.AbsoluteCanvasSize.Y - panel.AbsoluteSize.Y)
+        local nextY = math.clamp(bottom - panel.AbsoluteSize.Y + 8, 0, maxScroll)
+        if top < panel.CanvasPosition.Y then nextY = math.clamp(top, 0, maxScroll) end
+        panel.CanvasPosition = Vector2.new(panel.CanvasPosition.X, nextY)
+    end)
+end
+label("잔을 돌리고 보이는 금과 물 표식을 선택해 보세요.", 44)
+local preview = Instance.new("ViewportFrame")
+preview.Size = UDim2.new(1, 0, 0, 230)
+preview.BackgroundColor3 = Color3.fromRGB(35, 30, 35)
+preview.Ambient = Color3.fromRGB(180, 180, 180)
+preview.LightColor = Color3.fromRGB(255, 240, 205)
+place(preview)
+local world = Instance.new("WorldModel")
+world.Parent = preview
+local model = Instance.new("Model")
+model.Parent = world
+local function part(name, size, position, color, material)
+    local x = Instance.new("Part")
+    x.Name, x.Anchored, x.Size, x.CFrame = name, true, size, CFrame.new(position)
+    x.Color, x.Material, x.Parent = color, material, model
+    return x
+end
+local body = part("Cup", Vector3.new(2.8, 2, 1.8), Vector3.zero, Color3.fromRGB(237, 225, 201), Enum.Material.SmoothPlastic)
+local seam = part("Crack", Vector3.new(0.15, 1.0, 0.12), Vector3.new(-0.65, 0.1, 0.96), Color3.fromRGB(85, 65, 55), Enum.Material.SmoothPlastic)
+local light = part("WaterMark", Vector3.new(0.5, 0.5, 0.12), Vector3.new(0.65, 0, 0.96), Color3.fromRGB(100, 180, 220), Enum.Material.SmoothPlastic)
+light.Shape = Enum.PartType.Ball
+light.Transparency = 0.65
+part("Rim", Vector3.new(3, 0.18, 2), Vector3.new(0, 1.08, 0), Color3.fromRGB(220, 205, 178), Enum.Material.SmoothPlastic)
+part("Saucer", Vector3.new(3.6, 0.18, 2.6), Vector3.new(0, -1.12, 0), Color3.fromRGB(220, 205, 178), Enum.Material.SmoothPlastic)
+part("Handle", Vector3.new(0.4, 1.1, 0.3), Vector3.new(1.6, 0, 0), Color3.fromRGB(220, 205, 178), Enum.Material.SmoothPlastic)
+local camera = Instance.new("Camera")
+camera.FieldOfView = 50
+camera.CFrame = CFrame.lookAt(Vector3.new(0, 0, 7), Vector3.zero)
+camera.Parent = preview
+preview.CurrentCamera = camera
+local prompt = label("", 36)
+local one, two
+refresh = function()
+    if handedOff then return end
+    light.Transparency = state.water and 0 or 0.65
+    priceStatus.Text = confirmedCurrent and ("희망 "..confirmedCurrent.expected.."코인 · 일반 "..confirmedCurrent.general.."코인 · 수집가 "..confirmedCurrent.collector.."코인") or "가격 확인 안 됨"
+    if refreshPending then refreshPending() end
+    local clue = state.open
+    local found = clue and state.found[clue]
+    prompt.Text = found and (clue == "seam" and "다시 보기: 잔에 금이 보여요." or "다시 보기: 관찰 중 물은 새지 않았어요.") or (clue == "seam" and "잔에 금이 보이나요?" or clue == "shade" and "관찰 중 물이 새나요?" or "살펴볼 곳을 고르세요.")
+    one.Visible, two.Visible = clue ~= nil and not found, clue ~= nil and not found
+    if clue then
+        one.Text = clue == "seam" and "금이 보여요" or "새지 않아요"
+        two.Text = clue == "seam" and "금이 없어요" or "새요"
+    end
+end
+-- Alternative buttons remain available for keyboard users.
+button("물을 부어 비교하기", function() if invoke("cupPour") then light.Transparency = 0 end; show(status, status.Text) end)
+button("금 살펴보기", function() Candidate.open(state, "seam"); refresh() end)
+button("물 살펴보기", function() if not Candidate.open(state, "shade") then show(status, "먼저 물을 부어 주세요.") end; refresh() end)
+local function answer(correct)
+    local clue = state.open
+    if not clue then return end
+    local serverClue = clue == "seam" and "mark" or "repair"
+    local value = clue == "seam" and (correct and "crack" or "noCrack") or (correct and "holds" or "leaks")
+    invoke("answer", {clue=serverClue, answer=value})
+    if state.found[clue] then Candidate.cancel(state) end
+    show(status, status.Text); refresh()
+end
+one = button("", function() answer(true) end)
+two = button("", function() answer(false) end)
+button("질문 닫기", function() Candidate.cancel(state); show(status, "질문을 닫았어요."); refresh() end)
+button("함께한 시간을 간직해요", function() show(status, Candidate.respond(state, "remember")) end)
+button("다른 쓰임을 천천히 생각해요", function() show(status, Candidate.respond(state, "use")) end)
+button("현재 상태 확인", function() invoke("get"); refresh(); show(status,status.Text) end)
+button("감정 시작", function() invoke("start"); refresh(); show(status,status.Text) end)
+button("금 발견 공개 / 취소", function() invoke("disclose","mark"); show(status,status.Text) end)
+button("누수 발견 공개 / 취소", function() invoke("disclose","repair"); show(status,status.Text) end)
+button("흥정 시작", function() invoke("negotiate"); show(status,status.Text) end)
+button("확인된 희망 가격 제안", function() if confirmedCurrent then invoke("offer",confirmedCurrent.expected); show(status,status.Text) end end)
+button("역제안 수락", function() invoke("counterAccept"); show(status,status.Text) end)
+button("역제안 거절", function() invoke("counterReject"); show(status,status.Text) end)
+button("거래 거절", function() invoke("decline"); show(status,status.Text) end)
+button("야간 관찰", function() invoke("observe"); show(status,status.Text) end)
+button("보관", function() invoke("store"); show(status,status.Text) end)
+button("일반 판매 · 합성값", function() invoke("sell","general"); show(status,status.Text) end)
+button("수집가 판매 · 합성값", function() invoke("sell","collector"); show(status,status.Text) end)
+button("전시", function() invoke("display"); show(status,status.Text) end)
+button("보류", function() invoke("hold"); show(status,status.Text) end)
+label("보류품 선택", 44)
+local pendingFeedback=label("보류품을 선택해 주세요.", 54)
+local pendingList=Instance.new("Frame")
+pendingList.Name="CupPendingList"
+pendingList.Size=UDim2.new(1,0,0,0)
+pendingList.AutomaticSize=Enum.AutomaticSize.Y
+pendingList.BackgroundTransparency=1
+place(pendingList)
+local pendingLayout=Instance.new("UIListLayout")
+pendingLayout.SortOrder=Enum.SortOrder.LayoutOrder
+pendingLayout.Padding=UDim.new(0,4)
+pendingLayout.Parent=pendingList
+local names={musicBox="오르골",pocketWatch="회중시계",paperLantern="종이 등",teaCup="찻잔"}
+refreshPending = function()
+    if handedOff then return end
+    local valid=PendingSelection.validate(pendingRecords)
+    if not valid or not PendingSelection.find(pendingRecords,selectedPendingId) then selectedPendingId=nil end
+    local selected=GuiService.SelectedObject
+    local focusId=selected and selected:IsDescendantOf(pendingList) and selected:GetAttribute("PendingId") or nil
+    if focusId then GuiService.SelectedObject=nil end
+    for _,child in ipairs(pendingList:GetChildren()) do if child:IsA("TextButton") then child:Destroy() end end
+    local restore, first
+    if valid then
+        for index,record in ipairs(pendingRecords) do
+            local id=record.id
+            local x=Instance.new("TextButton")
+            x.Name="PendingChoice"; x.Size=UDim2.new(1,0,0,48); x.LayoutOrder=index
+            x.TextWrapped=true; x.TextScaled=true
+            x.Text=(selectedPendingId==id and "선택됨 · " or "선택 · ")..index.."/"..#pendingRecords.." · "..(names[record.trade.itemId] or "종류 확인 안 됨")..(record.ready and " · 준비 가능" or " · 다음 날")
+            x:SetAttribute("PendingId",id)
+            x.Active=not pending and not locked; x.Selectable=x.Active
+            x.Parent=pendingList
+            if x.Selectable and not first then first=x end
+            if x.Selectable and id==focusId then restore=x end
+            x.Activated:Connect(function()
+                if pending or locked or not PendingSelection.find(pendingRecords,id) then return end
+                selectedPendingId=id
+                refreshPending()
+            end)
+        end
+    end
+    if focusId then GuiService.SelectedObject=restore or first end
+    local record=PendingSelection.find(pendingRecords,selectedPendingId)
+    if not valid then pendingFeedback.Text="보류 기록을 확인할 수 없어요. 다시 확인해 주세요."
+    elseif not record then pendingFeedback.Text=#pendingRecords==0 and "보류품이 없어요." or "보류품을 선택해 주세요."
+    else
+        local price=confirmedPending[record.id]
+        pendingFeedback.Text=(names[record.trade.itemId] or "종류 확인 안 됨")..(record.ready and " · 선택됨" or " · 다음 날 선택")
+        pendingFeedback.Text ..= price and ("\n일반 "..price.general.." · 수집가 "..price.collector.."코인") or "\n가격 확인 안 됨"
+    end
+end
+local function selectedAction(action)
+    if pending or locked then show(pendingFeedback,"현재 상태를 다시 확인해 주세요."); return end
+    local id,message=PendingSelection.action(pendingRecords,selectedPendingId,action,confirmedPending)
+    if not id then show(pendingFeedback,message); return end
+    invoke(action,id)
+    if handedOff then return end
+    local response=status.Text
+    refreshPending()
+    show(pendingFeedback,response)
+end
+button("선택한 보류품 준비", function() selectedAction("pendingPrepare") end)
+button("선택한 보류품 전시", function() selectedAction("pendingDisplay") end)
+button("선택한 보류품 일반 판매", function() selectedAction("pendingSellGeneral") end)
+button("선택한 보류품 수집가 판매", function() selectedAction("pendingSellCollector") end)
+button("다음 손님", function() invoke("next"); refresh(); show(status,status.Text) end)
+local exhibitionStatus=label("전시 정보 확인 전", 80)
+button("전시 확인", function() exhibition:FireServer("view") end)
+button("전시 공개", function() if trade and not pending and not locked then exhibition:FireServer("show",trade.version) end end)
+button("전시 비공개", function() exhibition:FireServer("hide") end)
+local exhibitionList=Instance.new("Frame")
+exhibitionList.Name="CupExhibitionList"
+exhibitionList.Size=UDim2.new(1,0,0,0)
+exhibitionList.AutomaticSize=Enum.AutomaticSize.Y
+exhibitionList.BackgroundTransparency=1
+place(exhibitionList)
+local exhibitionLayout=Instance.new("UIListLayout")
+exhibitionLayout.SortOrder=Enum.SortOrder.LayoutOrder
+exhibitionLayout.Padding=UDim.new(0,4)
+exhibitionLayout.Parent=exhibitionList
+exhibition.OnClientEvent:Connect(function(items,sharing,unknown,mine)
+    if handedOff then return end
+    exhibitionStatus.Text=mine == "error" and "전시를 확인하지 못했어요. 다시 접속해 주세요." or mine == false and "전시 확인 중" or unknown and "이전 전시 미상" or (sharing and "전시 공개 중" or "전시 비공개")
+    for _,child in ipairs(exhibitionList:GetChildren()) do if child:IsA("Frame") then child:Destroy() end end
+    local entries={}
+    if type(items)=="table" then for _,item in ipairs(items) do table.insert(entries,item) end end
+    if type(mine)=="table" then for _,item in ipairs(mine) do table.insert(entries,item) end end
+    for index,item in ipairs(entries) do
+        if type(item)=="table" then
+            local row=Instance.new("Frame")
+            row.Name="ExhibitionRow"; row.Size=UDim2.new(1,0,0,88); row.BackgroundTransparency=1; row.LayoutOrder=index
+            row.Parent=exhibitionList
+            local title=Instance.new("TextLabel")
+            title.Name="ExhibitionLabel"; title.Size=UDim2.new(1,-76,1,0); title.Position=UDim2.fromOffset(76,0)
+            title.BackgroundTransparency=1; title.TextWrapped=true; title.TextScaled=true
+            title.TextColor3=Color3.fromRGB(255,245,222)
+            title.Text=(type(item.name)=="string" and item.name or "전시").." · "..(names[item.item] or "종류 확인 안 됨")..(item.kindOnly and " · 이전 수량 미상" or (" #"..tostring(item.ordinal or "?")))
+            title.Parent=row
+            if item.item=="teaCup" then
+                local view=Instance.new("ViewportFrame")
+                view.Name="CupThumbnail"; view.Size=UDim2.fromOffset(72,72); view.BackgroundTransparency=1; view.Parent=row
+                local cup=CupModel.create(); cup.Parent=view
+                local thumbCamera=Instance.new("Camera")
+                thumbCamera.FieldOfView=48; thumbCamera.Parent=view
+                local box=cup:GetBoundingBox()
+                thumbCamera.CFrame=CFrame.lookAt(box.Position+Vector3.new(0,4.5,7).Unit*6.3,box.Position)
+                view.CurrentCamera=thumbCamera
+            end
+        end
+    end
+end)
+refresh()
+invoke("get")
+refresh()
+
+local drag = PreviewDrag.new()
+local pointer, oldScroll
+local function position(input)
+    local inset = GuiService:GetGuiInset()
+    return Vector2.new(input.Position.X-inset.X, input.Position.Y-inset.Y)
+end
+local function stopDrag()
+    drag:cancel()
+    pointer = nil
+    if oldScroll ~= nil then panel.ScrollingEnabled = oldScroll; oldScroll = nil end
+end
+local function inside(p)
+    local a, z, c, d = preview.AbsolutePosition, preview.AbsoluteSize, panel.AbsolutePosition, panel.AbsoluteSize
+    return p.X >= a.X and p.X < a.X + z.X and p.Y >= a.Y and p.Y < a.Y + z.Y
+        and p.X >= c.X and p.X < c.X + d.X and p.Y >= c.Y and p.Y < c.Y + d.Y
+end
+local function selectAt(p)
+    if state.open then return end
+    local a, c, d = preview.AbsolutePosition, panel.AbsolutePosition, panel.AbsoluteSize
+    local clip = {left=c.X-a.X, top=c.Y-a.Y, right=c.X-a.X+d.X, bottom=c.Y-a.Y+d.Y}
+    local function hit(target)
+        return PreviewDrag.contains(camera, preview.AbsoluteSize, world, target, body, -target.CFrame.LookVector, p.X-a.X, p.Y-a.Y, clip)
+    end
+    local s, l = hit(seam), hit(light)
+    if s == l then return end
+    if not Candidate.open(state, s and "seam" or "shade") then show(status, "먼저 물을 부어 주세요.") end
+    refresh()
+end
+preview.InputBegan:Connect(function(input)
+    local p = position(input)
+    if state.open or not inside(p) then return end
+    if input.UserInputType ~= Enum.UserInputType.MouseButton1 and input.UserInputType ~= Enum.UserInputType.Touch then return end
+    if not drag:begin(input, p.X, p.Y) then return end
+    pointer, oldScroll = input, panel.ScrollingEnabled
+    panel.ScrollingEnabled = false
+end)
+UserInputService.InputChanged:Connect(function(input)
+    if not pointer then return end
+    local mouse = pointer.UserInputType == Enum.UserInputType.MouseButton1
+    if input ~= pointer and not (mouse and input.UserInputType == Enum.UserInputType.MouseMovement) then return end
+    if input.UserInputState == Enum.UserInputState.Cancel or state.open then stopDrag(); return end
+    local p = position(input)
+    local dx, dy = drag:move(pointer, p.X, p.Y)
+    if not dx then stopDrag(); return end
+    local pivot = model:GetPivot()
+    local rotation = CFrame.fromAxisAngle(camera.CFrame.UpVector, math.rad(dx * 0.5)) * CFrame.fromAxisAngle(camera.CFrame.RightVector, math.rad(dy * 0.5))
+    model:PivotTo(CFrame.new(pivot.Position) * rotation * (pivot - pivot.Position))
+end)
+UserInputService.InputEnded:Connect(function(input)
+    if input ~= pointer then return end
+    local p = position(input)
+    local tapped = not drag.moved and (p.X-drag.startX)^2 + (p.Y-drag.startY)^2 <= 8^2
+        and input.UserInputState ~= Enum.UserInputState.Cancel and inside(p)
+    stopDrag()
+    if tapped then selectAt(p) end
+end)
+UserInputService.WindowFocusReleased:Connect(stopDrag)
