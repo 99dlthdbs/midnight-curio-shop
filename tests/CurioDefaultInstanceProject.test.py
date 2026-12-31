@@ -21,6 +21,9 @@ server = active["tree"]["ServerScriptService"]
 assert list(server) == ["CurioServer"] and server["CurioServer"]["$path"] == "src/server/CurioInstanceActive.server.luau"
 assert active["tree"]["StarterPlayer"]["StarterPlayerScripts"]["CurioClient"]["$path"] == "src/client/CurioInstanceClient.client.luau"
 assert active["tree"]["ReplicatedStorage"]["CurioIssuedEnvelope"]["$path"] == "src/server/CurioIssuedEnvelope.luau"
+for hidden in ("Sprint6Modules", "PaperLanternModel", "Sprint6LanternTemplate", "Sprint6LegacyTemplate"):
+    assert hidden not in active["tree"]["ReplicatedStorage"], f"candidate exposed to clients: {hidden}"
+assert "Sprint6Candidate" in active["tree"]["ServerStorage"]
 assert legacy["tree"]["ServerScriptService"]["CurioServer"]["$path"] == "src/server/CurioThreeDayServer.server.luau"
 assert project("recovery.project.json")["tree"]["ServerScriptService"]["CurioServer"]["$path"] == "src/server/CurioRecoveryServer.server.luau"
 assert list(recovery["tree"]["ServerScriptService"]) == ["CurioServer"]
@@ -35,7 +38,16 @@ if len(sys.argv) > 1:
     xml = ET.parse(sys.argv[1])
     runnable = []
     modules = {}
-    for item in xml.iter("Item"):
+    private = []
+    def walk(item, path=()):
+        props = item.find("Properties")
+        name = props.find("string[@name='Name']") if props is not None else None
+        this_path = path + ((name.text or ""),) if name is not None else path
+        yield item, this_path
+        for child in item.findall("Item"):
+            yield from walk(child, this_path)
+    items = (pair for top in xml.getroot().findall("Item") for pair in walk(top))
+    for item, path in items:
         kind = item.get("class")
         if kind not in ("Script", "LocalScript", "ModuleScript"):
             continue
@@ -43,11 +55,23 @@ if len(sys.argv) > 1:
         name = props.find("string[@name='Name']")
         source = next((p.text or "" for p in props if p.get("name") == "Source"), None)
         assert name is not None and source is not None
+        if "ServerStorage" in path and "Sprint6Candidate" in path:
+            if kind in ("Script", "LocalScript"):
+                assert source.startswith('local RunService = game:GetService("RunService")\nif not RunService:IsStudio() then return end\n')
+                if kind == "Script":
+                    assert props.find("bool[@name='Disabled']").text == "true"
+                private.append((kind, name.text))
+            continue
         if kind in ("Script", "LocalScript"):
             runnable.append((kind, name.text, source))
         elif name.text == "CurioIssuedEnvelope":
             modules[name.text] = source
     assert len(runnable) == 2, "unexpected runnable script in default build"
+    assert sorted(private) == sorted([
+        ("Script", "Active"), ("Script", "Recovery"),
+        ("LocalScript", "ThreeDayLauncher"), ("LocalScript", "Sprint6LanternTemplate"),
+        ("LocalScript", "Sprint6LegacyTemplate"),
+    ]), "unexpected private candidate scripts"
     by_kind = {(kind, name): source for kind, name, source in runnable}
     assert by_kind == {
         ("Script", "CurioServer"): (root / "src/server/CurioInstanceActive.server.luau").read_text(),

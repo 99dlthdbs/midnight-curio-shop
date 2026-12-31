@@ -62,7 +62,7 @@ local function server(path, codec)
  local added, removed, remote, handler, messages = nil, nil, nil, nil, {}
  local players={PlayerAdded={Connect=function(_, f) added=f end},PlayerRemoving={Connect=function(_,f) removed=f end},GetPlayers=function() return {} end}
  local guid = 0
- local services={Players=players,DataStoreService={GetDataStore=function() return store end},RunService={IsStudio=function() return true end},ReplicatedStorage={WaitForChild=function(_, n) return n end},HttpService={GenerateGUID=function() guid += 1 return tostring(guid) .. "-" .. tostring(now) end}}
+ local services={Players=players,DataStoreService={GetDataStore=function() return store end},RunService={IsStudio=function() return true end},ReplicatedStorage={WaitForChild=function(_, n) if n=="Sprint6Modules" then return {WaitForChild=function(_, child) return child end} end return n end},HttpService={GenerateGUID=function() guid += 1 return tostring(guid) .. "-" .. tostring(now) end}}
  local position=setmetatable({}, {__sub=function() return {Magnitude=0} end})
  local part={Position=position,IsA=function(_,kind) return kind=="BasePart" end}
  local workspace={FindFirstChild=function() return {FindFirstChild=function() return part end} end}

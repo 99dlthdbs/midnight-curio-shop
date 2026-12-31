@@ -7,6 +7,13 @@ local RunService = game:GetService("RunService")
 local Rules = require(ReplicatedStorage:WaitForChild("CurioPendingRules"))
 local Envelope = require(ReplicatedStorage:WaitForChild("CurioIssuedEnvelope"))
 local PendingActions = require(ReplicatedStorage:WaitForChild("CurioPendingActions"))
+-- Server-only review gate. Enabling this constant alone can never enable
+-- the candidate outside Studio; published servers keep the existing path.
+local SPRINT6_STUDIO_PREVIEW = false
+if SPRINT6_STUDIO_PREVIEW and RunService:IsStudio() then
+    require(game:GetService("ServerStorage"):WaitForChild("Sprint6Candidate"):WaitForChild("Bootstrap")).start("active")
+    return
+end
 local store
 if not RunService:IsStudio() then
 	store = DataStoreService:GetDataStore("CurioPrototypeV1")
