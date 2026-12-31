@@ -94,9 +94,10 @@ local PriceRegistry = require(priceRoot:WaitForChild("PriceRegistry"))
         if not savedNext then session.busy=false; session.error="가격 이력을 저장할 수 없어요. 다시 접속해 주세요."; return {ok=false,message=session.error} end
 '''
  src=once(src,anchor,inject+anchor)
+ # Roblox callbacks are write-only: keep the handler in a local and assign once.
+ src=once(src,'remote.OnServerInvoke = function(player, action, value, expectedVersion)', 'local function runConfirmedAction(player, action, value, expectedVersion)')
  # Price projection is derived only from the confirmed state and confirmed envelope.
  src += """
-local runConfirmedAction = remote.OnServerInvoke
 remote.OnServerInvoke = function(player, action, value, expectedVersion)
     local result = runConfirmedAction(player, action, value, expectedVersion)
     local session = sessions[player]
