@@ -2,7 +2,8 @@
 local fs,luau=require('@lune/fs'),require('@lune/luau')
 local Layout=require('../review/sprint6-phone/PhoneLayout')
 local Selection=require('../review/sprint6-cup-inventory/PendingSelection')
-local Presentation=require('../review/sprint6-sync-product/SyncPresentation')
+local args=require('@lune/process').args
+local Presentation=args[2]=='specific' and require('../review/sprint6-specific-product/SyncPresentation') or require('../review/sprint6-sync-product/SyncPresentation')
 for _,size in {{320,280},{565,280},{677,280},{677,338},{1280,720}} do
  local all,watchers={},{} local version=1 local events={}
  local function signal() return {Connect=function(self,fn) self.fn=fn end} end
@@ -40,17 +41,17 @@ for _,size in {{320,280},{565,280},{677,280},{677,338},{1280,720}} do
    require=function(name) if name=='Sprint6SyncBroker' then return sync elseif name=='Sprint6SyncPresentation' then return Presentation elseif name=='PhoneLayout' then return Layout elseif name=='CupPendingSelection' then return Selection else return {read=function(r) return r.prices and r.prices.current or nil,{} end} end end,
    Instance={new=make},UDim2={new=function(xs,xo,ys,yo) return {xs=xs,xo=xo,ys=ys,yo=yo} end,fromScale=function(x,y) return {x=x,y=y} end,fromOffset=function(x,y) return {xo=x,yo=y} end},
    UDim={new=function(_,v) return v end},Vector2={new=function(x,y) return {X=x,Y=y} end},Color3={fromRGB=function(...) return {...} end},
-   Enum={ScreenInsets={CoreUISafeInsets='safe'},SafeAreaCompatibility={None='none'},SelectionBehavior={Stop='stop'},AutomaticSize={Y='Y'},SortOrder={LayoutOrder='order'}},task={defer=function(fn) fn() end}}
+   Enum={ScreenInsets={CoreUISafeInsets='safe'},SafeAreaCompatibility={None='none'},SelectionBehavior={Stop='stop'},AutomaticSize={Y='Y'},SortOrder={LayoutOrder='order'},Font={Gotham='font'},TextYAlignment={Top='top'}},task={defer=function(fn) fn() end}}
  end
  local phoneEnv=envFor('phone') luau.load(fs.readFile('review/sprint6-sync-product/Phone.client.luau'),{environment=phoneEnv})()
  local phonePanel for _,x in all do if x.ClassName=='ScrollingFrame' then phonePanel=x end end
- local args=require('@lune/process').args
  local followEnv=envFor('followup') luau.load(fs.readFile(args[1] or 'review/sprint6-sync-product/Followup.client.luau'),{environment=followEnv})()
  local followPanel for _,x in all do if x.ClassName=='ScrollingFrame' and x~=phonePanel then followPanel=x end end
  local function find(text) for _,x in all do if x.ClassName=='TextButton' and x.Text==text then return x end end error('missing '..text) end
  find('후속 부탁 검토').Activated.fn() phonePanel.CanvasPosition={X=0,Y=31} followPanel.CanvasPosition={X=0,Y=47}
  find('후속 부탁 시작').Activated.fn()
- local found=false for _,x in all do if x.ClassName=='TextLabel' and type(x.Text)=='string' and x.Text:find('후속 부탁: 첫 조건 미확인',1,true) then found=true end end
+ local expected=args[2]=='specific' and '벨 그림 미확인' or '후속 부탁: 첫 조건 미확인'
+ local found=false for _,x in all do if x.ClassName=='TextLabel' and type(x.Text)=='string' and x.Text:find(expected,1,true) then found=true end end
  assert(found and phonePanel.CanvasPosition.Y==31 and followPanel.CanvasPosition.Y==47)
  find('전원선을 뽑아 보기').Activated.fn()
  find('전원 분리 비교').Activated.fn()

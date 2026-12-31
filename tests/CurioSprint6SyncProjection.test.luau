@@ -1,9 +1,9 @@
 -- Exercise the actual cup and lantern server-result handlers and watchers.
 local fs,luau=require('@lune/fs'),require('@lune/luau')
-local Presentation=require('../review/sprint6-sync-product/SyncPresentation')
+local args=require('@lune/process').args
+local Presentation=args[2]=='specific' and require('../review/sprint6-specific-product/SyncPresentation') or require('../review/sprint6-sync-product/SyncPresentation')
 for _,kind in {'Cup','Lantern'} do
- local args=require('@lune/process').args
- local source=fs.readFile(kind=='Cup' and args[1] or 'review/sprint6-sync-product/'..kind..'.client.luau')
+ local source=fs.readFile(kind=='Cup' and args[1] or (kind=='Lantern' and args[3]) or 'review/sprint6-sync-product/'..kind..'.client.luau')
  local anchor=kind=='Cup' and 'local trade, pendingRecords, pending, locked, handedOff' or 'local confirmedCurrent, confirmedPending'
  local a=assert(source:find(anchor,1,true)) local b=assert(source:find('gui = Instance.new("ScreenGui")',a,true))
  local wa=assert(source:find('Sync.watch(script,function(kind,snapshot)',b,true))
@@ -18,9 +18,10 @@ for _,kind in {'Cup','Lantern'} do
  local api=luau.load(source:sub(a,b-1)..'\n'..setup..'\n'..source:sub(wa,wb-1)..'\nreturn {read=function() return trade,locked end}',{environment=env})()
  cb('unknown') local _,locked=api.read() assert(locked and status.Text:find('확인하지 못했어요',1,true))
  local item=kind=='Cup' and 'teaCup' or 'paperLantern'
- local snapshot={ok=true,state={version=3,itemId=item,cupWater=true,discovered={mark=true,repair=true},disclosed={mark=true,repair=false},curioFollowup={item=item,a=true,b=true,choice=item=='teaCup' and 'empty' or 'both'}},pending={}}
+ local snapshot={ok=true,state={version=3,itemId=item,curioPriceRef='ref',cupWater=true,discovered={mark=true,repair=true},disclosed={mark=true,repair=false},curioFollowup={item=item,token='ref',a=true,b=item=='paperLantern',viewA=true,viewB=item=='paperLantern',water=false,rotated=false,solved=false,choice=item=='teaCup' and 'empty' or 'both'}},pending={}}
  cb('changed',snapshot)
  local trade,stillLocked=api.read() assert(not stillLocked and trade.version==3 and state.found.seam and state.found.shade and calls==0)
- assert(followup.Text:find('후속 부탁',1,true) and followup.Text:find(item=='teaCup' and '비움' or '두 단서',1,true))
+ local expected=item=='teaCup' and '비움' or (args[2]=='specific' and '검토 카드에 이음새·불빛' or '두 단서')
+ assert(followup.Text:find(expected,1,true))
 end
 print('Cup and lantern project confirmed followup discoveries without another request')

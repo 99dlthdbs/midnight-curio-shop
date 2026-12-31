@@ -265,6 +265,18 @@ jobs:
           rojo build modal-product-recovery-review.project.json -o "$RUNNER_TEMP/modal-product-recovery.rbxlx"
           python3 scripts/build-sprint6-modal-product-guard.py "$RUNNER_TEMP/modal-active-guard.rbxlx" --server active --item teaCup
           python3 scripts/build-sprint6-modal-product-guard.py "$RUNNER_TEMP/modal-recovery-guard.rbxlx" --server recovery --item teaCup
+          python3 scripts/generate-sprint6-specific-product.py --check
+          lune run tests/CurioSprint6SpecificPresentation.test.luau
+          lune run tests/CurioSprint6SpecificRecovery.test.luau
+          lune run tests/CurioSprint6SpecificSizing.test.luau
+          lune run tests/CurioSprint6SpecificGate.test.luau
+          lune run tests/CurioSprint6ModalUi.test.luau review/sprint6-specific-product/Followup.client.luau
+          lune run tests/CurioSprint6SyncUi.test.luau review/sprint6-specific-product/Followup.client.luau specific
+          lune run tests/CurioSprint6SyncProjection.test.luau review/sprint6-specific-product/Cup.client.luau specific review/sprint6-specific-product/Lantern.client.luau
+          rojo build specific-product-review.project.json -o "$RUNNER_TEMP/specific-product.rbxlx"
+          rojo build specific-product-recovery-review.project.json -o "$RUNNER_TEMP/specific-product-recovery.rbxlx"
+          python3 scripts/build-sprint6-specific-product-guard.py "$RUNNER_TEMP/specific-active-guard.rbxlx" --server active --item teaCup
+          python3 scripts/build-sprint6-specific-product-guard.py "$RUNNER_TEMP/specific-recovery-guard.rbxlx" --server recovery --item paperLantern
           rojo build phone-product-review.project.json -o "$RUNNER_TEMP/phone-product.rbxlx"
           rojo build phone-product-recovery-review.project.json -o "$RUNNER_TEMP/phone-product-recovery.rbxlx"
           python3 scripts/build-sprint6-phone-product-guard.py "$RUNNER_TEMP/phone-product-active-guard.rbxlx" --server active

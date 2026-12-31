@@ -26,22 +26,33 @@ for _,size in {{320,280},{565,280},{677,280},{677,338},{1280,720}} do
   require=function(name) if name=='Sprint6SyncBroker' then return sync end return {text=function() return '상태' end} end,
   Instance={new=make},UDim2={new=function(xs,xo,ys,yo) return {xs=xs,xo=xo,ys=ys,yo=yo} end,fromScale=function(x,y) return {xs=x,ys=y} end,fromOffset=function(x,y) return {xo=x,yo=y} end},
   UDim={new=function(_,v) return v end},Color3={fromRGB=function(...) return {...} end},
-  Enum={ScreenInsets={CoreUISafeInsets='safe'},SafeAreaCompatibility={None='none'},SelectionBehavior={Stop='stop'},AutomaticSize={Y='Y'},SortOrder={LayoutOrder='order'}}}
- luau.load(fs.readFile('review/sprint6-modal-product/Followup.client.luau'),{environment=env})()
- local root,close,toggle,panel,screen
+  Enum={ScreenInsets={CoreUISafeInsets='safe'},SafeAreaCompatibility={None='none'},SelectionBehavior={Stop='stop'},AutomaticSize={Y='Y'},SortOrder={LayoutOrder='order'},Font={Gotham='font'},TextYAlignment={Top='top'}}}
+ local args=require('@lune/process').args
+ luau.load(fs.readFile(args[1] or 'review/sprint6-modal-product/Followup.client.luau'),{environment=env})()
+ local root,close,toggle,panel,screen,resultViewport,resultText
  for _,x in all do
   if x.SelectionGroup then root=x end
   if x.Name=='FollowupClose' then close=x end
   if x.Text=='후속 부탁 검토' then toggle=x end
   if x.ClassName=='ScrollingFrame' then panel=x end
   if x.Name=='FollowupCandidate' then screen=x end
+  if x.Name=='FollowupResultViewport' then resultViewport=x end
+  if x.Name=='FollowupResultText' then resultText=x end
  end
  assert(screen.DisplayOrder==200 and screen.ScreenInsets=='safe' and screen.SafeAreaCompatibility=='none' and not root.Visible and toggle.Visible)
  assert(root.Active and root.SelectionBehaviorUp=='stop' and root.SelectionBehaviorDown=='stop' and root.SelectionBehaviorLeft=='stop' and root.SelectionBehaviorRight=='stop')
  assert(close.Position.xo==-152 and close.Position.yo==4 and close.Size.xo==144 and close.Size.yo==38)
  assert(panel.Position.yo==100 and panel.Size.yo==-160 and size[2]-160>=120)
+ if args[1] then
+  assert(resultViewport and resultViewport.Size.yo==56 and resultViewport.AutomaticCanvasSize=='Y' and resultViewport.Active and resultViewport.Selectable)
+  assert(resultText.AutomaticSize=='Y' and resultText.TextWrapped and resultText.TextScaled==false and resultText.TextSize==16)
+  local long=string.rep('A long translated observation and choice. ',30)..'끝'
+  resultText.Text=long assert(resultText.Text==long,'translated message must not be shortened')
+  resultViewport.CanvasPosition={X=0,Y=31}
+ end
  panel.CanvasPosition={X=0,Y=73}
  toggle.Activated.fn() assert(root.Visible and not toggle.Visible and modal and selected==close)
+ if args[1] then assert(resultViewport.CanvasPosition.Y==31,'updating the result must not force its scroll') end
  close.Activated.fn() assert(not root.Visible and toggle.Visible and not modal and selected==original and restoredWhileVisible and panel.CanvasPosition.Y==73)
  selected=original toggle.Activated.fn() original.Parent=nil close.Activated.fn() assert(selected==toggle and not root.Visible and not modal)
  original.Parent=originalGui selected=original toggle.Activated.fn() original.AbsolutePosition={X=size[1]+10,Y=0} close.Activated.fn() assert(selected==toggle and not modal)
