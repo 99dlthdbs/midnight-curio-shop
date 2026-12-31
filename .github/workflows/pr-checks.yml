@@ -187,6 +187,7 @@ jobs:
           lune run tests/CurioSprint6ProductGate.test.luau
           lune run tests/CurioSprint6PriceVersionCandidate.test.luau
           lune run tests/CurioSprint6PriceComparison.test.luau
+          lune run tests/CurioSprint6PriceCatalogTransition.test.luau
           lune run tests/CurioSprint6HistoricalPriceBlocker.test.luau
           lune run tests/CurioSprint6VersionedProduct.test.luau
           lune run tests/CurioSprint6PriceDisplay.test.luau
