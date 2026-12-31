@@ -47,6 +47,10 @@
 
 ## 시제품 실행
 
+검토 후보의 `default.project.json`과 `scripts/build-place.sh`는 개별 전시·요청을 포함한 인스턴스 활성 서버와 클라이언트를 선택합니다. 같은 구성의 복구 후보는 `instances-recovery.project.json`이며, 이전 3일 활성·복구 구성은 `three-day.project.json`과 `recovery.project.json`으로 별도 보존합니다. 과거 문서에서 기본 프로젝트라 부른 3일 구성은 현재 `three-day.project.json`을 뜻합니다.
+
+이 변경은 게시 승인이 아닙니다. v13 저장을 읽지 못하는 구서버와 늦은 쓰기의 배제·종료 확인, 권위 있는 삭제 이력, 검증된 백업·복원과 실제 두 사용자/게시 저장 검증이 끝나기 전에는 출시하지 않습니다. 오류나 선행 쓰기의 결과가 불확실하면 진행을 중단하고 확인해야 합니다.
+
 Roblox Studio와 [Rojo CLI](https://rojo.space/docs/v7/getting-started/installation/) 7.7.1을 준비합니다. 이전 버전 7.4.4는 이 프로젝트의 LightingStyle과 PrioritizeLightingQuality를 인식하지 못합니다. Rojo 7.7.1 syncback은 세 Lighting 속성을 생략할 수 있습니다 ([rbx-dom 이슈](https://github.com/rojo-rbx/rbx-dom/issues/637)). 이 검사는 syncback 자체를 막지는 않습니다. syncback 후 `python3 scripts/check-lighting-project.py`를 실행하고 실패하면 `default.project.json`의 `tree.Lighting.$properties`에 다음 세 항목을 직접 복원하세요. 기존 Ambient, OutdoorAmbient, Brightness, ClockTime 및 다른 syncback 변경은 그대로 유지하고 JSON 쉼표를 맞춥니다.
 
 ```json

@@ -1,5 +1,30 @@
 local KeyboardEntry = require("../src/shared/CurioKeyboardEntry")
 
+-- Exercise the client’s actual ownership predicate for the exhibition controls.
+do
+    local fs, luau = require("@lune/fs"), require("@lune/luau")
+    local source = fs.readFile("src/client/CurioClient.client.luau")
+    local a = assert(source:find("isOwn = function(node)", 1, true))
+    local b = assert(source:find("\n\tcanInteract =", a, true))
+    local stage, helpPanel, panel = {}, {}, {}
+    local tool = {IsDescendantOf=function(_, parent) return parent == stage end}
+    local opener = {IsDescendantOf=function() return false end}
+    local share = {IsDescendantOf=function(_, parent) return parent == panel end}
+    local external = {IsDescendantOf=function() return false end}
+    local e = {stage=stage, helpPanel=helpPanel, figma={exhibitionOpen=opener,exhibitionPanel=panel}, close={}, help={}, recoveryNotice={}, preview={}}
+    local isOwn = luau.load("return {" .. source:sub(a, b-1) .. "}", {environment=e})().isOwn
+    assert(isOwn(tool) and isOwn(opener) and isOwn(share) and not isOwn(external))
+    local selected
+    local entry = KeyboardEntry.new({getSelected=function() return selected end, setSelected=function(x) selected=x end,
+        isOwn=isOwn, canInteract=function() return true end, canEnter=function() return true end,
+        canRestore=function() return true end, getTarget=function() return tool end, canSelect=function() return true end})
+    entry:begin(false) entry:release() assert(selected == tool)
+    entry:transfer(tool,opener) selected=opener entry:selectionChanged()
+    selected=share entry:selectionChanged() entry:selectionGained(share,true)
+    entry:begin(false) assert(selected == nil, "keyboard exit retains ownership through exhibition navigation")
+end
+
+
 -- Run the actual link assignments for enabled and unavailable previews.
 do
 	local fs = require("@lune/fs")
