@@ -1,0 +1,27 @@
+local State=require('../review/sprint6-sync-product/SyncState')
+local function response(version,item,ref)
+ return {ok=true,state={version=version,itemId=item,curioPriceRef=ref,discovered={mark=false,repair=false}},storyToken=ref,storyPersisted=true}
+end
+local x=State.new()
+local a=x.begin('get') assert(not x.begin('followup'))
+local kind,_,snapshot=x.finish(a,true,response(1,'musicBox','one'))
+assert(kind=='changed' and snapshot.storyToken=='one')
+local b=x.begin('followup') local value=response(2,'musicBox','one') value.storyToken=nil value.state.discovered.repair=true
+kind,_,snapshot=x.finish(b,true,value) assert(kind=='changed' and snapshot.storyToken=='one' and snapshot.state.discovered.repair)
+snapshot.state.discovered.repair=false assert(x.latest().state.discovered.repair)
+local c=x.begin('get') assert(x.finish(c,true,response(1,'musicBox','one'))=='unknown' and x.unknown())
+assert(not x.begin('followup'))
+local d=x.begin('get') assert(x.finish(d,true,value)=='changed' and not x.unknown())
+local e=x.begin('followup') assert(x.timeout(e) and x.unknown())
+local f=x.begin('get') local confirmed=response(3,'musicBox','one') confirmed.state.discovered.repair=true
+assert(x.finish(f,true,confirmed)=='changed' and not x.unknown())
+assert(x.finish(e,true,value)=='ignored' and x.latest().state.version==3)
+local g=x.begin('get') local forged=response(3,'pocketWatch','two') assert(x.finish(g,true,forged)=='unknown')
+local h=x.begin('get') assert(x.finish(h,true,confirmed)=='changed' and not x.unknown())
+local i=x.begin('get') local newer=response(4,'teaCup','two') assert(x.finish(i,true,newer)=='changed' and x.latest().storyToken=='two')
+local j=x.begin('followup') assert(x.finish(j,true,{ok=false,reason='throttled'})=='known' and not x.unknown())
+local k=x.begin('followup') assert(x.finish(k,false,nil)=='unknown' and x.unknown())
+local l=x.begin('get') assert(x.finish(l,true,newer)=='changed' and not x.unknown())
+local m=x.begin('get') local bad=response(4,'teaCup','two') bad.storyToken='forged' assert(x.finish(m,true,bad)=='unknown' and x.unknown())
+local n=x.begin('get') local noToken=response(4,'teaCup','two') noToken.storyToken=nil assert(x.finish(n,true,noToken)=='changed' and x.latest().storyToken==nil)
+print('Sync state rejects older, conflicting, lost and late responses and isolates transaction identity')

@@ -6,6 +6,8 @@ local n=assert(source:find('local function setNotice(mode)',1,true))
 local nend=assert(source:find('local layout = Instance.new',n,true))
 local a=assert(source:find('requestExhibition=function()',1,true))
 local b=assert(source:find('\nrefresh()\ninvoke("get")',a,true))
+local watcher=source:find('Sync.watch(script,function(kind,snapshot)',a,true)
+if watcher and watcher<b then b=watcher end
 local event={Connect=function(self,fn) self.fn=fn end}
 local activated={Connect=function(self,fn) self.fn=fn end}
 local sent=0 local deferred,timers={},{}
