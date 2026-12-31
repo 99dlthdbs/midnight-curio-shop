@@ -162,7 +162,8 @@ local function startClient(id, loseNext)
   if loseNext and action=="next" then loseNext=false error("simulated lost response") end
   return result
  end}
- env.button=function(name,fn) local button={fn=fn} buttons[name]=button return button end
+ env.label=function(text) return {Text=text} end
+ env.button=function(name,fn) local button={fn=fn,Text=name} buttons[name]=button return button end
  local invoke,one,two=luau.load(client:sub(begin,finish-1).."\n"..client:sub(buttonsBegin,buttonsEnd-1).."\nreturn invoke,one,two",{environment=env})()
  return {invoke=invoke,one=one,two=two,buttons=buttons,state=state,env=env,counts=function() return calls,handoffs end,player=player}
 end

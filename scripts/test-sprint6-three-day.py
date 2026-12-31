@@ -17,3 +17,4 @@ with tempfile.TemporaryDirectory() as d:
  subprocess.run(["lune","run","tests/CurioSprint6ThreeDayServer.test.luau",*paths[:4]],check=True)
  subprocess.run(["lune","run","tests/CurioSprint6ExhibitionUi.test.luau",paths[2]],check=True)
  subprocess.run(["lune","run","tests/CurioSprint6PaperModel.test.luau",paths[4]],check=True)
+ subprocess.run(["lune","run","tests/CurioSprint6ContextDisclosure.test.luau",*paths[:2]],check=True)
