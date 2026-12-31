@@ -2,7 +2,8 @@
 local fs,luau=require('@lune/fs'),require('@lune/luau')
 local Presentation=require('../review/sprint6-sync-product/SyncPresentation')
 for _,kind in {'Cup','Lantern'} do
- local source=fs.readFile('review/sprint6-sync-product/'..kind..'.client.luau')
+ local args=require('@lune/process').args
+ local source=fs.readFile(kind=='Cup' and args[1] or 'review/sprint6-sync-product/'..kind..'.client.luau')
  local anchor=kind=='Cup' and 'local trade, pendingRecords, pending, locked, handedOff' or 'local confirmedCurrent, confirmedPending'
  local a=assert(source:find(anchor,1,true)) local b=assert(source:find('gui = Instance.new("ScreenGui")',a,true))
  local wa=assert(source:find('Sync.watch(script,function(kind,snapshot)',b,true))

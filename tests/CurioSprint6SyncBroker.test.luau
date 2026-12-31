@@ -24,7 +24,8 @@ local remote={InvokeServer=function(_,action)
  return {ok=true,state={version=version,itemId='musicBox',curioPriceRef='token',discovered={mark=false,repair=version>=2}},storyToken=action=='get' and 'token' or nil}
 end}
 local env={game={GetService=function() return {WaitForChild=function() return remote end} end},script={Parent={WaitForChild=function() return 'state' end}},require=function() return State end,task=taskMock,Instance={new=function() return bindable() end}}
-local Broker=luau.load(fs.readFile('review/sprint6-sync-product/SyncBroker.luau'),{environment=env})()
+local args=require('@lune/process').args
+local Broker=luau.load(fs.readFile(args[1] or 'review/sprint6-sync-product/SyncBroker.luau'),{environment=env})()
 local ownerA={Destroying=signal()} local ownerB={Destroying=signal()} local seenA,seenB={},{}
 Broker.watch(ownerA,function(k,s) table.insert(seenA,{k,s}) end)
 Broker.watch(ownerB,function(k,s) table.insert(seenB,{k,s}) end)
@@ -46,4 +47,13 @@ delayed=false version=3 assert(Broker.request(ownerB,'get').state.version==3) dr
 assert(seenA[#seenA][1]=='changed' and seenA[#seenA][2].state.version==3)
 version=2 assert(coroutine.resume(zombie)) drain()
 assert(seenA[#seenA][2].state.version==3)
+if args[1] then
+ local observed={}
+ Broker.watchModal(ownerB,function(open) table.insert(observed,open) end)
+ Broker.setModal(true,ownerA) assert(Broker.isModalOpen() and observed[1]==true)
+ local count=sent local blocked=Broker.request(ownerB,'followup',{},3)
+ assert(not blocked.ok and sent==count)
+ Broker.setModal(false,ownerB) assert(Broker.isModalOpen())
+ Broker.setModal(false,ownerA) assert(not Broker.isModalOpen() and observed[2]==false)
+end
 print('Shared broker blocks overlap, broadcasts recovery and ignores late replies')

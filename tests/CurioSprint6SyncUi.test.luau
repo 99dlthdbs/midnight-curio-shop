@@ -31,19 +31,21 @@ for _,size in {{320,280},{565,280},{677,280},{677,338},{1280,720}} do
   end}
  end
  function sync.watch(owner,fn) watchers[owner]=fn end
+ function sync.setModal() end
  local exhibition={OnClientEvent=signal(),FireServer=function() end}
  local function envFor(owner)
   local playerGui=make('PlayerGui')
   return {game={GetService=function(_,name) if name=='Players' then return {LocalPlayer={WaitForChild=function() return playerGui end}} end return {WaitForChild=function(_,name) if name=='CurioExhibition' then return exhibition end return name end} end},
-   script={Parent={WaitForChild=function(_,name) return name end},owner=owner},
+   script={Parent={WaitForChild=function(_,name) return name end},Destroying=signal(),owner=owner},
    require=function(name) if name=='Sprint6SyncBroker' then return sync elseif name=='Sprint6SyncPresentation' then return Presentation elseif name=='PhoneLayout' then return Layout elseif name=='CupPendingSelection' then return Selection else return {read=function(r) return r.prices and r.prices.current or nil,{} end} end end,
    Instance={new=make},UDim2={new=function(xs,xo,ys,yo) return {xs=xs,xo=xo,ys=ys,yo=yo} end,fromScale=function(x,y) return {x=x,y=y} end,fromOffset=function(x,y) return {xo=x,yo=y} end},
    UDim={new=function(_,v) return v end},Vector2={new=function(x,y) return {X=x,Y=y} end},Color3={fromRGB=function(...) return {...} end},
-   Enum={ScreenInsets={CoreUISafeInsets='safe'},AutomaticSize={Y='Y'},SortOrder={LayoutOrder='order'}},task={defer=function(fn) fn() end}}
+   Enum={ScreenInsets={CoreUISafeInsets='safe'},SafeAreaCompatibility={None='none'},SelectionBehavior={Stop='stop'},AutomaticSize={Y='Y'},SortOrder={LayoutOrder='order'}},task={defer=function(fn) fn() end}}
  end
  local phoneEnv=envFor('phone') luau.load(fs.readFile('review/sprint6-sync-product/Phone.client.luau'),{environment=phoneEnv})()
  local phonePanel for _,x in all do if x.ClassName=='ScrollingFrame' then phonePanel=x end end
- local followEnv=envFor('followup') luau.load(fs.readFile('review/sprint6-sync-product/Followup.client.luau'),{environment=followEnv})()
+ local args=require('@lune/process').args
+ local followEnv=envFor('followup') luau.load(fs.readFile(args[1] or 'review/sprint6-sync-product/Followup.client.luau'),{environment=followEnv})()
  local followPanel for _,x in all do if x.ClassName=='ScrollingFrame' and x~=phonePanel then followPanel=x end end
  local function find(text) for _,x in all do if x.ClassName=='TextButton' and x.Text==text then return x end end error('missing '..text) end
  find('후속 부탁 검토').Activated.fn() phonePanel.CanvasPosition={X=0,Y=31} followPanel.CanvasPosition={X=0,Y=47}

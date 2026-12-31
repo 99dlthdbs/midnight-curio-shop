@@ -52,4 +52,12 @@ v19 `followup-product-review.project.json`과 복구 대응 프로젝트는 별�
 
 동기화 QA에는 `python3 scripts/build-sprint6-sync-product-guard.py /tmp/NEW-SYNC.rbxlx --server active --item compass`를 사용한다. 서버와 물건 선택지는 위와 같으며 기존 파일은 덮어쓰지 않는다. 브로커의 중복·지연·응답 유실·순서 역전, 두 사용자와 양 서버 합성 상태, 전화·후속 화면 양방향 갱신, 찻잔·종이 등의 발견 및 선택 표시, 320×280 등 화면 대역과 기존 회귀가 통과했다. 합성 UI는 실제 Roblox 글꼴·입력·포커스·네트워크를 증명하지 않고 보호 사본 간 데이터도 공유되지 않는다. e9e9839 QA 사본과 사용자 Studio는 수정하지 않았으며 별도 Studio에서 여섯 물건의 양방향 표시·스크롤·응답 유실 후 조회를 다시 검증해야 한다.
 
+## 실제 QA 후 패널·찻잔 가림 수정 후보
+
+305ccfb 고정 보호 사본의 독립 실제 Studio 677×338 활성 찻잔 QA에서 후속 패널과 기존 화면이 겹치고 금 관찰 시 3D 뷰 상단이 화면 밖으로 나갔다. 별도 `modal-product-review.project.json` 및 복구 대응 프로젝트는 후속 패널을 높은 `DisplayOrder`의 불투명 화면으로 표시하고 기존 화면 입력을 차단한다. 닫기 버튼은 스크롤 밖에 고정하며, 열 때 패널 내부에 포커스를 두고 닫을 때 아직 보이고 선택 가능한 기존 대상에 복원한다. 기존 대상이 사라지거나 가려졌으면 다시 열기 버튼으로 돌아가고, 사용자가 다른 곳으로 옮긴 포커스는 빼앗지 않는다. 패널이 열릴 때 진행 중인 찻잔 드래그를 취소해 스크롤을 복원한다.
+
+찻잔의 회전 버튼과 뷰를 한 묶음으로 배치하고 패널의 실제 논리 높이에 맞춘다. 금 또는 물의 부위 버튼을 선택하면 사용자가 곧바로 스크롤하거나 다른 입력을 하지 않은 경우에만 묶음 전체가 보이도록 이동하며, 질문 중에도 드래그 또는 회전 버튼을 사용할 수 있다. 표적이 가려지거나 패널 바깥에 있으면 선택하지 않는다. 기존에는 `InputObject.Position`에서 inset을 다시 빼고 있었는데, Roblox는 이를 `GuiObject.AbsolutePosition`과 같은 CoreUISafeInsets 좌표로 명시하므로 중복 보정을 제거했다. [GuiBase2d 좌표 문서](https://create.roblox.com/docs/reference/engine/classes/GuiBase2d), [ScreenGui 안전 영역 문서](https://create.roblox.com/docs/reference/engine/classes/ScreenGui).
+
+`python3 scripts/build-sprint6-modal-product-guard.py /tmp/NEW-MODAL.rbxlx --server active --item teaCup`은 새 경로에만 사본을 만든다. `--server recovery`와 여섯 `--item`을 선택할 수 있다. 320×280·565×280·677×280·677×338·1280×720 논리 크기의 합성 대역에서 패널 계층·닫기·포커스 복원, 전체 뷰와 표적 투영·가림, 회전, 스크롤과 패널 전환 중 드래그 취소를 검사했다. 실제 엔진의 안전 영역·글꼴·포커스·마우스·물리 터치는 아직 검증하지 않았으며 새 고정 head와 새 사본으로 독립 Studio QA가 필요하다. 기존 305ccfb 사본과 사용자 Studio는 변경하지 않았다.
+
 350·400 등은 검토용 합성 값이다. 인증 가능한 정책 출처, 구서버·지연 쓰기 배제, 역사 가격의 미상 처리와 미지 필드 보존, 게시 데이터 검증, 삭제 이력과 백업·복원·롤백, 독립 실제 Studio 및 실기기 QA가 출시 차단이다. 기본 서버 거부와 보호 사본의 격리를 유지한다. 승인 후 공통 서버 계약과 데이터 이관·복구를 먼저 확정하고 위 미연결 항목을 연결한 뒤 전체 고정 head 회귀와 독립 리뷰를 거친다. main 병합·게시·배포는 승인하지 않는다.

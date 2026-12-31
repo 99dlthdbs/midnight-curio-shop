@@ -254,6 +254,17 @@ jobs:
           rojo build sync-product-recovery-review.project.json -o "$RUNNER_TEMP/sync-product-recovery.rbxlx"
           python3 scripts/build-sprint6-sync-product-guard.py "$RUNNER_TEMP/sync-active-guard.rbxlx" --server active --item compass
           python3 scripts/build-sprint6-sync-product-guard.py "$RUNNER_TEMP/sync-recovery-guard.rbxlx" --server recovery --item teaCup
+          python3 scripts/generate-sprint6-modal-product.py --check
+          lune run tests/CurioSprint6ModalUi.test.luau
+          lune run tests/CurioSprint6ModalInspection.test.luau
+          lune run tests/CurioSprint6ModalGate.test.luau
+          lune run tests/CurioSprint6SyncBroker.test.luau review/sprint6-modal-product/SyncBroker.luau
+          lune run tests/CurioSprint6SyncUi.test.luau review/sprint6-modal-product/Followup.client.luau
+          lune run tests/CurioSprint6SyncProjection.test.luau review/sprint6-modal-product/Cup.client.luau
+          rojo build modal-product-review.project.json -o "$RUNNER_TEMP/modal-product.rbxlx"
+          rojo build modal-product-recovery-review.project.json -o "$RUNNER_TEMP/modal-product-recovery.rbxlx"
+          python3 scripts/build-sprint6-modal-product-guard.py "$RUNNER_TEMP/modal-active-guard.rbxlx" --server active --item teaCup
+          python3 scripts/build-sprint6-modal-product-guard.py "$RUNNER_TEMP/modal-recovery-guard.rbxlx" --server recovery --item teaCup
           rojo build phone-product-review.project.json -o "$RUNNER_TEMP/phone-product.rbxlx"
           rojo build phone-product-recovery-review.project.json -o "$RUNNER_TEMP/phone-product-recovery.rbxlx"
           python3 scripts/build-sprint6-phone-product-guard.py "$RUNNER_TEMP/phone-product-active-guard.rbxlx" --server active
