@@ -1,5 +1,8 @@
 -- Private review candidate: the server-only policy rejects before storage.
 local Policy = require(game:GetService("ServerStorage"):WaitForChild("Sprint6Candidate"):WaitForChild("ProductionPolicy"))
+-- Independent fail-closed barrier until historical price validation is integrated.
+local HISTORICAL_PRICE_CONTRACT_READY = false
+if not HISTORICAL_PRICE_CONTRACT_READY then return end
 if not Policy.allow() or not Policy.priceVersionReady() or not Policy.writerExclusionReady() then return end
 local DataStoreService = game:GetService("DataStoreService")
 local HttpService = game:GetService("HttpService")

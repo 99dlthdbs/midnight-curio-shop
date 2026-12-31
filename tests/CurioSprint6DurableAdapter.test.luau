@@ -73,7 +73,9 @@ local function server(path, codec)
   if kind == "RemoteFunction" then remote={} return remote end
   return {OnServerEvent={Connect=function(_, f) handler=f end},FireClient=function(_, p, items, own, unknown, mine) messages[p]={items=clone(items),own=own,unknown=unknown,mine=clone(mine)} end}
  end}}
- luau.load(fs.readFile(path),{environment=env})()
+ -- Synthetic fixture only: exercise the pre-existing adapter while the real barrier stays closed.
+ local candidate=replace(fs.readFile(path), "local HISTORICAL_PRICE_CONTRACT_READY = false", "local HISTORICAL_PRICE_CONTRACT_READY = true")
+ luau.load(candidate,{environment=env})()
  return {join=function(id) local p={UserId=id,DisplayName="P"..id,Character={FindFirstChild=function() return part end,FindFirstChildOfClass=function() return {Health=100} end}} added(p) return p end,leave=function(p) removed(p) end,
   call=function(p,a,v,version) now+=3 return remote.OnServerInvoke(p,a,v,version) end,
   send=function(p,a,version) now+=2 handler(p,a,version) end, messages=messages}
@@ -103,10 +105,16 @@ for _,path in {"src/server/sprint6/durable/ProductionActive.server.luau","src/se
  end},require=function(name) assert(name=="policy") return policy end}
  luau.load(fs.readFile(path),{environment=env})()
  assert(#calls==1 and calls[1]=="ServerStorage")
+ -- Even forged permissive policy cannot pass the independent code barrier.
+ table.clear(calls)
+ env.require=function() return {allow=function() return true end,priceVersionReady=function() return true end,writerExclusionReady=function() return true end} end
+ luau.load(fs.readFile(path),{environment=env})()
+ assert(#calls==1 and calls[1]=="ServerStorage", "unimplemented contract must stop before storage")
  for _,gate in {{false,true},{true,false}} do
   table.clear(calls)
   env.require=function(name) assert(name=="policy") return {allow=function() return true end,priceVersionReady=function() return gate[1] end,writerExclusionReady=function() return gate[2] end} end
-  luau.load(fs.readFile(path),{environment=env})()
+  local policyFixture=replace(fs.readFile(path), "local HISTORICAL_PRICE_CONTRACT_READY = false", "local HISTORICAL_PRICE_CONTRACT_READY = true")
+  luau.load(policyFixture,{environment=env})()
   assert(#calls==1 and calls[1]=="ServerStorage", "price or writer gate must stop before storage")
  end
 end

@@ -73,7 +73,9 @@ local function server(path, codec)
   if kind == "RemoteFunction" then remote={} return remote end
   return {OnServerEvent={Connect=function(_, f) handler=f end},FireClient=function(_, p, items, own, unknown, mine) messages[p]={items=clone(items),own=own,unknown=unknown,mine=clone(mine)} end}
  end}}
- luau.load(fs.readFile(path),{environment=env})()
+ -- Synthetic fixture only: exercise the pre-existing adapter while the real barrier stays closed.
+ local candidate=replace(fs.readFile(path), "local HISTORICAL_PRICE_CONTRACT_READY = false", "local HISTORICAL_PRICE_CONTRACT_READY = true")
+ luau.load(candidate,{environment=env})()
  return {join=function(id) local p={UserId=id,DisplayName="P"..id,Character={FindFirstChild=function() return part end,FindFirstChildOfClass=function() return {Health=100} end}} added(p) return p end,leave=function(p) removed(p) end,
   call=function(p,a,v,version) now+=3 return remote.OnServerInvoke(p,a,v,version) end,
   send=function(p,a,version) now+=2 handler(p,a,version) end, messages=messages}
