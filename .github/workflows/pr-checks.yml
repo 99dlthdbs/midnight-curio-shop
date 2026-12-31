@@ -177,6 +177,12 @@ jobs:
           lune run tests/CurioSprint6FixtureServer.test.luau
           lune run tests/CurioSprint6ReviewEnvelope.test.luau
           lune run tests/CurioSprint6LinkedInput.test.luau
+          lune run tests/CurioSprint6ThreeDayInput.test.luau
+          lune run tests/CurioSprint6HoldRecovery.test.luau
+          python3 scripts/build-sprint6-three-day.py "$RUNNER_TEMP/sprint6-three-day-active.rbxlx"
+          python3 scripts/build-sprint6-three-day.py "$RUNNER_TEMP/sprint6-three-day-recovery.rbxlx" --server recovery
+          python3 scripts/test-sprint6-three-day.py "$RUNNER_TEMP/sprint6-three-day-active.rbxlx"
+          python3 scripts/test-sprint6-three-day.py "$RUNNER_TEMP/sprint6-three-day-recovery.rbxlx"
           python3 scripts/build-sprint6-linked.py "$RUNNER_TEMP/sprint6-linked-active.rbxlx"
           python3 scripts/build-sprint6-linked.py "$RUNNER_TEMP/sprint6-linked-recovery.rbxlx" --server recovery
           python3 scripts/test-sprint6-linked.py "$RUNNER_TEMP/sprint6-linked-active.rbxlx"
