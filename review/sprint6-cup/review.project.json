@@ -1,1 +1,1 @@
-{"name":"Sprint 6 cup planning candidate","tree":{"$className":"DataModel","StarterPlayer":{"StarterPlayerScripts":{"Candidate":{"$path":"Candidate.luau"},"CandidateClient":{"$path":"Candidate.client.luau"}}}}}
+{"name":"Sprint 6 cup planning candidate","tree":{"$className":"DataModel","StarterPlayer":{"StarterPlayerScripts":{"Candidate":{"$path":"Candidate.luau"},"CupLayout":{"$path":"CupLayout.luau"},"CandidateClient":{"$path":"Candidate.client.luau"}}}}}

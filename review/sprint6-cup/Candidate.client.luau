@@ -2,19 +2,30 @@ local RunService = game:GetService("RunService")
 if not RunService:IsStudio() then return end
 local Players = game:GetService("Players")
 local Candidate = require(script.Parent:WaitForChild("Candidate"))
+local CupLayout = require(script.Parent:WaitForChild("CupLayout"))
 local state = Candidate.new()
 local gui = Instance.new("ScreenGui")
 gui.Name = "CupPlanningCandidate"
 gui.ResetOnSpawn = false
 gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
+local root = Instance.new("Frame")
+root.Name = "AvailableGuiArea"
+root.Size = UDim2.fromScale(1, 1)
+root.BackgroundTransparency = 1
+root.Parent = gui
 local panel = Instance.new("ScrollingFrame")
-panel.Size = UDim2.fromScale(0.9, 0.9)
-panel.Position = UDim2.fromScale(0.05, 0.05)
 panel.AutomaticCanvasSize = Enum.AutomaticSize.Y
 panel.CanvasSize = UDim2.new()
 panel.ScrollBarThickness = 6
 panel.BackgroundColor3 = Color3.fromRGB(43, 34, 36)
-panel.Parent = gui
+panel.Parent = root
+local function updatePanelLayout()
+    local margin, width = CupLayout.panel(root.AbsoluteSize.X, root.AbsoluteSize.Y)
+    panel.Size = UDim2.new(0, width, 0.9, 0)
+    panel.Position = UDim2.new(0, margin, 0.05, 0)
+end
+root:GetPropertyChangedSignal("AbsoluteSize"):Connect(updatePanelLayout)
+updatePanelLayout()
 local list = Instance.new("UIListLayout")
 list.Padding = UDim.new(0, 5)
 list.SortOrder = Enum.SortOrder.LayoutOrder
