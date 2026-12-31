@@ -1,0 +1,49 @@
+name: Cup exhibition notice checks
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, edited]
+permissions:
+  contents: read
+jobs:
+  notice:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          persist-credentials: false
+      - name: Install pinned tools
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 3 -o /tmp/rojo.zip https://github.com/rojo-rbx/rojo/releases/download/v7.7.1/rojo-7.7.1-linux-x86_64.zip
+          curl -fsSL --retry 3 -o /tmp/lune.zip https://github.com/lune-org/lune/releases/download/v0.8.9/lune-0.8.9-linux-x86_64.zip
+          echo '00feb4fa0829a1dd72b49df2639da519a352bfe13cadcd83969e2ba2bb5693c4  /tmp/rojo.zip' | sha256sum --check
+          echo 'eb30bdde967ba97951a4e0cafa0a197396ddd68dfc58e1b60349129c178eee8b  /tmp/lune.zip' | sha256sum --check
+          mkdir -p "$RUNNER_TEMP/cup-notice-tools"
+          unzip -q /tmp/rojo.zip -d "$RUNNER_TEMP/cup-notice-tools"
+          unzip -q /tmp/lune.zip -d "$RUNNER_TEMP/cup-notice-tools"
+          chmod +x "$RUNNER_TEMP/cup-notice-tools/rojo" "$RUNNER_TEMP/cup-notice-tools/lune"
+          echo "$RUNNER_TEMP/cup-notice-tools" >> "$GITHUB_PATH"
+      - name: Verify notice, prior flows and release gates
+        run: |
+          python3 scripts/generate-sprint6-cup-notice-projects.py --check
+          python3 tests/CurioSprint6CupNoticeProject.test.py
+          lune run tests/CurioSprint6CupNoticeLayout.test.luau
+          lune run tests/CurioSprint6CupNoticeBehavior.test.luau
+          lune run tests/CurioSprint6CupNoticePending.test.luau
+          lune run tests/CurioSprint6CupNoticeExhibition.test.luau
+          lune run tests/CurioSprint6CupNoticeSizing.test.luau
+          lune run tests/CurioSprint6CupNoticeClient.test.luau
+          lune run tests/CurioSprint6CupNoticeServer.test.luau
+          lune run tests/CurioSprint6CupNoticeIntegration.test.luau
+          rojo build cup-notice-product-review.project.json -o "$RUNNER_TEMP/cup-notice-product-active.rbxlx"
+          rojo build cup-notice-product-recovery-review.project.json -o "$RUNNER_TEMP/cup-notice-product-recovery.rbxlx"
+      - name: Verify protected synthetic copies
+        shell: bash
+        run: |
+          set -euo pipefail
+          for server in active recovery; do
+            output="$RUNNER_TEMP/cup-notice-$server.rbxlx"
+            python3 scripts/build-sprint6-cup-notice-guard.py "$output" --server "$server"
+            python3 scripts/test-sprint6-cup-notice-guard.py "$output" --server "$server"
+          done
