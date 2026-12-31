@@ -1,0 +1,11 @@
+-- Re-run the existing five-item server regression against v18 templates.
+local fs,luau=require('@lune/fs'),require('@lune/luau')
+local prior=fs.readFile('tests/CurioSprint6CupServer.test.luau')
+prior=prior:gsub('review/sprint6%-cup%-server/generated/', 'review/sprint6-compass-server/generated/')
+prior=prior:gsub('curio%-cup%-price%-v16', 'curio-compass-price-v18')
+luau.load(prior,{environment={require=function(name) return require(name) end}})()
+local source=fs.readFile('tests/CurioSprint6PhoneServer.test.luau')
+source=source:gsub('review/sprint6%-phone%-server/generated/', 'review/sprint6-compass-server/generated/')
+source=source:gsub("records%[key%]%.format=='curio%-phone%-price%-v17'", "records[key].format=='curio-compass-price-v18'")
+luau.load(source,{environment={require=function(name) return require(name) end}})()
+print('Five-item phone-path regression passed on v18 candidate')

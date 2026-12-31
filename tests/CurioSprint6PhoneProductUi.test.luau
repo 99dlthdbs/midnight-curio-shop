@@ -36,7 +36,8 @@ for _,size in {{320,280},{565,280},{677,280},{677,338},{1280,720}} do
   Enum={ScreenInsets={CoreUISafeInsets='safe'},AutomaticSize={Y='Y'},SortOrder={LayoutOrder='LayoutOrder'}},
   task={defer=function(fn) fn() end},
  }
- luau.load(fs.readFile('review/sprint6-phone-product/Phone.client.luau'),{environment=env})()
+ local args=require('@lune/process').args
+ luau.load(fs.readFile(args[1] or 'review/sprint6-phone-product/Phone.client.luau'),{environment=env})()
  local panel,labels,buttons=nil,{},{}
  for _,x in instances do
   if x.ClassName=='ScrollingFrame' then panel=x end
@@ -44,6 +45,9 @@ for _,size in {{320,280},{565,280},{677,280},{677,338},{1280,720}} do
   if x.ClassName=='TextButton' then table.insert(buttons,x) end
  end
  assert(panel.CanvasPosition.Y==0,'initial get must not scroll title or customer text out of view')
+ if #args>0 then
+  for _,x in labels do assert(x.TextScaled==false and x.TextSize==18 and x.AutomaticSize=='Y','long labels must wrap and grow') end
+ end
  local margin,width=Layout.panel(size[1],size[2])
  assert(panel.Position.xo==margin and panel.Size.xo==width)
  local names={['오르골']=false,['회중시계']=false,['종이 등']=false,['찻잔']=false,['탁상전화']=false}

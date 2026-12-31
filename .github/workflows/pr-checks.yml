@@ -222,6 +222,17 @@ jobs:
           python3 scripts/generate-sprint6-phone-server.py --check
           python3 scripts/generate-sprint6-phone-product.py --check
           lune run tests/CurioSprint6CupNoticeFocusBehavior.test.luau review/sprint6-phone-product/Cup.client.luau
+          python3 scripts/generate-sprint6-compass-server.py --check
+          python3 scripts/generate-sprint6-six-product.py --check
+          lune run tests/CurioSprint6CompassServer.test.luau
+          lune run tests/CurioSprint6CompassClient.test.luau
+          lune run tests/CurioSprint6SixGate.test.luau
+          lune run tests/CurioSprint6SixRegression.test.luau
+          lune run tests/CurioSprint6SixUi.test.luau
+          rojo build six-product-review.project.json -o "$RUNNER_TEMP/six-product.rbxlx"
+          rojo build six-product-recovery-review.project.json -o "$RUNNER_TEMP/six-product-recovery.rbxlx"
+          python3 scripts/build-sprint6-six-product-guard.py "$RUNNER_TEMP/six-active-guard.rbxlx" --server active
+          python3 scripts/build-sprint6-six-product-guard.py "$RUNNER_TEMP/six-recovery-guard.rbxlx" --server recovery
           rojo build phone-product-review.project.json -o "$RUNNER_TEMP/phone-product.rbxlx"
           rojo build phone-product-recovery-review.project.json -o "$RUNNER_TEMP/phone-product-recovery.rbxlx"
           python3 scripts/build-sprint6-phone-product-guard.py "$RUNNER_TEMP/phone-product-active-guard.rbxlx" --server active
