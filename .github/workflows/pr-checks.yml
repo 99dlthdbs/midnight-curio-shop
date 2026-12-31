@@ -80,6 +80,8 @@ jobs:
           chmod +x "$RUNNER_TEMP/curio-tools/rojo" "$RUNNER_TEMP/curio-tools/lune"
           chmod +x "$RUNNER_TEMP/curio-reader/lune"
           echo "$RUNNER_TEMP/curio-tools" >> "$GITHUB_PATH"
+      - name: Test and build isolated phone planning candidate
+        run: python3 scripts/build-sprint6-phone-review.py "$RUNNER_TEMP/phone-candidate.rbxlx"
       - name: Build Roblox place
         run: sh scripts/build-place.sh "$RUNNER_TEMP/midnight-curio.rbxlx"
       - name: Verify default instance configuration and serialized sources
