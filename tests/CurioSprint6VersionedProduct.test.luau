@@ -1,6 +1,10 @@
 -- Actual alternate product servers with a fake registry and in-memory store.
 -- Source edits below exist only in this Lune process and enable the closed gate.
 local fs,luau=require('@lune/fs'),require('@lune/luau')
+-- Roblox exposes the callback as write-only; the PR98 read must fail here.
+local readOnlyMock=setmetatable({}, {__index=function(_,key) if key=='OnServerInvoke' then error('OnServerInvoke is write-only') end end})
+local oldRead=luau.load('return remote.OnServerInvoke',{environment={remote=readOnlyMock}})
+assert(not pcall(oldRead),'a callback property read must fail')
 local fixture=fs.readFile('tests/CurioSprint6DurableAdapter.test.luau')
 local anchor='local active=server("src/server/sprint6/durable/ProductionActive.server.luau",Codec)'
 local at=assert(fixture:find(anchor,1,true))
@@ -17,6 +21,14 @@ local versions={v300={base=300,mark=20,repair=-20,general=350,collector=500},v35
 local registry={versions=function() return clone(versions) end,issue=function() return current end,trustedStoreProvenance=function() return true end}
 local function server(path, codec)]])
 once('assert(child=="ProductionPolicy") return child','return child')
+once('local added, removed, remote, handler, messages = nil, nil, nil, nil, {}', 'local added, removed, remote, handler, messages, callback, assignments = nil, nil, nil, nil, {}, nil, 0')
+once('if kind == "RemoteFunction" then remote={} return remote end', [[if kind == "RemoteFunction" then
+   remote=setmetatable({}, {__index=function(_,key) if key=="OnServerInvoke" then error("OnServerInvoke is write-only") end end,
+    __newindex=function(t,key,value) if key=="OnServerInvoke" then assignments+=1 callback=value else rawset(t,key,value) end end})
+   return remote
+  end]])
+once('luau.load(candidate,{environment=env})()\n return {join=', 'luau.load(candidate,{environment=env})()\n assert(type(callback)=="function" and assignments==1, "callback must be assigned exactly once")\n return {join=')
+once('now+=3 return remote.OnServerInvoke(p,a,v,version)', 'now+=3 return callback(p,a,v,version)')
 once('require=function(name) return name == "ProductionPolicy"', 'require=function(name) return name=="PriceSession" and PriceSession or name=="PriceRulesFactory" and PriceFactory or name=="PriceRegistry" and registry or name == "ProductionPolicy"')
 local body=[==[
 -- Real templates stop before storage even if all policy flags are forged true.

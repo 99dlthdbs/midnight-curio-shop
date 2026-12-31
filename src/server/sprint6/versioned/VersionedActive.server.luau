@@ -185,7 +185,7 @@ Players.PlayerAdded:Connect(loadPlayer)
 Players.PlayerRemoving:Connect(function(player) sessions[player] = nil; publishExhibitions() end)
 for _, player in Players:GetPlayers() do task.spawn(loadPlayer, player) end
 
-remote.OnServerInvoke = function(player, action, value, expectedVersion)
+local function runConfirmedAction(player, action, value, expectedVersion)
 	local session = sessions[player]
 	if not session or session.busy then return { ok = false, message = "잠시 후 다시 시도하세요." } end
 	if session.error then return { ok = false, message = session.error } end
@@ -584,7 +584,6 @@ remote.OnServerInvoke = function(player, action, value, expectedVersion)
 	return { ok = true, state = copy(nextState), message = message, storyToken = action == "start" and session.storyToken or nil, trial = publicTrial(session), pending = copy(session.exhibitionLedger.pending.records), canCarry = canCarry(session), carryFinal = carryFinal(session), carryActive = carryActive(session) }
 end
 
-local runConfirmedAction = remote.OnServerInvoke
 remote.OnServerInvoke = function(player, action, value, expectedVersion)
     local result = runConfirmedAction(player, action, value, expectedVersion)
     local session = sessions[player]
