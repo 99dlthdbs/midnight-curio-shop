@@ -233,6 +233,16 @@ jobs:
           rojo build six-product-recovery-review.project.json -o "$RUNNER_TEMP/six-product-recovery.rbxlx"
           python3 scripts/build-sprint6-six-product-guard.py "$RUNNER_TEMP/six-active-guard.rbxlx" --server active
           python3 scripts/build-sprint6-six-product-guard.py "$RUNNER_TEMP/six-recovery-guard.rbxlx" --server recovery
+          python3 scripts/generate-sprint6-followup-server.py --check
+          python3 scripts/generate-sprint6-followup-product.py --check
+          lune run tests/CurioSprint6FollowupServer.test.luau
+          lune run tests/CurioSprint6FollowupRegression.test.luau
+          lune run tests/CurioSprint6FollowupUi.test.luau
+          lune run tests/CurioSprint6FollowupGate.test.luau
+          rojo build followup-product-review.project.json -o "$RUNNER_TEMP/followup-product.rbxlx"
+          rojo build followup-product-recovery-review.project.json -o "$RUNNER_TEMP/followup-product-recovery.rbxlx"
+          python3 scripts/build-sprint6-followup-product-guard.py "$RUNNER_TEMP/followup-active-guard.rbxlx" --server active --item compass
+          python3 scripts/build-sprint6-followup-product-guard.py "$RUNNER_TEMP/followup-recovery-guard.rbxlx" --server recovery --item teaCup
           rojo build phone-product-review.project.json -o "$RUNNER_TEMP/phone-product.rbxlx"
           rojo build phone-product-recovery-review.project.json -o "$RUNNER_TEMP/phone-product-recovery.rbxlx"
           python3 scripts/build-sprint6-phone-product-guard.py "$RUNNER_TEMP/phone-product-active-guard.rbxlx" --server active
