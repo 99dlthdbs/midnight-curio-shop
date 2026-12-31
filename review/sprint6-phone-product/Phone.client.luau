@@ -6,6 +6,7 @@ local Selection = require(script.Parent:WaitForChild("CupPendingSelection"))
 local remote = ReplicatedStorage:WaitForChild("CurioAction")
 local exhibition = ReplicatedStorage:WaitForChild("CurioExhibition")
 local handoff = script.Parent:WaitForChild("Sprint6Handoff")
+local itemNames={musicBox="오르골",pocketWatch="회중시계",paperLantern="종이 등",teaCup="찻잔",deskPhone="탁상전화"}
 local trade, records, prices, pendingPrices = nil, {}, nil, {}
 local busy, locked, gone, chosen = false, false, false, nil
 local gui = Instance.new("ScreenGui")
@@ -69,16 +70,23 @@ local status=label("진행을 확인하고 있어요.",86)
 local priceLabel=label("합성 가격 확인 전",58)
 local choiceLabel=label("선택 전",92)
 local refreshPending
-local function invoke(action,value)
-    if gone or busy or (locked and action~="get") or (action~="get" and not trade) then return false end
+local function invoke(action,value,initial)
+    if gone then return false end
+    if busy then status.Text="앞선 요청을 처리하고 있어요." return false end
+    if (locked and action~="get") or (action~="get" and not trade) then return false end
     if (action=="offer" or action=="counterAccept" or action=="sell") and not prices then return false end
     if (action=="pendingSellGeneral" or action=="pendingSellCollector") and not pendingPrices[value] then return false end
     busy=true
     local ok,result=pcall(function() return remote:InvokeServer(action,value,trade and trade.version or nil) end)
     busy=false
+    if ok and type(result)=="table" and result.ok==false and result.reason=="throttled" then
+        status.Text="요청이 너무 많아요. 잠시 후 다시 시도하세요."
+        return false
+    end
     if not ok or type(result)~="table" or type(result.state)~="table" then
         locked=true prices=nil pendingPrices={}
-        reveal(status,"결과를 확인하지 못했어요. 현재 상태를 다시 확인해 주세요.")
+        if initial then status.Text="결과를 확인하지 못했어요. 현재 상태를 다시 확인해 주세요."
+        else reveal(status,"결과를 확인하지 못했어요. 현재 상태를 다시 확인해 주세요.") end
         return false
     end
     trade=result.state records=type(result.pending)=="table" and result.pending or {}
@@ -95,7 +103,8 @@ local function invoke(action,value)
         choiceLabel.Text="이번 선택 화면에서는 기록 장치를 켜지 않아요. 벨 그림 표시가 꺼지고 메시지가 표시되지 않아요. 손님은 다음에 다시 확인하기로 해요."
     end
     if refreshPending then refreshPending() end
-    reveal(status,result.message or "현재 상태를 확인했어요.")
+    if initial then status.Text=result.message or "현재 상태를 확인했어요."
+    else reveal(status,result.message or "현재 상태를 확인했어요.") end
     return result.ok==true
 end
 button("현재 상태 확인",function() invoke("get") end)
@@ -130,11 +139,12 @@ refreshPending=function()
     for i,record in ipairs(records) do
         local id=record.id
         local x=Instance.new("TextButton") x.Size=UDim2.new(1,0,0,48) x.LayoutOrder=i
-        x.Text=(chosen==id and "선택됨 · " or "선택 · ")..i.." · "..tostring(record.trade.itemId)
+        x.Text=(chosen==id and "선택됨 · " or "선택 · ")..i.." · "..(itemNames[record.trade.itemId] or "종류 확인 안 됨")
         x.TextWrapped=true x.TextScaled=true x.Selectable=true x.Parent=list
         x.Activated:Connect(function() if not busy and not locked and Selection.find(records,id) then chosen=id refreshPending() end end)
     end
-    pendingLabel.Text=chosen and ("선택 ID: "..chosen) or "보류품을 선택해 주세요."
+    local selectedRecord=chosen and Selection.find(records,chosen)
+    pendingLabel.Text=selectedRecord and ((itemNames[selectedRecord.trade.itemId] or "종류 확인 안 됨").." · 선택됨") or "보류품을 선택해 주세요."
 end
 local function selected(action)
     if busy or locked then return end
@@ -154,9 +164,9 @@ exhibition.OnClientEvent:Connect(function(items,sharing,unknown,mine)
     local lines={mine=="error" and "전시를 확인하지 못했어요." or unknown and "이전 전시 수량 미상" or "개별 전시"}
     for _,group in ipairs({type(items)=="table" and items or {},type(mine)=="table" and mine or {}}) do
         for _,entry in ipairs(group) do
-            if type(entry)=="table" then table.insert(lines,tostring(entry.name).." · "..tostring(entry.item)..(entry.kindOnly and " · 수량 미상" or " · #"..tostring(entry.ordinal))) end
+            if type(entry)=="table" then table.insert(lines,(type(entry.name)=="string" and entry.name or "전시").." · "..(itemNames[entry.item] or "종류 확인 안 됨")..(entry.kindOnly and " · 수량 미상" or " · #"..tostring(entry.ordinal))) end
         end
     end
     exhibitionLabel.Text=table.concat(lines,"\n")
 end)
-invoke("get")
+invoke("get",nil,true)

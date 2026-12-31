@@ -9,7 +9,7 @@ function Rules.itemName(state)
 end
 
 function Rules.itemObject(state)
-	return Rules.itemName(state) .. (Rules.itemId(state) == "pocketWatch" and "를" or "을")
+	return Rules.itemName(state) .. ((Rules.itemId(state) == "pocketWatch" or Rules.itemId(state) == "deskPhone") and "를" or "을")
 end
 
 -- These values describe the publicly explained asking price, not acceptance thresholds.
@@ -239,9 +239,9 @@ function Rules.apply(state, action, value)
 		return true, "이번에는 사지 않았어요."
 	elseif action == "observe" and state.phase == "night" then
 		state.observed = true
-		return true, Rules.itemId(state) == "pocketWatch" and "시계를 열자 불빛이 어두워졌어요!" or "뚜껑을 열자 불빛이 어두워졌어요!"
+		return true, Rules.itemId(state) == "deskPhone" and "전화를 살펴보자 벨 그림 표시가 켜졌어요." or Rules.itemId(state) == "pocketWatch" and "시계를 열자 불빛이 어두워졌어요!" or "뚜껑을 열자 불빛이 어두워졌어요!"
 	elseif action == "store" and state.phase == "night" then
-		if not state.observed then return fail("먼저 " .. Rules.itemObject(state) .. " 열어봐요.") end
+		if not state.observed then return fail("먼저 " .. Rules.itemObject(state) .. (Rules.itemId(state) == "deskPhone" and " 관찰해요." or " 열어봐요.")) end
 		state.stable = true
 		state.day += 1
 		state.phase = "sell"

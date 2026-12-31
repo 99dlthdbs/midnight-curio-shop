@@ -199,7 +199,7 @@ local function runConfirmedAction(player, action, value, expectedVersion)
 	local now = os.clock()
 	session.tokens = math.min(5, session.tokens + (now - session.lastRequest) * 0.5)
 	session.lastRequest = now
-	if session.tokens < 1 then return { ok = false, message = "요청이 너무 많아요. 잠시 후 다시 시도하세요." } end
+	if session.tokens < 1 then return { ok = false, reason = "throttled", message = "요청이 너무 많아요. 잠시 후 다시 시도하세요." } end
 	session.tokens -= 1
 	if type(action) ~= "string" or #action > 32 then return { ok = false, message = "알 수 없는 요청이에요." } end
 	-- Review option A uses the exact same atomic transition as restart.
@@ -210,7 +210,7 @@ local function runConfirmedAction(player, action, value, expectedVersion)
 		local message = carryFinal(session) and "3일이 끝났어요. 다시 시작한 뒤 이 물건을 계속 처리해요." or session.state.phase == "waiting" and "손님: 안녕하세요! 이 물건 좀 봐 주실래요?" or messages[session.state.result]
 		if not message and session.state.phase == "night" then
 			local item = session.state.purchasePrice and (session.state.purchasePrice .. "코인에 산 " .. object) or object
-			message = item .. (session.state.observed and " 진열장에 넣어보세요." or " 열어보세요.")
+			message = item .. (session.state.observed and " 진열장에 넣어보세요." or (session.state.itemId == "deskPhone" and " 관찰해보세요." or " 열어보세요."))
 		elseif not message and session.state.phase == "sell" then
 			message = object .. " 팔거나 가게에 전시할지 골라보세요."
 		end
