@@ -248,6 +248,8 @@ jobs:
           python3 scripts/build-sprint6-review.py "$RUNNER_TEMP/sprint6-review.rbxlx"
           lune run tests/CurioSprint6Compass.test.luau
           lune run tests/CurioSprint6CompassUi.test.luau
+          lune run tests/CurioNextFour.test.luau
+          lune run tests/CurioNextFourUi.test.luau
           lune run tests/CurioProgressEnvelope.test.luau
           lune run tests/CurioPersistentExhibition.test.luau
           lune run tests/CurioInstanceExhibition.test.luau
