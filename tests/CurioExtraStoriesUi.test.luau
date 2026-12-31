@@ -1,92 +1,81 @@
--- Layout and interactions use doubles, not Roblox rendering or real touch controls.
-local fs, luau = require("@lune/fs"), require("@lune/luau")
-local Stories = require("../review/extra-stories/Stories")
-local Rules = require("../src/shared/CurioRules")
-
-local instances = {}
+-- UI doubles: no Roblox rendering, native keyboard traversal or physical touch.
+local fs,luau=require("@lune/fs"),require("@lune/luau")
+local Stories=require("../review/extra-stories/Stories")
+local Rules=require("../src/shared/CurioRules")
+local objects={}
+local scroll={X=0,Y=0}; local scrollWrites=0
 local function make(kind)
-    local x = {ClassName=kind}
-    if kind == "Frame" then
-        x.AbsoluteSize={X=677,Y=280}
-        x.GetPropertyChangedSignal=function(self, name)
-            assert(name == "AbsoluteSize")
-            return {Connect=function(_, fn) self.resized=fn end}
-        end
+    local x={ClassName=kind}
+    if kind=="ScrollingFrame" then
+        setmetatable(x,{__index=function(_,key) if key=="CanvasPosition" then return scroll end end,
+            __newindex=function(t,key,value) if key=="CanvasPosition" then scroll=value; scrollWrites+=1 else rawset(t,key,value) end end})
     end
-    if kind == "TextButton" then x.Activated={Connect=function(self, fn) self.fn=fn end} end
-    table.insert(instances,x)
-    return x
+    if kind=="Frame" then
+        x.AbsoluteSize={X=677,Y=280}
+        x.GetPropertyChangedSignal=function(self,name) assert(name=="AbsoluteSize"); return {Connect=function(_,fn) self.resized=fn end} end
+    end
+    if kind=="TextButton" then x.Activated={Connect=function(self,fn) self.fn=fn end} end
+    table.insert(objects,x); return x
 end
-local env = {
-    game={GetService=function(_,name)
-        if name == "RunService" then return {IsStudio=function() return true end} end
+local keyboard={SelectedObject=nil}
+local env={game={GetService=function(_,name)
+        if name=="RunService" then return {IsStudio=function() return true end} end
+        if name=="GuiService" then return keyboard end
         return {LocalPlayer={WaitForChild=function() return {} end}}
     end},
     script={Parent={WaitForChild=function(_,name) return name end}},
-    require=function(name) return name == "Rules" and Rules or Stories end,
-    Instance={new=make},
-    UDim2={fromScale=function(x,y) return {X=x,Y=y} end, new=function(xs,xo,ys,yo) return {xs=xs,xo=xo,ys=ys,height=yo} end},
-    UDim={new=function(_,offset) return offset end},
-    Vector2={new=function(x,y) return {X=x,Y=y} end},
-    Color3={fromRGB=function(...) return {...} end},
-    Enum={AutomaticSize={Y="Y"}, SortOrder={LayoutOrder="LayoutOrder"}},
-    task={defer=function(fn) fn() end},
-}
+    require=function(name) return name=="Rules" and Rules or Stories end,
+    Instance={new=make},UDim2={fromScale=function(x,y) return {X=x,Y=y} end,new=function(xs,xo,ys,yo) return {xs=xs,xo=xo,ys=ys,yo=yo} end},
+    UDim={new=function(_,v) return v end},Color3={fromRGB=function(...) return {...} end},
+    Enum={AutomaticSize={Y="Y"},SortOrder={LayoutOrder="LayoutOrder"}}}
 luau.load(fs.readFile("review/extra-stories/Review.client.luau"),{environment=env})()
-local panel,root,layout
-local controls={}
-for _,x in instances do
-    if x.ClassName == "ScrollingFrame" then panel=x end
-    if x.ClassName == "Frame" then root=x end
-    if x.ClassName == "UIListLayout" then layout=x end
-    if x.ClassName == "TextLabel" or x.ClassName == "TextButton" then table.insert(controls,x) end
+local root,panel,labels,buttons=nil,nil,{},{}
+for _,x in objects do
+    if x.ClassName=="Frame" then root=x end
+    if x.ClassName=="ScrollingFrame" then panel=x end
+    if x.ClassName=="TextLabel" then table.insert(labels,x) end
+    if x.ClassName=="TextButton" then buttons[x.Text]=x end
 end
-assert(panel.Parent == root and layout.SortOrder == "LayoutOrder")
-for i,x in controls do assert(x.LayoutOrder == i) end
-local function find(t)
-    for _,x in controls do if x.Text == t then return x end end
-    error("missing "..t)
+local intro,result,clue=labels[1],labels[2],labels[4]
+assert(intro.Parent==root and result.Parent==root and clue.Parent==panel)
+local function press(name)
+    local b=assert(buttons[name],name); assert(b.Selectable and b.Activated.fn and b.Size.yo>=44)
+    keyboard.SelectedObject=b
+    local oldY,oldWrites=scroll.Y,scrollWrites
+    b.Activated.fn()
+    assert(scroll.Y==oldY and scrollWrites==oldWrites and keyboard.SelectedObject==b)
 end
-local music=find("오르골: 수리 기록 부탁")
-local watch=find("회중시계: 두 시계 구별")
-local mark=find("시계 표시 살펴보기")
-local repair=find("수선 자국 살펴보기")
-local star=find("표시: 별")
-local circle=find("표시: 원")
-local one=find("수선: 1줄")
-local three=find("수선: 3줄")
-local first=find("오르골 수선 알리기 / 시계 표시만 알리기")
-local second=find("오르골 수선 보류 / 시계 표시와 수선 알리기")
-for _,x in {music,watch,mark,repair,star,circle,one,three,first,second} do assert(x.Selectable and x.Activated.fn and x.Size.height >= 44) end
 for _,size in {{320,280},{565,280},{677,280},{677,338},{1280,720}} do
     root.AbsoluteSize={X=size[1],Y=size[2]}; root.resized()
-    assert(panel.Position.xo >= 0 and panel.Size.xo > 0 and panel.Position.xo+panel.Size.xo <= size[1])
-    panel.AbsolutePosition={Y=size[2]*.05}; panel.AbsoluteSize={Y=size[2]*.9}; panel.CanvasPosition={X=0,Y=0}
-    local y=0
-    for _,x in controls do x.AbsolutePosition={Y=panel.AbsolutePosition.Y+y}; x.AbsoluteSize={Y=x.Size.height}; y+=x.Size.height+6 end
-    panel.AbsoluteCanvasSize={Y=y}
-    local function press(x)
-        local prev=panel.CanvasPosition.Y
-        for _,item in controls do item.AbsolutePosition.Y-=prev end
-        x.Activated.fn()
-        for _,item in controls do item.AbsolutePosition.Y+=prev end
-    end
-    local function visible(x)
-        local top=x.AbsolutePosition.Y-panel.AbsolutePosition.Y-panel.CanvasPosition.Y
-        assert(top >= -0.001 and top+x.AbsoluteSize.Y <= panel.AbsoluteSize.Y+0.001)
-    end
-    press(music); press(repair); assert(controls[5].Text:find("│",1,true)); visible(controls[5])
-    press(one); assert(controls[17].Text:find("다시",1,true)); visible(controls[17])
-    press(three); press(first); assert(controls[17].Text:find("공개 켜짐",1,true)); visible(controls[17])
-    press(second); assert(controls[17].Text:find("공개 꺼짐",1,true))
-    press(watch); press(mark); assert(controls[5].Text:find("★",1,true)); visible(controls[5])
-    press(circle); assert(controls[17].Text:find("다시",1,true))
-    press(star); press(second); assert(controls[17].Text:find("수선 부위",1,true))
-    press(first); assert(controls[17].Text:find("표시만 공개",1,true))
-    press(repair); press(three); press(second); assert(controls[17].Text:find("표시와 수선 공개",1,true)); visible(controls[17])
+    assert(intro.Position.xo>=0 and intro.Position.xo+intro.Size.xo<=size[1])
+    assert(intro.Position.yo+intro.Size.yo<=panel.Position.yo)
+    assert(size[2]+panel.Size.yo+panel.Position.yo<=size[2]+result.Position.yo)
+    assert(size[2]+panel.Size.yo>0 and result.Size.yo==68)
+    scroll={X=0,Y=0}
+    press("오르골: 수리 기록 부탁"); assert(intro.Text:find("수리 기록",1,true) and intro.Text:find("수선 자국",1,true))
+    assert(scroll.Y==0 and result.Text:find("수선 부위",1,true))
+    scroll={X=0,Y=788} -- Simulate a later user scroll, not a programmatic assignment.
+    press("오르골 수선 알리기 / 시계 표시만 알리기"); assert(result.Text:find("먼저",1,true))
+    press("수선: 3줄"); assert(result.Text:find("먼저",1,true))
+    press("수선 자국 살펴보기"); assert(clue.Text:find("│",1,true))
+    press("수선: 1줄"); assert(result.Text:find("다시",1,true))
+    press("수선: 3줄"); press("오르골 수선 알리기 / 시계 표시만 알리기"); assert(result.Text:find("공개 켜짐",1,true))
+    press("오르골 수선 보류 / 시계 표시와 수선 알리기"); assert(result.Text:find("공개 꺼짐",1,true))
+    scroll={X=0,Y=0}
+    press("회중시계: 두 시계 구별"); assert(intro.Text:find("두 시계",1,true) and intro.Text:find("표시",1,true))
+    assert(scroll.Y==0 and result.Text:find("표시를 선택",1,true))
+    scroll={X=0,Y=463}
+    press("수선 자국 살펴보기"); assert(result.Text:find("먼저",1,true))
+    press("시계 표시 살펴보기"); assert(clue.Text:find("★",1,true))
+    press("표시: 원"); assert(result.Text:find("다시",1,true))
+    press("표시: 별"); press("오르골 수선 보류 / 시계 표시와 수선 알리기"); assert(result.Text:find("수선 부위",1,true))
+    press("오르골 수선 알리기 / 시계 표시만 알리기"); assert(result.Text:find("표시만 공개",1,true))
+    press("수선 자국 살펴보기"); press("수선: 1줄"); assert(result.Text:find("다시",1,true))
+    press("수선: 3줄"); press("오르골 수선 보류 / 시계 표시와 수선 알리기"); assert(result.Text:find("표시와 수선 공개",1,true))
+    press("오르골 수선 알리기 / 시계 표시만 알리기"); assert(result.Text:find("표시만 공개",1,true))
 end
-local count=#instances
-env.game.GetService=function(_,name) assert(name == "RunService"); return {IsStudio=function() return false end} end
-luau.load(fs.readFile("review/extra-stories/Review.client.luau"),{environment=env})()
-assert(#instances==count)
-print("Extra stories synthetic UI sizes, actions and Studio guard passed")
+assert(scrollWrites==0)
+local count=#objects
+env.game.GetService=function(_,name) assert(name=="RunService"); return {IsStudio=function() return false end} end
+luau.load(fs.readFile("review/extra-stories/Review.client.luau"),{environment=env})(); assert(#objects==count)
+print("Extra stories context, scroll/focus preservation, actions and Studio guard passed")
