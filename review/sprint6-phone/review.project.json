@@ -1,1 +1,1 @@
-{"name":"PhonePlanningCandidate","tree":{"\u0024className":"DataModel","StarterPlayer":{"StarterPlayerScripts":{"Candidate":{"\u0024path":"Candidate.luau"},"CandidateClient":{"\u0024path":"Candidate.client.luau"}}}}}
+{"name":"PhonePlanningCandidate","tree":{"$className":"DataModel","StarterPlayer":{"StarterPlayerScripts":{"Candidate":{"$path":"Candidate.luau"},"PhoneLayout":{"$path":"PhoneLayout.luau"},"CandidateClient":{"$path":"Candidate.client.luau"}}}}}

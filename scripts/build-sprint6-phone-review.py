@@ -16,6 +16,7 @@ if out.suffix != ".rbxlx" or out.exists():
 with tempfile.TemporaryDirectory(dir=out.parent) as tmp:
     built = Path(tmp) / "candidate.rbxlx"
     subprocess.run(["lune", "run", "tests/CurioSprint6Phone.test.luau"], cwd=root, check=True)
+    subprocess.run(["lune", "run", "tests/CurioSprint6PhoneUi.test.luau"], cwd=root, check=True)
     subprocess.run(["rojo", "build", "review/sprint6-phone/review.project.json", "-o", str(built)], cwd=root, check=True)
     runnable = []
     for item in ET.parse(built).iter("Item"):
