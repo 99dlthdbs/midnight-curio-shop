@@ -26,8 +26,32 @@ files['SyncBroker.luau']=broker
 follow=read('review/sprint6-specific-product/Followup.client.luau')
 follow=once(follow,'local toggle=Instance.new("TextButton") toggle.Text="후속 부탁 검토" toggle.Size=UDim2.fromOffset(130,40) toggle.Position=UDim2.new(1,-138,0,32) toggle.Parent=gui\n','')
 follow=once(follow,'local previousFocus\nlocal function usable(target)','local previousFocus,returnFocus\nlocal function usable(target)')
+follow=once(follow,'local function closePanel()', '''-- An entry selected by keyboard can be activated before its scroll layout updates.
+-- Restoring this one selected entry triggers its SelectionGained scroll handler again.
+local function scrollableEntry(target)
+ if not gui.Parent or not target or target.Name~="FollowupEntry" or not target.Parent or not target:IsDescendantOf(gui.Parent) or not target.Active or not target.Selectable then return false end
+ if target.AbsoluteSize.X<=0 or target.AbsoluteSize.Y<=0 then return false end
+ local node,viewport=target,nil
+ while node and node~=gui.Parent do
+  if node:IsA("GuiObject") and not node.Visible then return false end
+  if node:IsA("LayerCollector") and not node.Enabled then return false end
+  if node:IsA("ScrollingFrame") and not viewport then viewport=node end
+  if node~=viewport and (node:IsA("ScreenGui") or (node:IsA("GuiObject") and node.ClipsDescendants)) then
+   local subject=viewport or target
+   local p,z=subject.AbsolutePosition,subject.AbsoluteSize local a,b=node.AbsolutePosition,node.AbsoluteSize
+   if z.X<=0 or z.Y<=0 or p.X+z.X<=a.X or p.Y+z.Y<=a.Y or p.X>=a.X+b.X or p.Y>=a.Y+b.Y then return false end
+  end
+  node=node.Parent
+ end
+ return node==gui.Parent and viewport~=nil
+end
+local function closePanel()''')
 follow=once(follow,' toggle.Visible=true\n local selected=GuiService.SelectedObject\n if selected and selected:IsDescendantOf(root) then GuiService.SelectedObject=usable(previousFocus) and previousFocus or (gui.Parent and toggle.Parent and toggle or nil) end\n Sync.setModal(false,script) root.Visible=false previousFocus=nil', ''' local selected=GuiService.SelectedObject
- if selected and selected:IsDescendantOf(root) then GuiService.SelectedObject=usable(previousFocus) and previousFocus or (usable(returnFocus) and returnFocus or nil) end
+ if selected and selected:IsDescendantOf(root) then
+  local restore=usable(previousFocus) and previousFocus or (usable(returnFocus) and returnFocus or nil)
+  if not restore and previousFocus==returnFocus and scrollableEntry(returnFocus) then restore=returnFocus end
+  GuiService.SelectedObject=restore
+ end
  Sync.setModal(false,script) root.Visible=false previousFocus=nil returnFocus=nil''')
 follow=once(follow,'''toggle.Activated:Connect(function()
  if root.Visible then closePanel() return end

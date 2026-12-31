@@ -64,6 +64,16 @@ for _,size in {{320,280},{565,280},{677,280},{677,338},{1280,720},{1365,768}} do
  close.Activated.fn() assert(selected==outside and not modal)
  if entryMode then
   selected=outside open() outside.Parent=nil close.Activated.fn() assert(selected==original and not modal)
+  -- Selection may precede the engine's scroll geometry update by a frame.
+  local viewport=make('ScrollingFrame') viewport.Parent=originalGui viewport.ClipsDescendants=true
+  viewport.AbsolutePosition={X=0,Y=0} viewport.AbsoluteSize={X=size[1],Y=size[2]/2}
+  original.Name='FollowupEntry' original.Parent=viewport original.AbsolutePosition={X=0,Y=size[2]+10}
+  selected=original open() close.Activated.fn() assert(selected==original and not modal,'selected scrolling entry should regain focus and trigger its scroll handler')
+  selected=original open() viewport.Visible=false close.Activated.fn() assert(selected==nil,'hidden scrolling entry must not regain focus')
+  viewport.Visible=true selected=original open() original.Selectable=false close.Activated.fn() assert(selected==nil,'disabled entry must not regain focus')
+  original.Selectable=true selected=original open() viewport.AbsolutePosition={X=size[1]+1,Y=0} close.Activated.fn() assert(selected==nil,'off-screen viewport must not regain focus')
+  viewport.AbsolutePosition={X=0,Y=0} selected=outside open() close.Activated.fn() assert(selected==nil,'clipped entry must not replace a different prior selection')
+  original.Parent=originalGui original.Name=nil original.AbsolutePosition={X=0,Y=0}
  end
  selected=original open() screen.Parent=nil close.Activated.fn() assert(selected==nil and not modal)
 end

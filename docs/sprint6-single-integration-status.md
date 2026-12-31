@@ -19,6 +19,8 @@
 
 101·102는 111의 조상이며 103은 111에 병합되어 있다. 110은 106까지의 공통 조상을 공유하고 전시 결과 수정은 별도다. 113과 114는 서로 다른 사연 화면이며 114는 112를 포함한다. 107·113·114를 합칠 때 `pr-checks.yml` 충돌은 양쪽 검사 명령을 모두 유지했다. 이후 PR110의 결과 안내와 명시 이동을 전화 제품 후보의 찻잔 화면에도 반영했다. PR114의 스크롤 수정은 PR112의 두 사연 화면에만 적용되며 PR113의 네 사연 화면을 대체하지 않는다.
 
+후속 점검의 원격 main은 위 `b1c8ed0` 그대로이고 main 자체도 5dae82b의 조상이다. 5dae82b의 부모는 `eaad5a71d1bf848e63b0e15da85aa510a05d226a`, 트리는 `182e0a7e1740773ed9cf4a3f92769b5b6c745dae`다. 110은 병합 `8a3efbf`, 107은 `0712411`, 113은 `0556034`, 114는 `9914acd`의 두 번째 부모로 포함되고 111은 `8a3efbf`의 첫 부모다. 위 다섯 고정 head는 모두 후보의 조상으로 확인했으며 중복 재적용은 하지 않았다. GitHub의 5dae82b 초안은 충돌 없음, 필수 CI 통과, 제출된 리뷰 없음 상태였다. 이 스냅샷은 새 head의 CI나 이후 리뷰 상태를 대신하지 않는다.
+
 ## 사연·물건 연결 매트릭스
 
 각 행의 두 사연은 임시 집계이며 독립성과 내용은 승인되지 않았다. '합성 서버'는 별도 기본 거부 제품 후보를 뜻하고 운영 연결을 뜻하지 않는다.
@@ -75,5 +77,32 @@ v19 `followup-product-review.project.json`과 복구 대응 프로젝트는 별�
 진입은 기존 후속 패널을 열며 닫으면 유효한 원래 포커스를 복원한다. 기존 선택이 사라졌을 때는 유효한 진입 버튼으로 돌아가고, 둘 다 없으면 선택을 지운다. 키보드로 스크롤 영역의 진입 버튼을 선택할 때 해당 버튼이 보이도록 이동한다. 320×280부터 1365×768까지의 합성 대역에서 목록 내 배치, 도움말의 긴 문구 뒤 순서, 키보드 포커스와 스크롤, 여섯 물건·사연 상태 동기화 및 기본 신뢰 거부를 확인했다. 합성 GUI는 실제 엔진 배치·글꼴·포커스·터치나 모든 전시 상태의 시각적 비겹침을 증명하지 않으므로 새 head의 독립 Studio QA가 필요하다.
 
 `python3 scripts/build-sprint6-entry-product-guard.py /tmp/NEW-ENTRY.rbxlx --server active --item musicBox`는 별도의 새 보호 사본을 만들며 `--server recovery`와 여섯 물건을 선택할 수 있다. 기존 eaad5a7 및 077993f 고정 QA 사본과 사용자 Studio는 변경하지 않았다.
+
+## 5dae82b 독립 QA와 포커스 경계
+
+독립 실제 Studio QA는 5dae82b에서 PC 여섯 진입과 소형 나침반 서버 요약을 확인했다. 코드로 화면 밖의 버튼을 선택해 스크롤 완료 전에 즉시 활성화한 한 시도에서는 닫은 뒤 포커스 복원이 실패했다. 실제 키보드·게임패드에서 같은 프레임 내 입력이 가능한지는 입증되지 않았지만 선택과 좌표 갱신의 순서를 보장한다고 가정하지 않는다. 수정 후보는 원래 선택된 진입 버튼이 아직 스크롤 영역 밖일 때에도 대상과 스크롤 영역이 활성·표시 가능하고 영역 자체가 화면과 겹치면 그 버튼의 선택을 복원해 기존 SelectionGained 스크롤을 다시 실행한다. 다른 원래 선택, 숨김·비활성 버튼, 숨김 또는 화면 밖 스크롤 영역에는 이 예외를 적용하지 않는다. 실제 엔진의 프레임 순서와 물리 키보드·게임패드에서의 동작은 새 고정 사본으로 다시 확인해야 한다.
+
+## 12개 사연의 기본 비활성 제품 후보 연결 근거
+
+아래의 연결은 `entry-product-review.project.json`의 `ServerStorage/Sprint6Candidate`와 대응 복구 프로젝트에 있는 후보 코드 경로를 뜻한다. 기본 실행 중인 기존 서버가 새 기능으로 교체되었다는 뜻이 아니다. `review/sprint6-modal-product/Bootstrap.luau`는 승인·가격 버전·구서버 배제 검사를 거치며 미구현 가격 계약으로도 기본 거부한다. 합성 보호 사본은 격리 메모리로 이를 시험하고 게시 DataStore는 사용하지 않는다.
+
+| 사연 | 물건 클라이언트 / 공통 후속 클라이언트 | 서버 조건·선택과 저장 연결 |
+|---|---|---|
+| 잠들던 소리 | `entry-product/Legacy` | 공통 `PriceRulesFactory`의 오르골 감정·발견·거래·전시 및 버전 상태 |
+| 수리 기록 정리 | `entry-product/Legacy` → `Followup` | 수선 관찰·3줄 정답 후 공개/보류, 거래 토큰과 `curioFollowup` |
+| 소중한 약속 | `entry-product/Legacy` | 공통 규칙의 회중시계 감정·발견·거래·전시 및 버전 상태 |
+| 가족 시계 구별 | `entry-product/Legacy` → `Followup` | 별 표시와 선택적 3줄 수선 후 표시만/둘 다 공개, 거래 토큰과 `curioFollowup` |
+| 불빛과 손님 부탁 | `entry-product/Lantern` | 공통 규칙의 이음새·불빛 감정·공개·거래·전시 및 버전 상태 |
+| 수리 목록 | `entry-product/Lantern` → `Followup` | 이음새 겹침 필수, 불빛은 둘 다 선택 시 필수, 카드 선택을 `curioFollowup`에 저장 |
+| 누수 관찰 부탁 | `entry-product/Cup` | 공통 규칙의 물 붓기·누수 감정·거래·전시 및 버전 상태 |
+| 빈 잔 전달 | `entry-product/Cup` → `Followup` | 물 붓기와 누수 정답 후 검토상 유지/비움을 `curioFollowup`에 저장 |
+| 벨 표시와 메시지 선택 | `entry-product/Phone` | 공통 규칙의 분리·표시 감정·선택·거래·전시 및 버전 상태 |
+| 이동 전 상태 | `entry-product/Phone` → `Followup` | 분리와 표시 확인 후 검토상 분리 유지/연결 복원을 `curioFollowup`에 저장 |
+| 덮개와 바늘 방향 비교 | `entry-product/Compass` | 공통 규칙의 덮개·바늘 비교·선택·거래·전시 및 버전 상태 |
+| 방향 도식 정리 | `entry-product/Compass` → `Followup` | 두 방향 비교와 회전 도식 바늘 정답 후 유지/복원을 `curioFollowup`에 저장 |
+
+여기서 `entry-product/*`는 `review/sprint6-entry-product/*.client.luau`이고 공통 규칙은 `review/sprint6-followup-server/generated/PriceRulesFactory.luau`다. 같은 폴더의 `VersionedActive.server.luau`와 `VersionedRecovery.server.luau`는 서버 발급 토큰·기대 버전을 검사하고 버전 상태를 저장하는 후보이며, `PriceSession.luau`는 거래별 가격 버전을 다룬다. `review/sprint6-entry-product/SyncBroker.luau`와 `review/sprint6-specific-product/SyncPresentation.luau`는 확정 상태 전달과 표시를 맡는다. 실제 수리 목록·발신 기록·음성·물리적 방향 또는 잔의 상태 변경은 구현하지 않았다.
+
+`tests/CurioSprint6FollowupServer.test.luau`, `CurioSprint6FollowupRegression.test.luau`, `CurioSprint6SpecificRecovery.test.luau`, `CurioSprint6SyncBroker.test.luau`와 보호 사본 생성기의 합성 검사는 사용자·버전·거래 격리, 중복·경합·유실 및 양 방향 복구를 시험한다. 이 결과는 실제 두 사용자, 독립 서버 간 게시 저장, 인증된 정책, 구서버 쓰기 배제, 운영 백업·복원이나 기획 승인을 증명하지 않는다.
 
 350·400 등은 검토용 합성 값이다. 인증 가능한 정책 출처, 구서버·지연 쓰기 배제, 역사 가격의 미상 처리와 미지 필드 보존, 게시 데이터 검증, 삭제 이력과 백업·복원·롤백, 독립 실제 Studio 및 실기기 QA가 출시 차단이다. 기본 서버 거부와 보호 사본의 격리를 유지한다. 승인 후 공통 서버 계약과 데이터 이관·복구를 먼저 확정하고 위 미연결 항목을 연결한 뒤 전체 고정 head 회귀와 독립 리뷰를 거친다. main 병합·게시·배포는 승인하지 않는다.
