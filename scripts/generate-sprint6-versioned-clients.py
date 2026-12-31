@@ -39,6 +39,47 @@ def legacy():
  s=once(s,a,b)
  s=once(s,'b:SetAttribute("Unavailable",not record.ready and true or nil)', 'b:SetAttribute("Unavailable",(not record.ready or (priceKind and not price)) and true or nil)')
  s=once(s,'b.Activated:Connect(function() if record.ready then choose(choice[2],id) end end)', 'b.Activated:Connect(function() if record.ready and (not priceKind or price) then choose(choice[2],id) end end)')
+ a='-- Private pending purchases; IDs are sent back only to the owning server session.'
+ b='''-- Keep the entry-side controls clear of the customer line on compact landscape screens.
+figma.layoutEntryAuxiliary = function()
+    local size=viewportMeasure.AbsoluteSize
+    local opposite = not stage.Visible and size.X >= 320 and size.X <= 800 and size.Y <= 500 and size.X > size.Y
+    local exhibitionOpen = opposite and figma.exhibitionPanel and figma.exhibitionPanel.Visible
+    if figma.pendingOpen then
+        -- Clear both compact exhibition-opener positions (ending at 65 or 104).
+        figma.pendingOpen.Position = opposite and UDim2.new(1,-124,0,110) or UDim2.fromOffset(8,62)
+        local show = #(figma.pendingRecords or {}) > 0 and not figma.carryActive and not exhibitionOpen
+        if figma.pendingOpen.Visible ~= show then figma.pendingOpen.Visible = show end
+        if exhibitionOpen and GuiService.SelectedObject == figma.pendingOpen then GuiService.SelectedObject = figma.exhibitionOpen end
+    end
+    if figma.deleteOpen then
+        -- The translated customer line can grow: stay below its measured height.
+        local below = math.max(110, intro.Position.Y.Offset + math.max(42,intro.Size.Y.Offset) + 8)
+        figma.deleteOpen.Position = opposite and UDim2.fromOffset(8,below) or UDim2.fromOffset(8,110)
+        local show = not stage.Visible and not exhibitionOpen
+        if figma.deleteOpen.Visible ~= show then figma.deleteOpen.Visible = show end
+        if exhibitionOpen and GuiService.SelectedObject == figma.deleteOpen then GuiService.SelectedObject = figma.exhibitionOpen end
+    end
+end
+figma.bindAuxiliaryExhibition = function()
+    local panel=figma.exhibitionPanel
+    if panel and figma.auxiliaryExhibition ~= panel then
+        figma.auxiliaryExhibition=panel
+        panel:GetPropertyChangedSignal("Visible"):Connect(figma.layoutEntryAuxiliary)
+    end
+    figma.layoutEntryAuxiliary()
+end
+viewportMeasure:GetPropertyChangedSignal("AbsoluteSize"):Connect(figma.layoutEntryAuxiliary)
+intro:GetPropertyChangedSignal("Size"):Connect(figma.layoutEntryAuxiliary)
+stage:GetPropertyChangedSignal("Visible"):Connect(figma.layoutEntryAuxiliary)
+figma.bindAuxiliaryExhibition()
+-- Private pending purchases; IDs are sent back only to the owning server session.'''
+ s=once(s,a,b)
+ s=once(s,'    figma.pendingOpen, figma.pendingPanel = open, panel\n','    figma.pendingOpen, figma.pendingPanel = open, panel\n    figma.layoutEntryAuxiliary()\n')
+ s=once(s,'    figma.exhibitionOpen, figma.exhibitionPanel = open, panel\n','    figma.exhibitionOpen, figma.exhibitionPanel = open, panel\n    if figma.bindAuxiliaryExhibition then figma.bindAuxiliaryExhibition() end\n')
+ s=once(s,'        if #records == 0 or figma.carryActive then panel.Visible=false end\n','        if #records == 0 or figma.carryActive then panel.Visible=false end\n        figma.layoutEntryAuxiliary()\n')
+ s=once(s,'    open.ZIndex,open.Parent=40,gui\n    local pane=Instance.new("ScrollingFrame")', '    open.ZIndex,open.Parent=40,gui\n    figma.deleteOpen=open\n    figma.layoutEntryAuxiliary()\n    local pane=Instance.new("ScrollingFrame")')
+ s=once(s,'        open.Visible = not stage.Visible\n    end\n    stage:GetPropertyChangedSignal("Visible"):Connect(syncDeleteVisibility)', '        open.Visible = not stage.Visible\n        figma.layoutEntryAuxiliary()\n    end\n    stage:GetPropertyChangedSignal("Visible"):Connect(syncDeleteVisibility)')
  import re
  s=re.sub(r'(?<![\w.])PriceView\b', 'figma.priceView', s)
  s=re.sub(r'(?<![\w.])confirmedCurrent\b', 'figma.confirmedCurrent', s)

@@ -3436,6 +3436,7 @@ task.spawn(function()
     local show = control("Share", "내 전시 공개", UDim2.fromOffset(8, 8), UDim2.new(0.5, -12, 0, 44))
     local hide = control("Hide", "공개 끄기", UDim2.new(0.5, 4, 0, 8), UDim2.new(0.5, -12, 0, 44))
     figma.exhibitionOpen, figma.exhibitionPanel = open, panel
+    if figma.bindAuxiliaryExhibition then figma.bindAuxiliaryExhibition() end
     for _, controlNode in {open, show, hide} do
         controlNode.SelectionGained:Connect(function(direction)
             if keyboardEntry then keyboardEntry:selectionGained(controlNode, direction ~= nil and direction ~= Enum.GuiNavigationDirection.None) end
@@ -3655,6 +3656,39 @@ task.spawn(function()
     status.Text = "내 전시 비공개"
 end)
 
+-- Keep the entry-side controls clear of the customer line on compact landscape screens.
+figma.layoutEntryAuxiliary = function()
+    local size=viewportMeasure.AbsoluteSize
+    local opposite = not stage.Visible and size.X >= 320 and size.X <= 800 and size.Y <= 500 and size.X > size.Y
+    local exhibitionOpen = opposite and figma.exhibitionPanel and figma.exhibitionPanel.Visible
+    if figma.pendingOpen then
+        -- Clear both compact exhibition-opener positions (ending at 65 or 104).
+        figma.pendingOpen.Position = opposite and UDim2.new(1,-124,0,110) or UDim2.fromOffset(8,62)
+        local show = #(figma.pendingRecords or {}) > 0 and not figma.carryActive and not exhibitionOpen
+        if figma.pendingOpen.Visible ~= show then figma.pendingOpen.Visible = show end
+        if exhibitionOpen and GuiService.SelectedObject == figma.pendingOpen then GuiService.SelectedObject = figma.exhibitionOpen end
+    end
+    if figma.deleteOpen then
+        -- The translated customer line can grow: stay below its measured height.
+        local below = math.max(110, intro.Position.Y.Offset + math.max(42,intro.Size.Y.Offset) + 8)
+        figma.deleteOpen.Position = opposite and UDim2.fromOffset(8,below) or UDim2.fromOffset(8,110)
+        local show = not stage.Visible and not exhibitionOpen
+        if figma.deleteOpen.Visible ~= show then figma.deleteOpen.Visible = show end
+        if exhibitionOpen and GuiService.SelectedObject == figma.deleteOpen then GuiService.SelectedObject = figma.exhibitionOpen end
+    end
+end
+figma.bindAuxiliaryExhibition = function()
+    local panel=figma.exhibitionPanel
+    if panel and figma.auxiliaryExhibition ~= panel then
+        figma.auxiliaryExhibition=panel
+        panel:GetPropertyChangedSignal("Visible"):Connect(figma.layoutEntryAuxiliary)
+    end
+    figma.layoutEntryAuxiliary()
+end
+viewportMeasure:GetPropertyChangedSignal("AbsoluteSize"):Connect(figma.layoutEntryAuxiliary)
+intro:GetPropertyChangedSignal("Size"):Connect(figma.layoutEntryAuxiliary)
+stage:GetPropertyChangedSignal("Visible"):Connect(figma.layoutEntryAuxiliary)
+figma.bindAuxiliaryExhibition()
 -- Private pending purchases; IDs are sent back only to the owning server session.
 task.spawn(function()
     local open = Instance.new("TextButton")
@@ -3680,6 +3714,7 @@ task.spawn(function()
     layout.Padding, layout.Parent = UDim.new(0,4), list
     layout.SortOrder = Enum.SortOrder.LayoutOrder
     figma.pendingOpen, figma.pendingPanel = open, panel
+    figma.layoutEntryAuxiliary()
     for _,node in {open, closePending} do
         node.SelectionGained:Connect(function(direction)
             if keyboardEntry then keyboardEntry:selectionGained(node, direction ~= nil and direction ~= Enum.GuiNavigationDirection.None) end
@@ -3694,6 +3729,7 @@ task.spawn(function()
         local records=figma.pendingRecords or {}
         open.Visible = #records > 0 and not figma.carryActive
         if #records == 0 or figma.carryActive then panel.Visible=false end
+        figma.layoutEntryAuxiliary()
         local selected=GuiService.SelectedObject
         local oldId, oldAction
         if selected and selected:IsDescendantOf(list) then
@@ -3746,6 +3782,8 @@ task.spawn(function()
     open.Position,open.Size=UDim2.fromOffset(8,110),UDim2.fromOffset(112,44)
     open.BackgroundColor3,open.TextColor3,open.TextSize=palette.cream,palette.ink,14
     open.ZIndex,open.Parent=40,gui
+    figma.deleteOpen=open
+    figma.layoutEntryAuxiliary()
     local pane=Instance.new("ScrollingFrame") pane.Name="DeletePanel" pane.Size=UDim2.new(1,-16,1,-64)
     pane.Position=UDim2.fromOffset(8,56) pane.BackgroundColor3=palette.cream pane.Visible=false pane.ZIndex=41
     pane.CanvasSize=UDim2.fromOffset(0,364) pane.ScrollBarThickness=6 pane.Parent=gui
@@ -3779,6 +3817,7 @@ task.spawn(function()
             end
         end
         open.Visible = not stage.Visible
+        figma.layoutEntryAuxiliary()
     end
     stage:GetPropertyChangedSignal("Visible"):Connect(syncDeleteVisibility)
     syncDeleteVisibility()

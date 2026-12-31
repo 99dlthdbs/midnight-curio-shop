@@ -81,4 +81,5 @@ with tempfile.TemporaryDirectory(prefix='sprint6-versioned-check-') as directory
     path.write_text(server)
     subprocess.run(['lune','run','tests/CurioSprint6VersionedGuard.test.luau',str(path),str(args.base)],cwd=ROOT,check=True)
     subprocess.run(['lune','run','tests/CurioSprint6PriceDisplay.test.luau'],cwd=ROOT,check=True)
+    subprocess.run(['lune','run','tests/CurioSprint6EntryControls.test.luau'],cwd=ROOT,check=True)
 print('Studio-only price fixture source and serialized server validated')
