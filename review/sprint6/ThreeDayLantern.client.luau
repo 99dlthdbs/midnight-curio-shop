@@ -12,20 +12,23 @@ local trade, pending, locked, handedOff = nil, false, false, false
 local gui
 local handoff = script.Parent:WaitForChild("Sprint6Handoff")
 local refresh
-local status
+local status, actionStatus, markDisclosure, shadeDisclosure
 local function invoke(action, value)
     if handedOff or pending or (locked and action ~= "get") then return end
     if action ~= "get" and not trade then return end
     if action ~= "get" and trade.itemId ~= "paperLantern" then
         status.Text = "다음 물건은 기존 게임에서 확인해야 해요. 이 사본은 종이 등 전용이에요."
+        if actionStatus then actionStatus.Text = status.Text end
         return
     end
     pending = true
+    if actionStatus then actionStatus.Text = "처리 중이에요." end
     local ok, result = pcall(function() return remote:InvokeServer(action, value, trade and trade.version or nil) end)
     pending = false
     if not ok or type(result) ~= "table" or not result.state then
         locked = true
         status.Text = "결과를 확인하지 못했어요. 다시 확인을 눌러 주세요."
+        if actionStatus then actionStatus.Text = status.Text end
         return
     end
     trade = result.state
@@ -42,6 +45,7 @@ local function invoke(action, value)
     if result.trial and result.trial.request then
         status.Text ..= result.trial.request.done and " · 부탁 확인됨" or " · 부탁 확인 전"
     end
+    if actionStatus then actionStatus.Text = status.Text end
     if refresh then refresh() end
 end
 gui = Instance.new("ScreenGui")
@@ -58,7 +62,14 @@ panel.BackgroundColor3 = Color3.fromRGB(43, 34, 36)
 panel.Parent = gui
 local layout = Instance.new("UIListLayout")
 layout.Padding = UDim.new(0, 4)
+layout.SortOrder = Enum.SortOrder.LayoutOrder
 layout.Parent = panel
+local nextOrder = 0
+local function place(node)
+    nextOrder += 1
+    node.LayoutOrder = nextOrder
+    node.Parent = panel
+end
 local function label(text, height)
     local x = Instance.new("TextLabel")
     x.Size = UDim2.new(1, 0, 0, height)
@@ -67,7 +78,7 @@ local function label(text, height)
     x.TextScaled = true
     x.TextColor3 = Color3.fromRGB(255, 245, 222)
     x.BackgroundTransparency = 1
-    x.Parent = panel
+    place(x)
     return x
 end
 local function button(text, callback)
@@ -76,20 +87,24 @@ local function button(text, callback)
     x.Text = text
     x.TextScaled = true
     x.TextWrapped = true
-    x.Parent = panel
+    place(x)
     x.Activated:Connect(callback)
     return x
 end
-label("Studio 검토 전용 · 가격은 합성 시험값", 32)
-label("손님: 빛이 고르게 나오는지 살펴봐 줄래요?", 36)
-status = label("종이 등에서 살펴볼 곳을 골라 주세요.", 40)
-label("종이 등을 돌리고 보이는 이음새와 불빛을 눌러 보세요.", 36)
+label("Studio 검토 전용 · 가격은 합성 시험값", 28)
+label("손님: 빛이 고르게 나오는지 살펴봐 줄래요?", 32)
+status = label("종이 등에서 살펴볼 곳을 골라 주세요.", 36)
+label("종이 등을 돌리고 보이는 이음새와 불빛을 눌러 보세요.", 32)
 local preview = Instance.new("ViewportFrame")
-preview.Size = UDim2.new(1, 0, 0, 230)
+local function fitPreview()
+    preview.Size = UDim2.new(1, 0, 0, math.clamp(panel.AbsoluteSize.Y - 150, 56, 230))
+end
 preview.BackgroundColor3 = Color3.fromRGB(35, 30, 35)
 preview.Ambient = Color3.fromRGB(180, 180, 180)
 preview.LightColor = Color3.fromRGB(255, 240, 205)
-preview.Parent = panel
+place(preview)
+panel:GetPropertyChangedSignal("AbsoluteSize"):Connect(fitPreview)
+fitPreview()
 local world = Instance.new("WorldModel")
 world.Parent = preview
 local model, seam, light, body = PaperLanternModel.create()
@@ -110,6 +125,11 @@ refresh = function()
         one.Text = clue == "seam" and "겹쳐 있어요" or "빛이 고르게 나와요"
         two.Text = clue == "seam" and "떨어져 있어요" or "한쪽이 어두워요"
     end
+    if markDisclosure and shadeDisclosure then
+        local disclosed = trade and trade.disclosed or {}
+        markDisclosure.Text = disclosed.mark and "이음새 공개 중 · 공개 취소" or "이음새 공개하기"
+        shadeDisclosure.Text = disclosed.repair and "불빛 공개 중 · 공개 취소" or "불빛 공개하기"
+    end
 end
 -- Alternative buttons remain available for keyboard users.
 button("이음새 살펴보기", function() Candidate.open(state, "seam"); refresh() end)
@@ -127,8 +147,9 @@ two = button("", function()
 end)
 button("질문 닫기", function() Candidate.cancel(state); status.Text = "질문을 닫았어요."; refresh() end)
 button("손님 맞기", function() invoke("start") end)
-button("이음새 공개 전환", function() invoke("disclose", "mark") end)
-button("불빛 공개 전환", function() invoke("disclose", "repair") end)
+actionStatus = label("단서를 찾은 뒤 손님에게 알려줄 수 있어요.", 40)
+markDisclosure = button("이음새 공개하기", function() invoke("disclose", "mark") end)
+shadeDisclosure = button("불빛 공개하기", function() invoke("disclose", "repair") end)
 button("가격 정하기", function() invoke("negotiate") end)
 button("시험 제안 300", function() invoke("offer", 300) end)
 button("시험 제안 350", function() invoke("offer", 350) end)
