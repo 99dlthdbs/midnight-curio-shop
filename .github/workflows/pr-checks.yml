@@ -172,6 +172,10 @@ jobs:
       - name: Test trade, persistence, recovery and layout
         run: |
           lune run tests/CurioRules.test.luau
+          lune run tests/CurioSprint6Candidate.test.luau
+          lune run tests/CurioSprint6Input.test.luau
+          lune run tests/CurioSprint6FixtureServer.test.luau
+          python3 scripts/build-sprint6-review.py "$RUNNER_TEMP/sprint6-review.rbxlx"
           lune run tests/CurioProgressEnvelope.test.luau
           lune run tests/CurioPersistentExhibition.test.luau
           lune run tests/CurioInstanceExhibition.test.luau
