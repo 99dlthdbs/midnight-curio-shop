@@ -98,6 +98,7 @@ with tempfile.TemporaryDirectory(prefix="curio-sprint6-linked-", dir=output.pare
     server.write_text(server_source((tmp / ("CurioInstanceActive.server.luau" if args.server == "active" else "CurioInstanceRecovery.server.luau")).read_text()))
     project = copy.deepcopy(json.loads((ROOT / ("instances.project.json" if args.server == "active" else "instances-recovery.project.json")).read_text()))
     guard.absolute_paths(project)
+    project["tree"].pop("ServerStorage", None)  # Earlier isolated fixtures exclude dormant candidate.
     storage = project["tree"]["ReplicatedStorage"]
     for name in ("CurioRules", "CurioPersistentEnvelope", "CurioInstanceEnvelope", "CurioPendingEnvelope", "CurioPendingActions", "CurioStoryEnvelope", "CurioIssuedEnvelope"):
         storage[name]["$path"] = str(tmp / (name + ".luau"))

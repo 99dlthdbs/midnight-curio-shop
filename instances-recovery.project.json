@@ -1813,6 +1813,99 @@
         "LightingStyle": "Soft",
         "PrioritizeLightingQuality": false
       }
+    },
+    "ServerStorage": {
+      "$className": "ServerStorage",
+      "Sprint6Candidate": {
+        "$className": "Folder",
+        "Bootstrap": {
+          "$path": "src/server/sprint6/Bootstrap.luau"
+        },
+        "Active": {
+          "$path": "src/server/sprint6/generated/Active.server.luau",
+          "$properties": {
+            "Disabled": true
+          }
+        },
+        "Recovery": {
+          "$path": "src/server/sprint6/generated/Recovery.server.luau",
+          "$properties": {
+            "Disabled": true
+          }
+        },
+        "Modules": {
+          "$className": "Folder",
+          "CurioEarlyCloseEnvelope": {
+            "$path": "src/server/sprint6/generated/CurioEarlyCloseEnvelope.luau"
+          },
+          "CurioRecoveryProgress": {
+            "$path": "src/server/sprint6/generated/CurioRecoveryProgress.luau"
+          },
+          "CurioPendingEnvelope": {
+            "$path": "src/server/sprint6/generated/CurioPendingEnvelope.luau"
+          },
+          "CurioDeletionEnvelope": {
+            "$path": "src/server/sprint6/generated/CurioDeletionEnvelope.luau"
+          },
+          "CurioProgressEnvelope": {
+            "$path": "src/server/sprint6/generated/CurioProgressEnvelope.luau"
+          },
+          "CurioCarryEnvelope": {
+            "$path": "src/server/sprint6/generated/CurioCarryEnvelope.luau"
+          },
+          "CurioPendingActions": {
+            "$path": "src/server/sprint6/generated/CurioPendingActions.luau"
+          },
+          "CurioLosslessEnvelope": {
+            "$path": "src/server/sprint6/generated/CurioLosslessEnvelope.luau"
+          },
+          "CurioRetainedEnvelope": {
+            "$path": "src/server/sprint6/generated/CurioRetainedEnvelope.luau"
+          },
+          "CurioPersistentEnvelope": {
+            "$path": "src/server/sprint6/generated/CurioPersistentEnvelope.luau"
+          },
+          "CurioRules": {
+            "$path": "src/server/sprint6/generated/CurioRules.luau"
+          },
+          "CurioInstanceEnvelope": {
+            "$path": "src/server/sprint6/generated/CurioInstanceEnvelope.luau"
+          },
+          "CurioPendingRules": {
+            "$path": "src/server/sprint6/generated/CurioPendingRules.luau"
+          },
+          "CurioStoryEnvelope": {
+            "$path": "src/server/sprint6/generated/CurioStoryEnvelope.luau"
+          },
+          "CurioIssuedEnvelope": {
+            "$path": "src/server/sprint6/generated/CurioIssuedEnvelope.luau"
+          },
+          "ReviewEnvelope": {
+            "$path": "src/server/sprint6/generated/ReviewEnvelope.luau"
+          }
+        },
+        "Assets": {
+          "$className": "Folder",
+          "Candidate": {
+            "$path": "review/sprint6/Candidate.luau"
+          },
+          "PreviewDrag": {
+            "$path": "src/shared/CurioPreviewDrag.luau"
+          },
+          "ThreeDayLauncher": {
+            "$path": "review/sprint6/ThreeDayLauncher.client.luau"
+          },
+          "PaperLanternModel": {
+            "$path": "review/sprint6/PaperLanternModel.luau"
+          },
+          "Sprint6LanternTemplate": {
+            "$path": "review/sprint6/ThreeDayLantern.client.luau"
+          },
+          "Sprint6LegacyTemplate": {
+            "$path": "src/server/sprint6/generated/Legacy.client.luau"
+          }
+        }
+      }
     }
   }
 }

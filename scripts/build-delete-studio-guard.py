@@ -73,6 +73,7 @@ def main():
         server.write_text(prepare((ROOT/'src/server'/server_name).read_text()))
         client.write_text('local RunService = game:GetService("RunService")\nif not RunService:IsStudio() then return end\n'+(ROOT/'src/client/CurioInstanceClient.client.luau').read_text())
         project=copy.deepcopy(json.loads((ROOT/project_name).read_text())); guard.absolute_paths(project)
+        project["tree"].pop("ServerStorage", None)  # Do not add dormant candidate to this guard.
         project['tree']['ServerScriptService']['CurioServer']['$path']=str(server)
         project['tree']['StarterPlayer']['StarterPlayerScripts']['CurioClient']['$path']=str(client)
         project_path=tmp/'guard.project.json'; project_path.write_text(json.dumps(project,ensure_ascii=False,indent=2))
