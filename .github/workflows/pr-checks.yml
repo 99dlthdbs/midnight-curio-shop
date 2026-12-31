@@ -175,10 +175,16 @@ jobs:
           python3 scripts/generate-sprint6-integrated.py --check
           python3 scripts/generate-sprint6-durable.py --check
           python3 scripts/generate-sprint6-product.py --check
+          python3 scripts/generate-sprint6-price-rules.py --check
+          python3 scripts/generate-sprint6-versioned-servers.py --check
+          python3 scripts/generate-sprint6-versioned-projects.py --check
+          rojo build price-product-review.project.json -o "$RUNNER_TEMP/price-product-review.rbxlx"
+          rojo build price-product-recovery-review.project.json -o "$RUNNER_TEMP/price-product-recovery-review.rbxlx"
           lune run tests/CurioSprint6ProductGate.test.luau
           lune run tests/CurioSprint6PriceVersionCandidate.test.luau
           lune run tests/CurioSprint6PriceComparison.test.luau
           lune run tests/CurioSprint6HistoricalPriceBlocker.test.luau
+          lune run tests/CurioSprint6VersionedProduct.test.luau
           lune run tests/CurioSprint6ProductConnection.test.luau
           lune run tests/CurioSprint6DurableAdapter.test.luau
           lune run tests/CurioSprint6DefaultGate.test.luau
