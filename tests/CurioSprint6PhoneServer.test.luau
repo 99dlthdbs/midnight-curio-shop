@@ -62,7 +62,12 @@ for index,first in {active,recovery} do
  mode='lost' assert(not second.call(p,'phoneChoice','wait',r.state.version).ok) mode='normal'
  second.leave(p) p=first.join(id) r=first.call(p,'get') assert(r.ok and r.state.phoneChoice=='wait')
  first.leave(p) p=second.join(id) r=second.call(p,'get') assert(r.ok and r.state.phoneChoice=='wait' and r.state.future.opaque=='preserved')
- r=step(second,p,r,'negotiate') r=step(second,p,r,'offer',333) r=step(second,p,r,'hold')
+ r=step(second,p,r,'negotiate') r=step(second,p,r,'offer',333)
+ local night=second.call(p,'get') assert(night.ok and night.message:find('탁상전화를',1,true) and night.message:find('관찰해보세요',1,true))
+ local early=second.call(p,'store',nil,night.state.version)
+ assert(not early.ok and early.message:find('탁상전화를 관찰',1,true))
+ r=step(second,p,night,'observe') assert(r.message:find('벨 그림',1,true) and not r.message:find('뚜껑',1,true))
+ r=step(second,p,r,'hold')
  local held=r.pending[1].id
  for _=1,2 do r=step(second,p,r,'next') r=step(second,p,r,'start') r=step(second,p,r,'decline') end
  r=step(second,p,r,'next') assert(r.pending[1].ready)

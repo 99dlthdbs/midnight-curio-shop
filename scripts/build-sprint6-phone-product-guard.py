@@ -10,7 +10,7 @@ guard=importlib.util.module_from_spec(spec); spec.loader.exec_module(guard)
 p=argparse.ArgumentParser();p.add_argument('output',type=Path);p.add_argument('--server',choices=('active','recovery'),default='active');args=p.parse_args()
 out=args.output.resolve()
 if out.exists() or out.suffix!='.rbxlx': raise SystemExit('output must be a new .rbxlx')
-for name in ('CurioSprint6PhoneServer.test.luau','CurioSprint6PhoneBaseRegression.test.luau','CurioSprint6PhoneProductGate.test.luau','CurioSprint6PhoneClient.test.luau','CurioSprint6Phone.test.luau','CurioSprint6PhoneUi.test.luau'):
+for name in ('CurioSprint6PhoneServer.test.luau','CurioSprint6PhoneBaseRegression.test.luau','CurioSprint6PhoneProductGate.test.luau','CurioSprint6PhoneClient.test.luau','CurioSprint6PhoneThrottle.test.luau','CurioSprint6PhoneProductUi.test.luau','CurioSprint6PhoneWording.test.luau','CurioSprint6Phone.test.luau','CurioSprint6PhoneUi.test.luau'):
     subprocess.run(['lune','run','tests/'+name],cwd=ROOT,check=True)
 with tempfile.TemporaryDirectory(prefix='phone-product-',dir=out.parent) as folder:
     tmp=Path(folder)

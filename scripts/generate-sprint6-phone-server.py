@@ -16,6 +16,9 @@ def transform(name, s):
     if name in ('CurioRules', 'PriceRulesFactory'):
         s = once(s, 's.itemId ~= "teaCup" then', 's.itemId ~= "teaCup" and s.itemId ~= "deskPhone" then')
         s = once(s, 'return Rules.itemId(state) == "teaCup" and "찻잔" or', 'return Rules.itemId(state) == "deskPhone" and "탁상전화" or Rules.itemId(state) == "teaCup" and "찻잔" or')
+        s = once(s, 'Rules.itemId(state) == "pocketWatch" and "를" or "을"', '(Rules.itemId(state) == "pocketWatch" or Rules.itemId(state) == "deskPhone") and "를" or "을"')
+        s = once(s, 'return true, Rules.itemId(state) == "pocketWatch" and "시계를 열자 불빛이 어두워졌어요!" or "뚜껑을 열자 불빛이 어두워졌어요!"', 'return true, Rules.itemId(state) == "deskPhone" and "전화를 살펴보자 벨 그림 표시가 켜졌어요." or Rules.itemId(state) == "pocketWatch" and "시계를 열자 불빛이 어두워졌어요!" or "뚜껑을 열자 불빛이 어두워졌어요!"')
+        s = once(s, 'if not state.observed then return fail("먼저 " .. Rules.itemObject(state) .. " 열어봐요.") end', 'if not state.observed then return fail("먼저 " .. Rules.itemObject(state) .. (Rules.itemId(state) == "deskPhone" and " 관찰해요." or " 열어봐요.")) end')
         s = once(s, '\tif s.itemId == "teaCup" and s.cupWater ~= nil', '''\tif s.itemId == "deskPhone" then
         if s.phoneDisconnected ~= nil and type(s.phoneDisconnected) ~= "boolean" then return false end
         if s.phoneChoice ~= nil and s.phoneChoice ~= "record" and s.phoneChoice ~= "wait" then return false end
@@ -60,7 +63,9 @@ def transform(name, s):
         s = once(s, '{"musicBox", "pocketWatch", "paperLantern", "teaCup"}', '{"musicBox", "pocketWatch", "paperLantern", "teaCup", "deskPhone"}')
         s = once(s, 'session.exhibitionLedger.types.teaCup or #', 'session.exhibitionLedger.types.teaCup or session.exhibitionLedger.types.deskPhone or #')
         s = once(s, 'selected ~= "teaCup")', 'selected ~= "teaCup" and selected ~= "deskPhone")')
-        return once(s, 'nextState.itemId == "teaCup")', 'nextState.itemId == "teaCup" or nextState.itemId == "deskPhone")')
+        s = once(s, 'nextState.itemId == "teaCup")', 'nextState.itemId == "teaCup" or nextState.itemId == "deskPhone")')
+        s = once(s, 'if session.tokens < 1 then return { ok = false, message = "요청이 너무 많아요. 잠시 후 다시 시도하세요." } end', 'if session.tokens < 1 then return { ok = false, reason = "throttled", message = "요청이 너무 많아요. 잠시 후 다시 시도하세요." } end')
+        return once(s, 'message = item .. (session.state.observed and " 진열장에 넣어보세요." or " 열어보세요.")', 'message = item .. (session.state.observed and " 진열장에 넣어보세요." or (session.state.itemId == "deskPhone" and " 관찰해보세요." or " 열어보세요."))')
     if name == 'PriceSession':
         s = once(s, "local MARKER='curio-cup-price-v16'", "local MARKER='curio-phone-price-v17'\nlocal CUP_MARKER='curio-cup-price-v16'")
         s = once(s, 'if x==MARKER or x==OLD_MARKER or x=="paperLantern"', 'if x==MARKER or x==CUP_MARKER or x==OLD_MARKER or x=="paperLantern"')
