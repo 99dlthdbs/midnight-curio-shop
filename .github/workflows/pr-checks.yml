@@ -206,6 +206,23 @@ jobs:
           python3 scripts/test-sprint6-integrated.py "$RUNNER_TEMP/sprint6-integrated-active.rbxlx"
           python3 scripts/test-sprint6-integrated.py "$RUNNER_TEMP/sprint6-integrated-recovery.rbxlx"
           lune run tests/CurioSprint6Candidate.test.luau
+          lune run tests/CurioSprint6Cup.test.luau
+          lune run tests/CurioSprint6CupUi.test.luau
+          python3 scripts/build-sprint6-cup-review.py "$RUNNER_TEMP/sprint6-cup-review.rbxlx"
+          lune run tests/CurioSprint6CupBoundary.test.luau
+          python3 scripts/build-sprint6-cup-3d-review.py "$RUNNER_TEMP/sprint6-cup-3d-review.rbxlx"
+          python3 scripts/generate-sprint6-cup-server.py --check
+          python3 scripts/generate-sprint6-cup-projects.py --check
+          python3 tests/CurioSprint6CupProductProject.test.py
+          rojo build cup-product-review.project.json -o "$RUNNER_TEMP/cup-product-review.rbxlx"
+          rojo build cup-product-recovery-review.project.json -o "$RUNNER_TEMP/cup-product-recovery-review.rbxlx"
+          lune run tests/CurioSprint6CupServer.test.luau
+          lune run tests/CurioSprint6CupClientAuthority.test.luau
+          lune run tests/CurioSprint6CupLinkedInput.test.luau
+          python3 scripts/build-sprint6-cup-server-guard.py "$RUNNER_TEMP/cup-server-active.rbxlx"
+          python3 scripts/test-sprint6-cup-server-guard.py "$RUNNER_TEMP/cup-server-active.rbxlx"
+          python3 scripts/build-sprint6-cup-server-guard.py "$RUNNER_TEMP/cup-server-recovery.rbxlx" --server recovery
+          python3 scripts/test-sprint6-cup-server-guard.py "$RUNNER_TEMP/cup-server-recovery.rbxlx" --server recovery
           lune run tests/CurioSprint6Input.test.luau
           lune run tests/CurioSprint6FixtureServer.test.luau
           lune run tests/CurioSprint6ReviewEnvelope.test.luau

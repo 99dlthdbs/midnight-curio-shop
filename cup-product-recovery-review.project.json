@@ -1,0 +1,1953 @@
+{
+  "name": "Midnight Curio Shop",
+  "tree": {
+    "$className": "DataModel",
+    "Workspace": {
+      "Floor": {
+        "$className": "Part",
+        "$properties": {
+          "Anchored": true,
+          "Size": [
+            34,
+            1,
+            35
+          ],
+          "CFrame": [
+            0,
+            -0.5,
+            -2.5,
+            1,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            1
+          ],
+          "Color": [
+            0.36,
+            0.25,
+            0.18
+          ],
+          "Material": "WoodPlanks"
+        }
+      },
+      "SpawnLocation": {
+        "$className": "SpawnLocation",
+        "$properties": {
+          "Anchored": true,
+          "Size": [
+            4,
+            1,
+            4
+          ],
+          "CFrame": [
+            0,
+            0.5,
+            -15.5,
+            -1,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            -1
+          ],
+          "Neutral": true
+        }
+      },
+      "Counter": {
+        "$className": "Part",
+        "$properties": {
+          "Anchored": true,
+          "Size": [
+            12,
+            3,
+            5
+          ],
+          "CFrame": [
+            0,
+            1.5,
+            -9,
+            1,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            1
+          ],
+          "Color": [
+            0.32,
+            0.22,
+            0.15
+          ],
+          "Material": "Wood",
+          "TopSurface": "Smooth",
+          "BottomSurface": "Smooth"
+        }
+      },
+      "CounterTrim": {
+        "$className": "Folder",
+        "FrontEdge": {
+          "$className": "Part",
+          "$properties": {
+            "Anchored": true,
+            "CanCollide": false,
+            "CanTouch": false,
+            "CanQuery": false,
+            "Size": [
+              11.7,
+              0.06,
+              0.18
+            ],
+            "CFrame": [
+              0,
+              3.03,
+              -11.35,
+              1,
+              0,
+              0,
+              0,
+              1,
+              0,
+              0,
+              0,
+              1
+            ],
+            "Color": [
+              0.58,
+              0.39,
+              0.23
+            ],
+            "Material": "Wood",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        "BackEdge": {
+          "$className": "Part",
+          "$properties": {
+            "Anchored": true,
+            "CanCollide": false,
+            "CanTouch": false,
+            "CanQuery": false,
+            "Size": [
+              11.7,
+              0.06,
+              0.18
+            ],
+            "CFrame": [
+              0,
+              3.03,
+              -6.65,
+              1,
+              0,
+              0,
+              0,
+              1,
+              0,
+              0,
+              0,
+              1
+            ],
+            "Color": [
+              0.58,
+              0.39,
+              0.23
+            ],
+            "Material": "Wood",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        "FrontInlay": {
+          "$className": "Part",
+          "$properties": {
+            "Anchored": true,
+            "CanCollide": false,
+            "CanTouch": false,
+            "CanQuery": false,
+            "Size": [
+              11.1,
+              0.04,
+              0.04
+            ],
+            "CFrame": [
+              0,
+              2.65,
+              -11.52,
+              1,
+              0,
+              0,
+              0,
+              1,
+              0,
+              0,
+              0,
+              1
+            ],
+            "Color": [
+              0.63,
+              0.43,
+              0.25
+            ],
+            "Material": "Wood",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        "LeftEdge": {
+          "$className": "Part",
+          "$properties": {
+            "Anchored": true,
+            "CanCollide": false,
+            "CanTouch": false,
+            "CanQuery": false,
+            "Size": [
+              0.18,
+              0.06,
+              4.5
+            ],
+            "CFrame": [
+              -5.76,
+              3.03,
+              -9,
+              1,
+              0,
+              0,
+              0,
+              1,
+              0,
+              0,
+              0,
+              1
+            ],
+            "Color": [
+              0.58,
+              0.39,
+              0.23
+            ],
+            "Material": "Wood",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        "RightEdge": {
+          "$className": "Part",
+          "$properties": {
+            "Anchored": true,
+            "CanCollide": false,
+            "CanTouch": false,
+            "CanQuery": false,
+            "Size": [
+              0.18,
+              0.06,
+              4.5
+            ],
+            "CFrame": [
+              5.76,
+              3.03,
+              -9,
+              1,
+              0,
+              0,
+              0,
+              1,
+              0,
+              0,
+              0,
+              1
+            ],
+            "Color": [
+              0.58,
+              0.39,
+              0.23
+            ],
+            "Material": "Wood",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        }
+      },
+      "MusicBox": {
+        "$className": "Model",
+        "Body": {
+          "$className": "Part",
+          "$properties": {
+            "Anchored": true,
+            "Size": [
+              3.5,
+              1.3,
+              2.5
+            ],
+            "CFrame": [
+              0,
+              3.65,
+              -9,
+              1,
+              0,
+              0,
+              0,
+              1,
+              0,
+              0,
+              0,
+              1
+            ],
+            "Color": [
+              0.43,
+              0.25,
+              0.13
+            ]
+          }
+        },
+        "Lid": {
+          "$className": "Part",
+          "$properties": {
+            "Anchored": true,
+            "Size": [
+              3.7,
+              0.3,
+              2.7
+            ],
+            "CFrame": [
+              0,
+              4.45,
+              -9,
+              1,
+              0,
+              0,
+              0,
+              1,
+              0,
+              0,
+              0,
+              1
+            ],
+            "Color": [
+              0.52,
+              0.33,
+              0.19
+            ]
+          }
+        },
+        "Latch": {
+          "$className": "Part",
+          "$properties": {
+            "Anchored": true,
+            "Size": [
+              0.45,
+              0.55,
+              0.12
+            ],
+            "CFrame": [
+              0,
+              4.05,
+              -7.7,
+              1,
+              0,
+              0,
+              0,
+              1,
+              0,
+              0,
+              0,
+              1
+            ],
+            "Color": [
+              0.82,
+              0.65,
+              0.34
+            ]
+          }
+        }
+      },
+      "BackWall": {
+        "$className": "Part",
+        "$properties": {
+          "Anchored": true,
+          "Size": [
+            34,
+            16,
+            1
+          ],
+          "CFrame": [
+            0,
+            8,
+            -20,
+            1,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            1
+          ],
+          "Color": [
+            0.36,
+            0.29,
+            0.24
+          ],
+          "Material": "WoodPlanks"
+        }
+      },
+      "LeftWall": {
+        "$className": "Part",
+        "$properties": {
+          "Anchored": true,
+          "Size": [
+            1,
+            16,
+            35
+          ],
+          "CFrame": [
+            -17,
+            8,
+            -2.5,
+            1,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            1
+          ],
+          "Color": [
+            0.3,
+            0.24,
+            0.2
+          ],
+          "Material": "WoodPlanks"
+        }
+      },
+      "RightWall": {
+        "$className": "Part",
+        "$properties": {
+          "Anchored": true,
+          "Size": [
+            1,
+            16,
+            35
+          ],
+          "CFrame": [
+            17,
+            8,
+            -2.5,
+            1,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            1
+          ],
+          "Color": [
+            0.3,
+            0.24,
+            0.2
+          ],
+          "Material": "WoodPlanks"
+        }
+      },
+      "Ceiling": {
+        "$className": "Part",
+        "$properties": {
+          "Anchored": true,
+          "Size": [
+            34,
+            1,
+            35
+          ],
+          "CFrame": [
+            0,
+            16,
+            -2.5,
+            1,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            1
+          ],
+          "Color": [
+            0.22,
+            0.18,
+            0.16
+          ],
+          "Material": "WoodPlanks"
+        }
+      },
+      "ShopRug": {
+        "$className": "Part",
+        "$properties": {
+          "Anchored": true,
+          "Size": [
+            12,
+            0.08,
+            8
+          ],
+          "CFrame": [
+            0,
+            0.05,
+            3,
+            1,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            1
+          ],
+          "Color": [
+            0.44,
+            0.25,
+            0.2
+          ],
+          "Material": "Fabric"
+        }
+      },
+      "Customer": {
+        "$className": "Model",
+        "Body": {
+          "$className": "Part",
+          "$properties": {
+            "Anchored": true,
+            "Size": [
+              2.4,
+              3,
+              1.2
+            ],
+            "CFrame": [
+              0,
+              2.5,
+              -5,
+              1,
+              0,
+              0,
+              0,
+              1,
+              0,
+              0,
+              0,
+              1
+            ],
+            "Color": [
+              0.38,
+              0.5,
+              0.48
+            ],
+            "Material": "Fabric"
+          },
+          "InspectPrompt": {
+            "$className": "ProximityPrompt",
+            "$properties": {
+              "ActionText": "물건 살펴보기",
+              "ObjectText": "손님",
+              "HoldDuration": 0,
+              "MaxActivationDistance": 12,
+              "RequiresLineOfSight": false
+            }
+          }
+        },
+        "Head": {
+          "$className": "Part",
+          "$properties": {
+            "Anchored": true,
+            "Size": [
+              1.6,
+              1.6,
+              1.6
+            ],
+            "CFrame": [
+              0,
+              4.8,
+              -5,
+              1,
+              0,
+              0,
+              0,
+              1,
+              0,
+              0,
+              0,
+              1
+            ],
+            "Color": [
+              0.91,
+              0.69,
+              0.52
+            ],
+            "Material": "SmoothPlastic"
+          },
+          "HeadMesh": {
+            "$className": "SpecialMesh",
+            "$properties": {
+              "MeshType": "Head",
+              "Scale": [
+                1.25,
+                1.2,
+                1
+              ]
+            }
+          }
+        },
+        "LeftEar": {
+          "$className": "Part",
+          "$properties": {
+            "Anchored": true,
+            "CanCollide": false,
+            "CanTouch": false,
+            "CanQuery": false,
+            "Shape": "Ball",
+            "Size": [
+              0.34,
+              0.42,
+              0.32
+            ],
+            "CFrame": [
+              -1.03,
+              4.68,
+              -5.25,
+              1,
+              0,
+              0,
+              0,
+              1,
+              0,
+              0,
+              0,
+              1
+            ],
+            "Color": [
+              0.91,
+              0.69,
+              0.52
+            ],
+            "Material": "SmoothPlastic"
+          }
+        },
+        "RightEar": {
+          "$className": "Part",
+          "$properties": {
+            "Anchored": true,
+            "CanCollide": false,
+            "CanTouch": false,
+            "CanQuery": false,
+            "Shape": "Ball",
+            "Size": [
+              0.34,
+              0.42,
+              0.32
+            ],
+            "CFrame": [
+              1.03,
+              4.68,
+              -5.25,
+              1,
+              0,
+              0,
+              0,
+              1,
+              0,
+              0,
+              0,
+              1
+            ],
+            "Color": [
+              0.91,
+              0.69,
+              0.52
+            ],
+            "Material": "SmoothPlastic"
+          }
+        },
+        "Collar": {
+          "$className": "Part",
+          "$properties": {
+            "Anchored": true,
+            "CanCollide": false,
+            "CanTouch": false,
+            "CanQuery": false,
+            "Size": [
+              0.82,
+              0.13,
+              0.04
+            ],
+            "CFrame": [
+              0,
+              3.79,
+              -5.62,
+              1,
+              0,
+              0,
+              0,
+              1,
+              0,
+              0,
+              0,
+              1
+            ],
+            "Color": [
+              0.82,
+              0.72,
+              0.55
+            ],
+            "Material": "Fabric"
+          }
+        },
+        "LeftBrow": {
+          "$className": "Part",
+          "$properties": {
+            "Anchored": true,
+            "CanCollide": false,
+            "CanTouch": false,
+            "CanQuery": false,
+            "Size": [
+              0.27,
+              0.06,
+              0.04
+            ],
+            "CFrame": [
+              -0.4,
+              5.18,
+              -5.82,
+              1,
+              0,
+              0,
+              0,
+              1,
+              0,
+              0,
+              0,
+              1
+            ],
+            "Color": [
+              0.24,
+              0.14,
+              0.09
+            ],
+            "Material": "SmoothPlastic"
+          }
+        },
+        "RightBrow": {
+          "$className": "Part",
+          "$properties": {
+            "Anchored": true,
+            "CanCollide": false,
+            "CanTouch": false,
+            "CanQuery": false,
+            "Size": [
+              0.27,
+              0.06,
+              0.04
+            ],
+            "CFrame": [
+              0.4,
+              5.18,
+              -5.82,
+              1,
+              0,
+              0,
+              0,
+              1,
+              0,
+              0,
+              0,
+              1
+            ],
+            "Color": [
+              0.24,
+              0.14,
+              0.09
+            ],
+            "Material": "SmoothPlastic"
+          }
+        },
+        "LeftEye": {
+          "$className": "Part",
+          "$properties": {
+            "Anchored": true,
+            "CanCollide": false,
+            "CanTouch": false,
+            "CanQuery": false,
+            "Size": [
+              0.16,
+              0.2,
+              0.04
+            ],
+            "CFrame": [
+              -0.4,
+              4.98,
+              -5.82,
+              1,
+              0,
+              0,
+              0,
+              1,
+              0,
+              0,
+              0,
+              1
+            ],
+            "Color": [
+              0.16,
+              0.1,
+              0.07
+            ],
+            "Material": "SmoothPlastic"
+          }
+        },
+        "RightEye": {
+          "$className": "Part",
+          "$properties": {
+            "Anchored": true,
+            "CanCollide": false,
+            "CanTouch": false,
+            "CanQuery": false,
+            "Size": [
+              0.16,
+              0.2,
+              0.04
+            ],
+            "CFrame": [
+              0.4,
+              4.98,
+              -5.82,
+              1,
+              0,
+              0,
+              0,
+              1,
+              0,
+              0,
+              0,
+              1
+            ],
+            "Color": [
+              0.16,
+              0.1,
+              0.07
+            ],
+            "Material": "SmoothPlastic"
+          }
+        },
+        "Mouth": {
+          "$className": "Part",
+          "$properties": {
+            "Anchored": true,
+            "CanCollide": false,
+            "CanTouch": false,
+            "CanQuery": false,
+            "Size": [
+              0.52,
+              0.07,
+              0.04
+            ],
+            "CFrame": [
+              0,
+              4.48,
+              -5.82,
+              1,
+              0,
+              0,
+              0,
+              1,
+              0,
+              0,
+              0,
+              1
+            ],
+            "Color": [
+              0.3,
+              0.15,
+              0.11
+            ],
+            "Material": "SmoothPlastic"
+          }
+        },
+        "MouthCornerLeft": {
+          "$className": "Part",
+          "$properties": {
+            "Anchored": true,
+            "CanCollide": false,
+            "CanTouch": false,
+            "CanQuery": false,
+            "Size": [
+              0.08,
+              0.11,
+              0.04
+            ],
+            "CFrame": [
+              -0.26,
+              4.52,
+              -5.82,
+              1,
+              0,
+              0,
+              0,
+              1,
+              0,
+              0,
+              0,
+              1
+            ],
+            "Color": [
+              0.3,
+              0.15,
+              0.11
+            ],
+            "Material": "SmoothPlastic"
+          }
+        },
+        "MouthCornerRight": {
+          "$className": "Part",
+          "$properties": {
+            "Anchored": true,
+            "CanCollide": false,
+            "CanTouch": false,
+            "CanQuery": false,
+            "Size": [
+              0.08,
+              0.11,
+              0.04
+            ],
+            "CFrame": [
+              0.26,
+              4.52,
+              -5.82,
+              1,
+              0,
+              0,
+              0,
+              1,
+              0,
+              0,
+              0,
+              1
+            ],
+            "Color": [
+              0.3,
+              0.15,
+              0.11
+            ],
+            "Material": "SmoothPlastic"
+          }
+        },
+        "Hair": {
+          "$className": "Part",
+          "$properties": {
+            "Anchored": true,
+            "Size": [
+              1.8,
+              0.55,
+              1.8
+            ],
+            "CFrame": [
+              0,
+              5.85,
+              -5,
+              1,
+              0,
+              0,
+              0,
+              1,
+              0,
+              0,
+              0,
+              1
+            ],
+            "Color": [
+              0.24,
+              0.16,
+              0.12
+            ],
+            "Material": "SmoothPlastic"
+          },
+          "HairMesh": {
+            "$className": "SpecialMesh",
+            "$properties": {
+              "MeshType": "Head",
+              "Scale": [
+                1.12,
+                1,
+                1
+              ]
+            }
+          }
+        }
+      },
+      "ShelfCurio0": {
+        "$className": "Part",
+        "$properties": {
+          "Anchored": true,
+          "Size": [
+            1.5,
+            1.5,
+            1.3
+          ],
+          "CFrame": [
+            -12,
+            4.25,
+            13,
+            1,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            1
+          ],
+          "Color": [
+            0.62,
+            0.38,
+            0.24
+          ],
+          "Material": "SmoothPlastic"
+        }
+      },
+      "ShelfCurio1": {
+        "$className": "Part",
+        "$properties": {
+          "Anchored": true,
+          "Size": [
+            1.5,
+            1.5,
+            1.3
+          ],
+          "CFrame": [
+            -6,
+            4.25,
+            13,
+            1,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            1
+          ],
+          "Color": [
+            0.48,
+            0.62,
+            0.56
+          ],
+          "Material": "SmoothPlastic"
+        }
+      },
+      "ShelfCurio2": {
+        "$className": "Part",
+        "$properties": {
+          "Anchored": true,
+          "Size": [
+            1.5,
+            1.5,
+            1.3
+          ],
+          "CFrame": [
+            6,
+            4.25,
+            13,
+            1,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            1
+          ],
+          "Color": [
+            0.72,
+            0.57,
+            0.36
+          ],
+          "Material": "SmoothPlastic"
+        }
+      },
+      "ShelfCurio3": {
+        "$className": "Part",
+        "$properties": {
+          "Anchored": true,
+          "Size": [
+            1.5,
+            1.5,
+            1.3
+          ],
+          "CFrame": [
+            12,
+            4.25,
+            13,
+            1,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            1
+          ],
+          "Color": [
+            0.46,
+            0.34,
+            0.39
+          ],
+          "Material": "SmoothPlastic"
+        }
+      },
+      "ShelfCurio4": {
+        "$className": "Part",
+        "$properties": {
+          "Anchored": true,
+          "Size": [
+            1.5,
+            1.5,
+            1.3
+          ],
+          "CFrame": [
+            -9,
+            8,
+            13,
+            1,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            1
+          ],
+          "Color": [
+            0.52,
+            0.39,
+            0.29
+          ],
+          "Material": "SmoothPlastic"
+        }
+      },
+      "ShelfCurio5": {
+        "$className": "Part",
+        "$properties": {
+          "Anchored": true,
+          "Size": [
+            1.5,
+            1.5,
+            1.3
+          ],
+          "CFrame": [
+            9,
+            8,
+            13,
+            1,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            1
+          ],
+          "Color": [
+            0.54,
+            0.63,
+            0.58
+          ],
+          "Material": "SmoothPlastic"
+        }
+      },
+      "ShopLamp": {
+        "$className": "Part",
+        "$properties": {
+          "Anchored": true,
+          "CanCollide": false,
+          "Size": [
+            2,
+            0.3,
+            2
+          ],
+          "CFrame": [
+            0,
+            14,
+            -5,
+            1,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            1
+          ],
+          "Color": [
+            1,
+            0.8,
+            0.48
+          ],
+          "Material": "Neon"
+        },
+        "Light": {
+          "$className": "PointLight",
+          "$properties": {
+            "Brightness": 3,
+            "Range": 32,
+            "Color": [
+              1,
+              0.8,
+              0.57
+            ],
+            "Shadows": false
+          }
+        }
+      },
+      "FrontHeader": {
+        "$className": "Part",
+        "$properties": {
+          "Anchored": true,
+          "Size": [
+            34,
+            5,
+            1
+          ],
+          "CFrame": [
+            0,
+            13.5,
+            15,
+            1,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            1
+          ],
+          "Color": [
+            0.3,
+            0.24,
+            0.2
+          ],
+          "Material": "WoodPlanks"
+        }
+      },
+      "FrontLeftPillar": {
+        "$className": "Part",
+        "$properties": {
+          "Anchored": true,
+          "Size": [
+            2,
+            11,
+            1
+          ],
+          "CFrame": [
+            -16,
+            5.5,
+            15,
+            1,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            1
+          ],
+          "Color": [
+            0.3,
+            0.24,
+            0.2
+          ],
+          "Material": "WoodPlanks"
+        }
+      },
+      "FrontRightPillar": {
+        "$className": "Part",
+        "$properties": {
+          "Anchored": true,
+          "Size": [
+            2,
+            11,
+            1
+          ],
+          "CFrame": [
+            16,
+            5.5,
+            15,
+            1,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            1
+          ],
+          "Color": [
+            0.3,
+            0.24,
+            0.2
+          ],
+          "Material": "WoodPlanks"
+        }
+      },
+      "FrontLeftSill": {
+        "$className": "Part",
+        "$properties": {
+          "Anchored": true,
+          "Size": [
+            12,
+            2,
+            1
+          ],
+          "CFrame": [
+            -9,
+            1,
+            15,
+            1,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            1
+          ],
+          "Color": [
+            0.3,
+            0.24,
+            0.2
+          ],
+          "Material": "WoodPlanks"
+        }
+      },
+      "FrontLeftWindow": {
+        "$className": "Part",
+        "$properties": {
+          "Anchored": true,
+          "Size": [
+            12,
+            9,
+            0.25
+          ],
+          "CFrame": [
+            -9,
+            6.5,
+            15,
+            1,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            1
+          ],
+          "Color": [
+            0.72,
+            0.87,
+            0.88
+          ],
+          "Material": "Glass",
+          "Transparency": 0.65,
+          "Reflectance": 0.05
+        }
+      },
+      "WindowLeftShelf": {
+        "$className": "Part",
+        "$properties": {
+          "Anchored": true,
+          "Size": [
+            10,
+            0.5,
+            2.5
+          ],
+          "CFrame": [
+            -9,
+            3.25,
+            13,
+            1,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            1
+          ],
+          "Color": [
+            0.23,
+            0.14,
+            0.1
+          ],
+          "Material": "WoodPlanks"
+        }
+      },
+      "WindowLeftUpperShelf": {
+        "$className": "Part",
+        "$properties": {
+          "Anchored": true,
+          "Size": [
+            10,
+            0.5,
+            2.5
+          ],
+          "CFrame": [
+            -9,
+            7,
+            13,
+            1,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            1
+          ],
+          "Color": [
+            0.23,
+            0.14,
+            0.1
+          ],
+          "Material": "WoodPlanks"
+        }
+      },
+      "FrontRightSill": {
+        "$className": "Part",
+        "$properties": {
+          "Anchored": true,
+          "Size": [
+            12,
+            2,
+            1
+          ],
+          "CFrame": [
+            9,
+            1,
+            15,
+            1,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            1
+          ],
+          "Color": [
+            0.3,
+            0.24,
+            0.2
+          ],
+          "Material": "WoodPlanks"
+        }
+      },
+      "FrontRightWindow": {
+        "$className": "Part",
+        "$properties": {
+          "Anchored": true,
+          "Size": [
+            12,
+            9,
+            0.25
+          ],
+          "CFrame": [
+            9,
+            6.5,
+            15,
+            1,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            1
+          ],
+          "Color": [
+            0.72,
+            0.87,
+            0.88
+          ],
+          "Material": "Glass",
+          "Transparency": 0.65,
+          "Reflectance": 0.05
+        }
+      },
+      "WindowRightShelf": {
+        "$className": "Part",
+        "$properties": {
+          "Anchored": true,
+          "Size": [
+            10,
+            0.5,
+            2.5
+          ],
+          "CFrame": [
+            9,
+            3.25,
+            13,
+            1,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            1
+          ],
+          "Color": [
+            0.23,
+            0.14,
+            0.1
+          ],
+          "Material": "WoodPlanks"
+        }
+      },
+      "WindowRightUpperShelf": {
+        "$className": "Part",
+        "$properties": {
+          "Anchored": true,
+          "Size": [
+            10,
+            0.5,
+            2.5
+          ],
+          "CFrame": [
+            9,
+            7,
+            13,
+            1,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            1
+          ],
+          "Color": [
+            0.23,
+            0.14,
+            0.1
+          ],
+          "Material": "WoodPlanks"
+        }
+      },
+      "DoorLeftFrame": {
+        "$className": "Part",
+        "$properties": {
+          "Anchored": true,
+          "Size": [
+            0.4,
+            11,
+            1
+          ],
+          "CFrame": [
+            -3,
+            5.5,
+            15,
+            1,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            1
+          ],
+          "Color": [
+            0.23,
+            0.14,
+            0.1
+          ],
+          "Material": "WoodPlanks"
+        }
+      },
+      "DoorRightFrame": {
+        "$className": "Part",
+        "$properties": {
+          "Anchored": true,
+          "Size": [
+            0.4,
+            11,
+            1
+          ],
+          "CFrame": [
+            3,
+            5.5,
+            15,
+            1,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            1
+          ],
+          "Color": [
+            0.23,
+            0.14,
+            0.1
+          ],
+          "Material": "WoodPlanks"
+        }
+      },
+      "Sidewalk": {
+        "$className": "Part",
+        "$properties": {
+          "Anchored": true,
+          "Size": [
+            34,
+            1,
+            12
+          ],
+          "CFrame": [
+            0,
+            -0.5,
+            21,
+            1,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            1
+          ],
+          "Color": [
+            0.31,
+            0.3,
+            0.29
+          ],
+          "Material": "Concrete"
+        }
+      },
+      "WindowLamp": {
+        "$className": "Part",
+        "$properties": {
+          "Anchored": true,
+          "Size": [
+            1.5,
+            0.3,
+            1.5
+          ],
+          "CFrame": [
+            0,
+            14,
+            11,
+            1,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            1
+          ],
+          "Color": [
+            1,
+            0.8,
+            0.48
+          ],
+          "Material": "Neon",
+          "CanCollide": false
+        },
+        "Light": {
+          "$className": "PointLight",
+          "$properties": {
+            "Brightness": 2,
+            "Range": 26,
+            "Color": [
+              1,
+              0.8,
+              0.57
+            ],
+            "Shadows": false
+          }
+        }
+      }
+    },
+    "ReplicatedStorage": {
+      "CurioRules": {
+        "$path": "src/shared/CurioRules.luau"
+      },
+      "CurioProgressEnvelope": {
+        "$path": "src/server/CurioProgressEnvelope.luau"
+      },
+      "CurioLayout": {
+        "$path": "src/shared/CurioLayout.luau"
+      },
+      "CurioFigmaLayout": {
+        "$path": "src/shared/CurioFigmaLayout.luau"
+      },
+      "CurioKeyboardEntry": {
+        "$path": "src/shared/CurioKeyboardEntry.luau"
+      },
+      "CurioPreviewDrag": {
+        "$path": "src/shared/CurioPreviewDrag.luau"
+      },
+      "CurioRotationMode": {
+        "$path": "src/shared/CurioRotationMode.luau"
+      },
+      "CurioCameraFit": {
+        "$path": "src/shared/CurioCameraFit.luau"
+      },
+      "CurioArrival": {
+        "$path": "src/shared/CurioArrival.luau"
+      },
+      "CurioPromptBinding": {
+        "$path": "src/shared/CurioPromptBinding.luau"
+      },
+      "CurioDisplayBadge": {
+        "$path": "src/shared/CurioDisplayBadge.luau"
+      },
+      "CurioRecoveryProgress": {
+        "$path": "src/server/CurioRecoveryProgress.luau"
+      },
+      "CurioPersistentEnvelope": {
+        "$path": "src/server/CurioPersistentEnvelope.luau"
+      },
+      "CurioInstanceEnvelope": {
+        "$path": "src/server/CurioInstanceEnvelope.luau"
+      },
+      "CurioPendingEnvelope": {
+        "$path": "src/server/CurioPendingEnvelope.luau"
+      },
+      "CurioPendingActions": {
+        "$path": "src/server/CurioPendingActions.luau"
+      },
+      "CurioPendingRules": {
+        "$path": "src/server/CurioPendingRules.luau"
+      },
+      "CurioCarryEnvelope": {
+        "$path": "src/server/CurioCarryEnvelope.luau"
+      },
+      "CurioEarlyCloseEnvelope": {
+        "$path": "src/server/CurioEarlyCloseEnvelope.luau"
+      },
+      "CurioRetainedEnvelope": {
+        "$path": "src/server/CurioRetainedEnvelope.luau"
+      },
+      "CurioStoryEnvelope": {
+        "$path": "src/server/CurioStoryEnvelope.luau"
+      },
+      "CurioLosslessEnvelope": {
+        "$path": "src/server/CurioLosslessEnvelope.luau"
+      },
+      "CurioDeletionEnvelope": {
+        "$path": "src/server/CurioDeletionEnvelope.luau"
+      },
+      "CurioIssuedEnvelope": {
+        "$path": "src/server/CurioIssuedEnvelope.luau"
+      }
+    },
+    "ServerScriptService": {
+      "CurioServer": {
+        "$path": "src/server/CurioInstanceRecovery.server.luau"
+      }
+    },
+    "StarterPlayer": {
+      "StarterPlayerScripts": {
+        "CurioClient": {
+          "$path": "src/client/CurioInstanceClient.client.luau"
+        }
+      }
+    },
+    "Lighting": {
+      "$properties": {
+        "Ambient": [
+          0.45,
+          0.38,
+          0.32
+        ],
+        "OutdoorAmbient": [
+          0.3,
+          0.26,
+          0.24
+        ],
+        "Brightness": 2,
+        "ClockTime": 18,
+        "Technology": "Voxel",
+        "LightingStyle": "Soft",
+        "PrioritizeLightingQuality": false
+      }
+    },
+    "ServerStorage": {
+      "$className": "ServerStorage",
+      "Sprint6Candidate": {
+        "$className": "Folder",
+        "Bootstrap": {
+          "$path": "src/server/sprint6/Bootstrap.luau"
+        },
+        "Active": {
+          "$path": "src/server/sprint6/generated/Active.server.luau",
+          "$properties": {
+            "Disabled": true
+          }
+        },
+        "Recovery": {
+          "$path": "src/server/sprint6/generated/Recovery.server.luau",
+          "$properties": {
+            "Disabled": true
+          }
+        },
+        "Modules": {
+          "$className": "Folder",
+          "CurioEarlyCloseEnvelope": {
+            "$path": "review/sprint6-cup-server/generated/CurioEarlyCloseEnvelope.luau"
+          },
+          "CurioRecoveryProgress": {
+            "$path": "review/sprint6-cup-server/generated/CurioRecoveryProgress.luau"
+          },
+          "CurioPendingEnvelope": {
+            "$path": "review/sprint6-cup-server/generated/CurioPendingEnvelope.luau"
+          },
+          "CurioDeletionEnvelope": {
+            "$path": "review/sprint6-cup-server/generated/CurioDeletionEnvelope.luau"
+          },
+          "CurioProgressEnvelope": {
+            "$path": "review/sprint6-cup-server/generated/CurioProgressEnvelope.luau"
+          },
+          "CurioCarryEnvelope": {
+            "$path": "review/sprint6-cup-server/generated/CurioCarryEnvelope.luau"
+          },
+          "CurioPendingActions": {
+            "$path": "review/sprint6-cup-server/generated/CurioPendingActions.luau"
+          },
+          "CurioLosslessEnvelope": {
+            "$path": "review/sprint6-cup-server/generated/CurioLosslessEnvelope.luau"
+          },
+          "CurioRetainedEnvelope": {
+            "$path": "review/sprint6-cup-server/generated/CurioRetainedEnvelope.luau"
+          },
+          "CurioPersistentEnvelope": {
+            "$path": "review/sprint6-cup-server/generated/CurioPersistentEnvelope.luau"
+          },
+          "CurioRules": {
+            "$path": "review/sprint6-cup-server/generated/CurioRules.luau"
+          },
+          "CurioInstanceEnvelope": {
+            "$path": "review/sprint6-cup-server/generated/CurioInstanceEnvelope.luau"
+          },
+          "CurioPendingRules": {
+            "$path": "review/sprint6-cup-server/generated/CurioPendingRules.luau"
+          },
+          "CurioStoryEnvelope": {
+            "$path": "review/sprint6-cup-server/generated/CurioStoryEnvelope.luau"
+          },
+          "CurioIssuedEnvelope": {
+            "$path": "review/sprint6-cup-server/generated/CurioIssuedEnvelope.luau"
+          },
+          "ReviewEnvelope": {
+            "$path": "review/sprint6-cup-server/generated/ReviewEnvelope.luau"
+          }
+        },
+        "Assets": {
+          "$className": "Folder",
+          "Candidate": {
+            "$path": "review/sprint6/Candidate.luau"
+          },
+          "PreviewDrag": {
+            "$path": "src/shared/CurioPreviewDrag.luau"
+          },
+          "ThreeDayLauncher": {
+            "$path": "review/sprint6/ThreeDayLauncher.client.luau"
+          },
+          "PaperLanternModel": {
+            "$path": "review/sprint6/PaperLanternModel.luau"
+          },
+          "Sprint6LanternTemplate": {
+            "$path": "review/sprint6/ThreeDayLantern.client.luau"
+          },
+          "Sprint6LegacyTemplate": {
+            "$path": "src/server/sprint6/generated/Legacy.client.luau"
+          }
+        },
+        "ProductionPolicy": {
+          "$path": "src/server/sprint6/ProductionPolicy.luau"
+        },
+        "ProductionActive": {
+          "$path": "review/sprint6-cup-server/generated/VersionedActive.server.luau",
+          "$properties": {
+            "Disabled": true
+          }
+        },
+        "ProductionRecovery": {
+          "$path": "review/sprint6-cup-server/generated/VersionedRecovery.server.luau",
+          "$properties": {
+            "Disabled": true
+          }
+        },
+        "ProductionBootstrap": {
+          "$path": "src/server/sprint6/versioned/VersionedBootstrap.luau"
+        },
+        "ProductAssets": {
+          "$className": "Folder",
+          "Lantern": {
+            "$path": "src/server/sprint6/versioned/VersionedLantern.client.luau"
+          },
+          "Legacy": {
+            "$path": "src/server/sprint6/versioned/VersionedLegacy.client.luau"
+          },
+          "Launcher": {
+            "$path": "src/server/sprint6/product/Launcher.client.luau"
+          },
+          "PriceView": {
+            "$path": "src/server/sprint6/versioned/PriceView.luau"
+          }
+        },
+        "PriceSession": {
+          "$path": "review/sprint6-cup-server/generated/PriceSession.luau"
+        },
+        "PriceRulesFactory": {
+          "$path": "review/sprint6-cup-server/generated/PriceRulesFactory.luau"
+        },
+        "PriceRegistry": {
+          "$path": "src/server/sprint6/versioned/PriceRegistry.luau"
+        }
+      }
+    }
+  }
+}
