@@ -1,6 +1,6 @@
 -- Actual panel code with logical safe-area and focus doubles, not a Studio render.
 local fs,luau=require('@lune/fs'),require('@lune/luau')
-for _,size in {{320,280},{565,280},{677,280},{677,338},{1280,720}} do
+for _,size in {{320,280},{565,280},{677,280},{677,338},{1280,720},{1365,768}} do
  local all={} local modal=false local selected=nil local restoredWhileVisible=false
  local function signal() return {Connect=function(self,fn) self.fn=fn end} end
  local function make(kind)
@@ -20,7 +20,8 @@ for _,size in {{320,280},{565,280},{677,280},{677,338},{1280,720}} do
  end})
  selected=original
  local remote={InvokeServer=function() return {ok=true,state={itemId='teaCup',version=1,phase='inspect',curioPriceRef='t'},storyToken='t'} end}
- local sync={client=function() return remote end,watch=function() end,setModal=function(v) modal=v end}
+ local opener
+ local sync={client=function() return remote end,watch=function() end,setModal=function(v) modal=v end,registerFollowup=function(_,fn) opener=fn return true end}
  local script={Parent={WaitForChild=function(_,name) return name end},Destroying=signal()}
  local env={game={GetService=function(_,name) if name=='Players' then return {LocalPlayer={WaitForChild=function() return playerGui end}} elseif name=='GuiService' then return guiService else return {} end end},script=script,
   require=function(name) if name=='Sprint6SyncBroker' then return sync end return {text=function() return '상태' end} end,
@@ -39,7 +40,8 @@ for _,size in {{320,280},{565,280},{677,280},{677,338},{1280,720}} do
   if x.Name=='FollowupResultViewport' then resultViewport=x end
   if x.Name=='FollowupResultText' then resultText=x end
  end
- assert(screen.DisplayOrder==200 and screen.ScreenInsets=='safe' and screen.SafeAreaCompatibility=='none' and not root.Visible and toggle.Visible)
+ local entryMode=args[2]=='entry'
+ assert(screen.DisplayOrder==200 and screen.ScreenInsets=='safe' and screen.SafeAreaCompatibility=='none' and not root.Visible and (entryMode and toggle==nil or not entryMode and toggle.Visible))
  assert(root.Active and root.SelectionBehaviorUp=='stop' and root.SelectionBehaviorDown=='stop' and root.SelectionBehaviorLeft=='stop' and root.SelectionBehaviorRight=='stop')
  assert(close.Position.xo==-152 and close.Position.yo==4 and close.Size.xo==144 and close.Size.yo==38)
  assert(panel.Position.yo==100 and panel.Size.yo==-160 and size[2]-160>=120)
@@ -51,14 +53,18 @@ for _,size in {{320,280},{565,280},{677,280},{677,338},{1280,720}} do
   resultViewport.CanvasPosition={X=0,Y=31}
  end
  panel.CanvasPosition={X=0,Y=73}
- toggle.Activated.fn() assert(root.Visible and not toggle.Visible and modal and selected==close)
+ local function open() if entryMode then assert(opener(original)) else toggle.Activated.fn() end end
+ open() assert(root.Visible and (entryMode or not toggle.Visible) and modal and selected==close)
  if args[1] then assert(resultViewport.CanvasPosition.Y==31,'updating the result must not force its scroll') end
- close.Activated.fn() assert(not root.Visible and toggle.Visible and not modal and selected==original and restoredWhileVisible and panel.CanvasPosition.Y==73)
- selected=original toggle.Activated.fn() original.Parent=nil close.Activated.fn() assert(selected==toggle and not root.Visible and not modal)
- original.Parent=originalGui selected=original toggle.Activated.fn() original.AbsolutePosition={X=size[1]+10,Y=0} close.Activated.fn() assert(selected==toggle and not modal)
+ close.Activated.fn() assert(not root.Visible and (entryMode or toggle.Visible) and not modal and selected==original and restoredWhileVisible and panel.CanvasPosition.Y==73)
+ selected=original open() original.Parent=nil close.Activated.fn() assert(selected==(entryMode and nil or toggle) and not root.Visible and not modal)
+ original.Parent=originalGui selected=original open() original.AbsolutePosition={X=size[1]+10,Y=0} close.Activated.fn() assert(selected==(entryMode and nil or toggle) and not modal)
  original.AbsolutePosition={X=0,Y=0}
- original.Parent=originalGui selected=original toggle.Activated.fn() local outside=make('TextButton') outside.Parent=originalGui selected=outside
+ original.Parent=originalGui selected=original open() local outside=make('TextButton') outside.Parent=originalGui selected=outside
  close.Activated.fn() assert(selected==outside and not modal)
- selected=original toggle.Activated.fn() screen.Parent=nil close.Activated.fn() assert(selected==nil and not modal)
+ if entryMode then
+  selected=outside open() outside.Parent=nil close.Activated.fn() assert(selected==original and not modal)
+ end
+ selected=original open() screen.Parent=nil close.Activated.fn() assert(selected==nil and not modal)
 end
 print('Safe-area modal covers underlying UI, traps navigation and restores valid focus in doubles')

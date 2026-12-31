@@ -9,7 +9,7 @@ function taskMock.spawn(fn)
  local ok,err=coroutine.resume(co) assert(ok,err)
 end
 local function drain() while #deferred>0 do table.remove(deferred,1)() end end
-local function signal() return {Connect=function() end} end
+local function signal() return {Connect=function(self,fn) self.fn=fn end,fire=function(self) if self.fn then self.fn() end end} end
 local function bindable()
  local waiter local x={Event={}}
  function x.Event:Wait() waiter=coroutine.running() return coroutine.yield() end
@@ -55,5 +55,14 @@ if args[1] then
  assert(not blocked.ok and sent==count)
  Broker.setModal(false,ownerB) assert(Broker.isModalOpen())
  Broker.setModal(false,ownerA) assert(not Broker.isModalOpen() and observed[2]==false)
+end
+if args[2]=='entry' then
+ assert(not Broker.openFollowup({}))
+ local count=0 local origin={}
+ assert(Broker.registerFollowup(ownerA,function(value) assert(value==origin) count+=1 return true end))
+ assert(not Broker.registerFollowup(ownerB,function() end))
+ assert(Broker.openFollowup(origin) and count==1)
+ Broker.setModal(true,ownerB) assert(not Broker.openFollowup(origin)) Broker.setModal(false,ownerB)
+ ownerA.Destroying:fire() assert(not Broker.openFollowup(origin))
 end
 print('Shared broker blocks overlap, broadcasts recovery and ignores late replies')

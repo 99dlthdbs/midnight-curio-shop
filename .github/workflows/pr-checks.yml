@@ -277,6 +277,21 @@ jobs:
           rojo build specific-product-recovery-review.project.json -o "$RUNNER_TEMP/specific-product-recovery.rbxlx"
           python3 scripts/build-sprint6-specific-product-guard.py "$RUNNER_TEMP/specific-active-guard.rbxlx" --server active --item teaCup
           python3 scripts/build-sprint6-specific-product-guard.py "$RUNNER_TEMP/specific-recovery-guard.rbxlx" --server recovery --item paperLantern
+          python3 scripts/generate-sprint6-entry-product.py --check
+          lune run tests/CurioSprint6EntryLegacy.test.luau
+          lune run tests/CurioSprint6EntryPhase.test.luau
+          lune run tests/CurioSprint6EntryScroll.test.luau
+          lune run tests/CurioSprint6EntryGate.test.luau
+          lune run tests/CurioSprint6SyncBroker.test.luau review/sprint6-entry-product/SyncBroker.luau entry
+          lune run tests/CurioSprint6ModalUi.test.luau review/sprint6-entry-product/Followup.client.luau entry
+          lune run tests/CurioSprint6ModalInspection.test.luau review/sprint6-entry-product/Cup.client.luau
+          lune run tests/CurioSprint6SyncUi.test.luau review/sprint6-entry-product/Followup.client.luau specific review/sprint6-entry-product/Phone.client.luau
+          lune run tests/CurioSprint6SyncUi.test.luau review/sprint6-entry-product/Followup.client.luau specific review/sprint6-entry-product/Compass.client.luau compass
+          lune run tests/CurioSprint6SyncProjection.test.luau review/sprint6-entry-product/Cup.client.luau specific review/sprint6-entry-product/Lantern.client.luau entry
+          rojo build entry-product-review.project.json -o "$RUNNER_TEMP/entry-product.rbxlx"
+          rojo build entry-product-recovery-review.project.json -o "$RUNNER_TEMP/entry-product-recovery.rbxlx"
+          python3 scripts/build-sprint6-entry-product-guard.py "$RUNNER_TEMP/entry-active-guard.rbxlx" --server active --item musicBox
+          python3 scripts/build-sprint6-entry-product-guard.py "$RUNNER_TEMP/entry-recovery-guard.rbxlx" --server recovery --item teaCup
           rojo build phone-product-review.project.json -o "$RUNNER_TEMP/phone-product.rbxlx"
           rojo build phone-product-recovery-review.project.json -o "$RUNNER_TEMP/phone-product-recovery.rbxlx"
           python3 scripts/build-sprint6-phone-product-guard.py "$RUNNER_TEMP/phone-product-active-guard.rbxlx" --server active

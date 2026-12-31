@@ -2,7 +2,8 @@
 local fs,luau,roblox=require('@lune/fs'),require('@lune/luau'),require('@lune/roblox')
 local Layout=require('../review/sprint6-cup/CupLayout')
 local Drag=require('../src/shared/CurioPreviewDrag')
-local s=fs.readFile('review/sprint6-modal-product/Cup.client.luau')
+local args=require('@lune/process').args
+local s=fs.readFile(args[1] or 'review/sprint6-modal-product/Cup.client.luau')
 assert(luau.load(s),'modal cup client must compile')
 local a=assert(s:find('local function resizePreview()',1,true))
 local b=assert(s:find('panel:GetPropertyChangedSignal("AbsoluteSize")',a,true))
