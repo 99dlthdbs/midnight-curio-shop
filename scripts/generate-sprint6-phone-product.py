@@ -19,7 +19,8 @@ legacy=once(legacy,'entry.item == "teaCup" and "찻잔" or entry.item == "paperL
 legacy=once(legacy,'entry.itemId == "teaCup" and "찻잔"', 'entry.itemId == "deskPhone" and "탁상전화" or entry.itemId == "teaCup" and "찻잔"')
 legacy=once(legacy,'proposal.item=="teaCup" and "찻잔"', 'proposal.item=="deskPhone" and "탁상전화" or proposal.item=="teaCup" and "찻잔"')
 legacy=once(legacy,'record.item=="teaCup" and "찻잔 · "', 'record.item=="deskPhone" and "탁상전화 · " or record.item=="teaCup" and "찻잔 · "')
-cup=read('review/sprint6-cup-compact/Cup.client.luau')
+# Carry the independently verified result notice into the five-item route.
+cup=read('review/sprint6-cup-notice-focus/Cup.client.luau')
 cup=once(cup,'paperLantern="종이 등",teaCup="찻잔"}', 'paperLantern="종이 등",teaCup="찻잔",deskPhone="탁상전화"}')
 lantern=read('review/sprint6-cup-product/Lantern.client.luau')
 lantern=once(lantern,'item=="teaCup" and "찻잔"', 'item=="deskPhone" and "탁상전화" or item=="teaCup" and "찻잔"')

@@ -68,6 +68,20 @@ panel.CanvasSize = UDim2.new()
 panel.ScrollBarThickness = 6
 panel.BackgroundColor3 = Color3.fromRGB(43, 34, 36)
 panel.Parent = root
+local notice=Instance.new("TextButton")
+notice.Name="ExhibitionNotice"
+notice.Visible=false
+notice.Active=true
+notice.Selectable=true
+notice.TextSize=16
+notice.TextScaled=false
+notice.TextWrapped=true
+notice.Font=Enum.Font.Gotham
+notice.BackgroundColor3=Color3.fromRGB(245,226,190)
+notice.TextColor3=Color3.fromRGB(55,36,27)
+notice.ZIndex=10
+notice.Parent=root
+local noticeMode
 -- Automatic canvas clamping on layout changes is not a user scroll.
 local inputRevision=0
 UserInputService.InputBegan:Connect(function() inputRevision+=1 end)
@@ -75,12 +89,31 @@ UserInputService.InputChanged:Connect(function(input)
     if input.UserInputType==Enum.UserInputType.Touch or input.UserInputType==Enum.UserInputType.MouseWheel then inputRevision+=1 end
 end)
 local function updatePanelLayout()
-    local left, width = CupLayout.panel(root.AbsoluteSize.X, root.AbsoluteSize.Y)
-    panel.Size = UDim2.new(0, width, 0.9, -28)
-    panel.Position = UDim2.new(0, left, 0.05, 28)
+    local screenWidth,screenHeight=root.AbsoluteSize.X,root.AbsoluteSize.Y
+    local left, width = CupLayout.panel(screenWidth,screenHeight)
+    local side=screenHeight<=400 and left>=200
+    local shift=0
+    if notice.Visible then
+        if side then
+            notice.Size=UDim2.fromOffset(math.min(280,left-16),44)
+            notice.Position=UDim2.fromOffset(8,32)
+        else
+            notice.Size=UDim2.fromOffset(width,44)
+            notice.Position=UDim2.fromOffset(left,28)
+            shift=math.max(0,80-(screenHeight*0.05+28))
+        end
+    end
+    panel.Size = UDim2.new(0, width, 0.9, -28-shift)
+    panel.Position = UDim2.new(0, left, 0.05, 28+shift)
 end
 root:GetPropertyChangedSignal("AbsoluteSize"):Connect(updatePanelLayout)
 updatePanelLayout()
+local function setNotice(mode)
+    noticeMode=mode
+    notice.Text=mode=="ready" and "전시 결과 보기" or "전시 다시 확인"
+    notice.Visible=mode~=nil
+    updatePanelLayout()
+end
 local layout = Instance.new("UIListLayout")
 layout.Padding = UDim.new(0, 4)
 layout.SortOrder = Enum.SortOrder.LayoutOrder
@@ -329,10 +362,40 @@ button("전시 비공개", function() exhibition:FireServer("hide") end)
 requestExhibition=function()
     revealSequence+=1
     local ticket=revealSequence
-    pendingReveal={ticket=ticket,input=inputRevision,focus=GuiService.SelectedObject}
+    pendingReveal={ticket=ticket,input=inputRevision,focus=GuiService.SelectedObject,auto=true}
+    if notice.Visible then notice.Text="전시 확인 중" end
     exhibition:FireServer("view")
-    task.delay(5,function() if pendingReveal and pendingReveal.ticket==ticket then pendingReveal=nil end end)
+    task.delay(5,function()
+        if pendingReveal and pendingReveal.ticket==ticket then
+            pendingReveal.auto=false
+            setNotice("waiting")
+        end
+    end)
 end
+-- An explicit activation is already user intent; do not re-check its own input
+-- or hide the selected button before transferring focus.
+local function commitExhibitionMove(focus)
+    if handedOff or not exhibitionView.Parent or not panel.Parent then return end
+    local top=exhibitionView.AbsolutePosition.Y-panel.AbsolutePosition.Y+panel.CanvasPosition.Y
+    local maxScroll=math.max(0,panel.AbsoluteCanvasSize.Y-panel.AbsoluteSize.Y)
+    if focus==notice or (focus and focus:IsDescendantOf(panel)) then
+        GuiService.SelectedObject=exhibitionView
+    end
+    panel.CanvasPosition=Vector2.new(panel.CanvasPosition.X,math.clamp(top,0,maxScroll))
+    if notice.Visible then setNotice(nil) end
+end
+local function moveToExhibition(revision,focus)
+    task.defer(function()
+        task.wait()
+        if handedOff or not exhibitionView.Parent or not panel.Parent then return end
+        if inputRevision~=revision or GuiService.SelectedObject~=focus then setNotice("ready"); return end
+        commitExhibitionMove(focus)
+    end)
+end
+notice.Activated:Connect(function()
+    if noticeMode=="ready" then commitExhibitionMove(GuiService.SelectedObject)
+    elseif noticeMode=="waiting" then requestExhibition() end
+end)
 exhibition.OnClientEvent:Connect(function(items,sharing,unknown,mine)
     if handedOff then return end
     exhibitionStatus.Text=mine == "error" and "전시를 확인하지 못했어요. 다시 접속해 주세요." or mine == false and "전시 확인 중" or unknown and "이전 전시 미상" or (sharing and "전시 공개 중" or "전시 비공개")
@@ -365,18 +428,9 @@ exhibition.OnClientEvent:Connect(function(items,sharing,unknown,mine)
         end
     end
     local reveal=pendingReveal
-    pendingReveal=nil
-    if reveal then
-        task.defer(function()
-            task.wait()
-            if handedOff or inputRevision~=reveal.input or GuiService.SelectedObject~=reveal.focus or not exhibitionView.Parent then return end
-            local top=exhibitionView.AbsolutePosition.Y-panel.AbsolutePosition.Y+panel.CanvasPosition.Y
-            local maxScroll=math.max(0,panel.AbsoluteCanvasSize.Y-panel.AbsoluteSize.Y)
-            panel.CanvasPosition=Vector2.new(panel.CanvasPosition.X,math.clamp(top,0,maxScroll))
-            if reveal.focus and GuiService.SelectedObject==reveal.focus and reveal.focus:IsDescendantOf(panel) then
-                GuiService.SelectedObject=exhibitionView
-            end
-        end)
+    if reveal and mine~=false then
+        pendingReveal=nil
+        if reveal.auto then moveToExhibition(reveal.input,reveal.focus) else setNotice("ready") end
     end
 end)
 refresh()

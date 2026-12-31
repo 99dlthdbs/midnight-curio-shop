@@ -1,6 +1,7 @@
 -- Run the real notice and event functions with controlled input, focus and timing.
 local fs,luau=require('@lune/fs'),require('@lune/luau')
-local source=fs.readFile('review/sprint6-cup-notice-focus/Cup.client.luau')
+local args=require('@lune/process').args
+local source=fs.readFile(args[1] or 'review/sprint6-cup-notice-focus/Cup.client.luau')
 local n=assert(source:find('local function setNotice(mode)',1,true))
 local nend=assert(source:find('local layout = Instance.new',n,true))
 local a=assert(source:find('requestExhibition=function()',1,true))

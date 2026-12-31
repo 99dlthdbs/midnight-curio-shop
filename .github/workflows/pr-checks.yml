@@ -221,6 +221,7 @@ jobs:
           lune run tests/CurioSprint6CupServer.test.luau
           python3 scripts/generate-sprint6-phone-server.py --check
           python3 scripts/generate-sprint6-phone-product.py --check
+          lune run tests/CurioSprint6CupNoticeFocusBehavior.test.luau review/sprint6-phone-product/Cup.client.luau
           rojo build phone-product-review.project.json -o "$RUNNER_TEMP/phone-product.rbxlx"
           rojo build phone-product-recovery-review.project.json -o "$RUNNER_TEMP/phone-product-recovery.rbxlx"
           python3 scripts/build-sprint6-phone-product-guard.py "$RUNNER_TEMP/phone-product-active-guard.rbxlx" --server active
