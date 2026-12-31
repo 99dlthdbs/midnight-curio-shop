@@ -3,7 +3,7 @@ local Stories = {}
 function Stories.new(deps, id)
     local module = deps[id]
     if not module then return nil end
-    return {id=id, base=module.new(), solved=false, rotated=false, choice=nil}
+    return {id=id, base=module.new(), requestDone=false, solved=false, rotated=false, choice=nil}
 end
 function Stories.act(deps,s,action)
     local C, b = deps[s.id], s.base
@@ -16,10 +16,16 @@ function Stories.act(deps,s,action)
             if b.found[clue] then return false,"이미 확인한 부위예요." end
             local value = action == "seamRight" and "겹쳐 있어요" or action == "seamWrong" and "떨어져 있어요" or action == "shadeRight" and "빛이 고르게 나와요" or "한쪽이 어두워요"
             local _,message = C.answer(b,value)
-            return b.found[clue],message
+            if not b.found[clue] then return false,message end
+            -- PR101's requestDone belongs to its light request, not this seam request.
+            s.requestDone = b.found.seam
+            if clue == "shade" then
+                return true, s.requestDone and "발견! 빛이 고르게 나와요." or "발견! 빛이 고르게 나와요. 이음새 확인이 남았어요."
+            end
+            return true, "발견! 종이 이음새가 겹쳐 있어요. 손님의 이음새 부탁을 확인했어요."
         end
         if action == "seamOnly" or action == "both" then
-            if not b.found.seam then return false,"먼저 이음새를 확인하세요." end
+            if not s.requestDone then return false,"먼저 이음새를 확인하세요." end
             if action == "both" and not b.found.shade then return false,"불빛도 확인하세요." end
             s.choice=action
             return true, action == "seamOnly" and "검토 카드: 이음새가 겹침. 불빛은 카드에 넣지 않았어요." or "검토 카드: 이음새가 겹침. 불빛이 고름."
