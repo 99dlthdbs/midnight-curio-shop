@@ -6,6 +6,7 @@ local PreviewDrag = require(script.Parent:WaitForChild("PreviewDrag"))
 local UserInputService = game:GetService("UserInputService")
 local state = Candidate.new()
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local PaperLanternModel = require(ReplicatedStorage:WaitForChild("PaperLanternModel"))
 local remote = ReplicatedStorage:WaitForChild("CurioAction")
 local trade, pending, locked, handedOff = nil, false, false, false
 local gui
@@ -91,20 +92,8 @@ preview.LightColor = Color3.fromRGB(255, 240, 205)
 preview.Parent = panel
 local world = Instance.new("WorldModel")
 world.Parent = preview
-local model = Instance.new("Model")
+local model, seam, light, body = PaperLanternModel.create()
 model.Parent = world
-local function part(name, size, position, color, material)
-    local x = Instance.new("Part")
-    x.Name, x.Anchored, x.Size, x.CFrame = name, true, size, CFrame.new(position)
-    x.Color, x.Material, x.Parent = color, material, model
-    return x
-end
-local body = part("Paper", Vector3.new(2.8, 3, 1.8), Vector3.zero, Color3.fromRGB(237, 208, 156), Enum.Material.SmoothPlastic)
-local seam = part("Seam", Vector3.new(0.18, 1.5, 0.12), Vector3.new(-0.65, 0.25, 0.96), Color3.fromRGB(151, 102, 65), Enum.Material.SmoothPlastic)
-local light = part("Light", Vector3.new(0.65, 0.65, 0.12), Vector3.new(0.65, -0.25, 0.96), Color3.fromRGB(255, 240, 138), Enum.Material.Neon)
-light.Shape = Enum.PartType.Ball
-part("Top", Vector3.new(3, 0.18, 2), Vector3.new(0, 1.58, 0), Color3.fromRGB(88, 60, 48), Enum.Material.Wood)
-part("Base", Vector3.new(3, 0.18, 2), Vector3.new(0, -1.58, 0), Color3.fromRGB(88, 60, 48), Enum.Material.Wood)
 local camera = Instance.new("Camera")
 camera.FieldOfView = 50
 camera.CFrame = CFrame.lookAt(Vector3.new(0, 0, 7), Vector3.zero)

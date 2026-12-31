@@ -66,8 +66,8 @@ def legacy_source(source):
             camera.CFrame = CFrame.lookAt(box.Position + Vector3.new(0, 4.5, 7).Unit * 6.3, box.Position)
             view.CurrentCamera = camera'''
     new = '''            local original = entry.item == "pocketWatch" and watchModel or (entry.item == "musicBox" and musicModel or nil)
-            if original then
-                local item = original:Clone()
+            local item = entry.item == "paperLantern" and require(ReplicatedStorage:WaitForChild("PaperLanternModel")).create() or (original and original:Clone())
+            if item then
                 local repairTarget = item:FindFirstChild("RepairTarget")
                 if repairTarget then repairTarget:Destroy() end
                 item.Parent = view
@@ -102,6 +102,7 @@ with tempfile.TemporaryDirectory(prefix="curio-sprint6-linked-", dir=output.pare
     for name in ("CurioRules", "CurioPersistentEnvelope", "CurioInstanceEnvelope", "CurioPendingEnvelope", "CurioPendingActions", "CurioStoryEnvelope", "CurioIssuedEnvelope"):
         storage[name]["$path"] = str(tmp / (name + ".luau"))
     storage["ReviewEnvelope"] = {"$path": str(ROOT / "review/sprint6/ReviewEnvelope.luau")}
+    storage["PaperLanternModel"] = {"$path": str(ROOT / "review/sprint6/PaperLanternModel.luau")}
     project["tree"]["ServerScriptService"]["CurioServer"]["$path"] = str(server)
     scripts = project["tree"]["StarterPlayer"]["StarterPlayerScripts"]
     scripts.clear()
