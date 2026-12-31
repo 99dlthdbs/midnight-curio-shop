@@ -1919,6 +1919,21 @@
           "$properties": {
             "Disabled": true
           }
+        },
+        "ProductionBootstrap": {
+          "$path": "src/server/sprint6/ProductionBootstrap.luau"
+        },
+        "ProductAssets": {
+          "$className": "Folder",
+          "Lantern": {
+            "$path": "src/server/sprint6/product/Lantern.client.luau"
+          },
+          "Legacy": {
+            "$path": "src/server/sprint6/product/Legacy.client.luau"
+          },
+          "Launcher": {
+            "$path": "src/server/sprint6/product/Launcher.client.luau"
+          }
         }
       }
     }

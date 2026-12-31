@@ -69,7 +69,7 @@ local function server(path, codec)
  local position=setmetatable({}, {__sub=function() return {Magnitude=0} end})
  local part={Position=position,IsA=function(_,kind) return kind=="BasePart" end}
  local workspace={FindFirstChild=function() return {FindFirstChild=function() return part end} end}
- local env={game={GetService=function(_, n) return services[n] end},workspace=workspace,os={clock=function() return now end},task={spawn=function(f,...) f(...) end},require=function(name) return name == "ProductionPolicy" and {allow=function() return allow end,nextItem=function() return selected end} or (name == "ReviewEnvelope" or name == "CurioIssuedEnvelope" or name == "CurioDeletionEnvelope" or name == "CurioLosslessEnvelope" or name == "CurioStoryEnvelope" or name == "CurioRetainedEnvelope" or name == "CurioEarlyCloseEnvelope" or name == "CurioCarryEnvelope" or name == "CurioPendingEnvelope" or name == "CurioInstanceEnvelope" or name == "CurioPersistentEnvelope") and codec or (name == "CurioPendingActions" and PendingActions) or (name == "CurioProgressEnvelope" and Base or (name == "CurioRecoveryProgress" and Recovery or Rules)) end,Instance={new=function(kind)
+ local env={game={GetService=function(_, n) return services[n] end},workspace=workspace,os={clock=function() return now end},task={spawn=function(f,...) f(...) end},require=function(name) return name == "ProductionPolicy" and {allow=function() return allow end,priceVersionReady=function() return true end,writerExclusionReady=function() return true end,nextItem=function() return selected end} or (name == "ReviewEnvelope" or name == "CurioIssuedEnvelope" or name == "CurioDeletionEnvelope" or name == "CurioLosslessEnvelope" or name == "CurioStoryEnvelope" or name == "CurioRetainedEnvelope" or name == "CurioEarlyCloseEnvelope" or name == "CurioCarryEnvelope" or name == "CurioPendingEnvelope" or name == "CurioInstanceEnvelope" or name == "CurioPersistentEnvelope") and codec or (name == "CurioPendingActions" and PendingActions) or (name == "CurioProgressEnvelope" and Base or (name == "CurioRecoveryProgress" and Recovery or Rules)) end,Instance={new=function(kind)
   if kind == "RemoteFunction" then remote={} return remote end
   return {OnServerEvent={Connect=function(_, f) handler=f end},FireClient=function(_, p, items, own, unknown, mine) messages[p]={items=clone(items),own=own,unknown=unknown,mine=clone(mine)} end}
  end}}
@@ -94,7 +94,7 @@ local active=server("src/server/sprint6/durable/ProductionActive.server.luau",Co
 local recovery=server("src/server/sprint6/durable/ProductionRecovery.server.luau",Codec)
 -- Both real storage calls are behind the release policy, before any access.
 local policy=luau.load(fs.readFile("src/server/sprint6/ProductionPolicy.luau"))()
-assert(policy.allow()==false and policy.nextItem({}, {})==nil)
+assert(policy.allow()==false and not policy.priceVersionReady() and not policy.writerExclusionReady() and policy.nextItem({}, {})==nil)
 for _,path in {"src/server/sprint6/durable/ProductionActive.server.luau","src/server/sprint6/durable/ProductionRecovery.server.luau"} do
  local calls={}
  local env={game={GetService=function(_,name)
@@ -103,6 +103,12 @@ for _,path in {"src/server/sprint6/durable/ProductionActive.server.luau","src/se
  end},require=function(name) assert(name=="policy") return policy end}
  luau.load(fs.readFile(path),{environment=env})()
  assert(#calls==1 and calls[1]=="ServerStorage")
+ for _,gate in {{false,true},{true,false}} do
+  table.clear(calls)
+  env.require=function(name) assert(name=="policy") return {allow=function() return true end,priceVersionReady=function() return gate[1] end,writerExclusionReady=function() return gate[2] end} end
+  luau.load(fs.readFile(path),{environment=env})()
+  assert(#calls==1 and calls[1]=="ServerStorage", "price or writer gate must stop before storage")
+ end
 end
 local id=900000
 -- Both pre-existing kinds still write and reconnect under the synthetic

@@ -10,7 +10,7 @@ ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "src/server/sprint6/durable"
 PREFIX = '''-- Private review candidate: the server-only policy rejects before storage.
 local Policy = require(game:GetService("ServerStorage"):WaitForChild("Sprint6Candidate"):WaitForChild("ProductionPolicy"))
-if not Policy.allow() then return end
+if not Policy.allow() or not Policy.priceVersionReady() or not Policy.writerExclusionReady() then return end
 '''
 SELECTION = '''\t-- A future reviewed server policy may select the new item only at a
 \t-- confirmed ordinary next-customer transition, never from client input.
@@ -33,13 +33,20 @@ def once(source, old, new):
     return source.replace(old, new, 1)
 
 
+def strip_bootstrap_gates(source):
+    start = source.index("-- Separate product candidate remains closed")
+    studio = source.index("-- Server-only review gate.", start)
+    end = source.index("\nend\n", studio) + len("\nend\n")
+    return source[:start] + source[end:]
+
+
 def generate(destination):
     destination.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="sprint6-durable-source-") as directory:
         tmp = Path(directory)
         subprocess.run(["lune", "run", "scripts/generate-sprint6-fixture.luau", str(tmp)], cwd=ROOT, check=True)
         for mode in ("Active", "Recovery"):
-            source = (tmp / ("CurioInstance" + mode + ".server.luau")).read_text()
+            source = strip_bootstrap_gates((tmp / ("CurioInstance" + mode + ".server.luau")).read_text())
             source = once(source, 'ReplicatedStorage:WaitForChild("CurioIssuedEnvelope")', 'ReplicatedStorage:WaitForChild("ReviewEnvelope")')
             for name in ("CurioPendingRules", "ReviewEnvelope", "CurioPendingActions", "CurioRecoveryProgress"):
                 source = source.replace('ReplicatedStorage:WaitForChild("' + name + '")', 'ReplicatedStorage:WaitForChild("Sprint6Modules"):WaitForChild("' + name + '")')

@@ -4,6 +4,12 @@ local Policy = {}
 function Policy.allow()
     return false
 end
+function Policy.priceVersionReady()
+    return false
+end
+function Policy.writerExclusionReady()
+    return false
+end
 function Policy.nextItem(_state, _trial)
     return nil
 end
