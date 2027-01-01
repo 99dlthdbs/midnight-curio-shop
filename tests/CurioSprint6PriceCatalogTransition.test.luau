@@ -25,6 +25,10 @@ assert(not Catalog.compare(nil,newer) and not Catalog.compare(old,nil))
 
 -- The actual session still requires separately asserted provenance.
 assert(not Session.open(nil,newer,Rules,Factory,false))
+local invalid=table.clone(newer) invalid.unused={base=0,mark=0,repair=0,general=1,collector=1}
+assert(not Session.open(nil,invalid,Rules,Factory,true),'even unused invalid versions must fail closed')
+invalid=table.clone(newer) invalid.unused={base=10,mark=0,repair=0,general=1,collector=1,unknown=true}
+assert(not Session.open(nil,invalid,Rules,Factory,true),'unknown policy fields must not be ignored')
 local book=assert(Session.open(nil,newer,Rules,Factory,true))
 local state=Rules.newState(false) assert(book.issue(state,'synthetic-token','first'))
 assert(book.view(state).base==350)

@@ -14,6 +14,22 @@ local active=server('review/sprint6-followup-server/generated/VersionedActive.se
 local recovery=server('review/sprint6-followup-server/generated/VersionedRecovery.server.luau',Codec)
 local base=Rules.newState(true)
 local source=assert(PreviousCodec.encode(base,{status='active',day=1,customers=0,sales=0},Rules,nil,PreviousCodec.freshLedger()))
+-- The synthetic provider becomes malformed: neither server may modify the old record.
+local malformedKey='player_980000' records[malformedKey]=clone(source)
+local beforeMalformed=serde.encode('json',records[malformedKey])
+versions.unused={base=0,mark=0,repair=0,general=1,collector=1}
+for _,candidate in {active,recovery} do
+ local p=candidate.join(980000)
+ assert(not candidate.call(p,'get').ok,'invalid unused policy must reject loading')
+ candidate.leave(p)
+ assert(serde.encode('json',records[malformedKey])==beforeMalformed,'failed load must preserve the original record')
+end
+versions.unused=nil
+local p=active.join(980000) local ready=active.call(p,'get') assert(ready.ok)
+versions.unused={base=0,mark=0,repair=0,general=1,collector=1}
+assert(not active.call(p,'start',nil,ready.state.version).ok,'invalid catalog must reject issuance')
+assert(serde.encode('json',records[malformedKey])==beforeMalformed,'failed issuance must not write')
+versions.unused=nil active.leave(p)
 for _,format in {'curio-compass-price-v18','curio-phone-price-v17','curio-cup-price-v16','curio-sprint6-price-v15'} do
  local old={format=format,source=clone(source),entries={},unknown={keep='yes'}}
  local opened=assert(PriceSession.open(old,versions,Rules,PriceFactory,true)) assert(opened.wrap(opened.source).unknown.keep=='yes')

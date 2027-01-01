@@ -21,6 +21,9 @@ def transform(name,s):
     end
     if action == "deleteList" then''')
     if name=='PriceSession':
+        catalog=(ROOT/'src/server/sprint6/versioned/PriceCatalogTransition.luau').read_text()
+        s=once(s,'local M={}', 'local Catalog=(function()\n'+catalog+'\nend)()\nlocal M={}')
+        s=once(s,'  registry=copy(registry)', '  if not Catalog.compare(registry,registry) then return nil end\n  registry=copy(registry)')
         s=once(s,"local MARKER='curio-compass-price-v18'", "local MARKER='curio-followup-price-v19'\nlocal COMPASS_MARKER='curio-compass-price-v18'")
         s=once(s,'if x==MARKER or x==PHONE_MARKER or x==CUP_MARKER or x==OLD_MARKER','if x==MARKER or x==COMPASS_MARKER or x==PHONE_MARKER or x==CUP_MARKER or x==OLD_MARKER')
         s=once(s,'if x==MARKER or x==PHONE_MARKER or x==CUP_MARKER or x=="teaCup"','if x==MARKER or x==COMPASS_MARKER or x==PHONE_MARKER or x==CUP_MARKER or x=="teaCup"')
