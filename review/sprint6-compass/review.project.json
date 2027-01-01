@@ -1,0 +1,1 @@
+{"name":"CompassPlanningCandidate","tree":{"$className":"DataModel","StarterPlayer":{"StarterPlayerScripts":{"Candidate":{"$path":"Candidate.luau"},"CompassLayout":{"$path":"CompassLayout.luau"},"CandidateClient":{"$path":"Candidate.client.luau"}}}}}

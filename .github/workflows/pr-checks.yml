@@ -80,6 +80,8 @@ jobs:
           chmod +x "$RUNNER_TEMP/curio-tools/rojo" "$RUNNER_TEMP/curio-tools/lune"
           chmod +x "$RUNNER_TEMP/curio-reader/lune"
           echo "$RUNNER_TEMP/curio-tools" >> "$GITHUB_PATH"
+      - name: Test and build isolated phone planning candidate
+        run: python3 scripts/build-sprint6-phone-review.py "$RUNNER_TEMP/phone-candidate.rbxlx"
       - name: Build Roblox place
         run: sh scripts/build-place.sh "$RUNNER_TEMP/midnight-curio.rbxlx"
       - name: Verify default instance configuration and serialized sources
@@ -172,6 +174,173 @@ jobs:
       - name: Test trade, persistence, recovery and layout
         run: |
           lune run tests/CurioRules.test.luau
+          python3 scripts/generate-sprint6-integrated.py --check
+          python3 scripts/generate-sprint6-durable.py --check
+          python3 scripts/generate-sprint6-product.py --check
+          python3 scripts/generate-sprint6-price-rules.py --check
+          python3 scripts/generate-sprint6-versioned-servers.py --check
+          python3 scripts/generate-sprint6-versioned-clients.py --check
+          python3 scripts/generate-sprint6-versioned-bootstrap.py --check
+          python3 scripts/generate-sprint6-versioned-projects.py --check
+          rojo build price-product-review.project.json -o "$RUNNER_TEMP/price-product-review.rbxlx"
+          rojo build price-product-recovery-review.project.json -o "$RUNNER_TEMP/price-product-recovery-review.rbxlx"
+          lune run tests/CurioSprint6ProductGate.test.luau
+          lune run tests/CurioSprint6PriceVersionCandidate.test.luau
+          lune run tests/CurioSprint6PriceComparison.test.luau
+          lune run tests/CurioSprint6PriceCatalogTransition.test.luau
+          lune run tests/CurioSprint6HistoricalPriceBlocker.test.luau
+          lune run tests/CurioSprint6VersionedProduct.test.luau
+          lune run tests/CurioSprint6PriceDisplay.test.luau
+          lune run tests/CurioSprint6EntryControls.test.luau
+          python3 scripts/build-sprint6-versioned-guard.py "$RUNNER_TEMP/price-guard-active-350.rbxlx" --base 350
+          python3 scripts/test-sprint6-versioned-guard.py "$RUNNER_TEMP/price-guard-active-350.rbxlx" --base 350
+          python3 scripts/build-sprint6-versioned-guard.py "$RUNNER_TEMP/price-guard-active-400.rbxlx" --base 400
+          python3 scripts/test-sprint6-versioned-guard.py "$RUNNER_TEMP/price-guard-active-400.rbxlx" --base 400
+          python3 scripts/build-sprint6-versioned-guard.py "$RUNNER_TEMP/price-guard-recovery-350.rbxlx" --server recovery --base 350
+          python3 scripts/test-sprint6-versioned-guard.py "$RUNNER_TEMP/price-guard-recovery-350.rbxlx" --server recovery --base 350
+          python3 scripts/build-sprint6-versioned-guard.py "$RUNNER_TEMP/price-guard-recovery-400.rbxlx" --server recovery --base 400
+          python3 scripts/test-sprint6-versioned-guard.py "$RUNNER_TEMP/price-guard-recovery-400.rbxlx" --server recovery --base 400
+          lune run tests/CurioSprint6ProductConnection.test.luau
+          lune run tests/CurioSprint6DurableAdapter.test.luau
+          lune run tests/CurioSprint6DefaultGate.test.luau
+          lune run tests/CurioSprint6NoExposure.test.luau
+          python3 scripts/build-sprint6-integrated-guard.py "$RUNNER_TEMP/sprint6-integrated-active.rbxlx"
+          python3 scripts/build-sprint6-integrated-guard.py "$RUNNER_TEMP/sprint6-integrated-recovery.rbxlx" --server recovery
+          python3 scripts/test-sprint6-integrated.py "$RUNNER_TEMP/sprint6-integrated-active.rbxlx"
+          python3 scripts/test-sprint6-integrated.py "$RUNNER_TEMP/sprint6-integrated-recovery.rbxlx"
+          lune run tests/CurioSprint6Candidate.test.luau
+          lune run tests/CurioSprint6Cup.test.luau
+          lune run tests/CurioSprint6CupUi.test.luau
+          python3 scripts/build-sprint6-cup-review.py "$RUNNER_TEMP/sprint6-cup-review.rbxlx"
+          lune run tests/CurioSprint6CupBoundary.test.luau
+          python3 scripts/build-sprint6-cup-3d-review.py "$RUNNER_TEMP/sprint6-cup-3d-review.rbxlx"
+          python3 scripts/generate-sprint6-cup-server.py --check
+          python3 scripts/generate-sprint6-cup-projects.py --check
+          python3 tests/CurioSprint6CupProductProject.test.py
+          rojo build cup-product-review.project.json -o "$RUNNER_TEMP/cup-product-review.rbxlx"
+          rojo build cup-product-recovery-review.project.json -o "$RUNNER_TEMP/cup-product-recovery-review.rbxlx"
+          lune run tests/CurioSprint6CupServer.test.luau
+          python3 scripts/generate-sprint6-phone-server.py --check
+          python3 scripts/generate-sprint6-phone-product.py --check
+          lune run tests/CurioSprint6CupNoticeFocusBehavior.test.luau review/sprint6-phone-product/Cup.client.luau
+          python3 scripts/generate-sprint6-compass-server.py --check
+          python3 scripts/generate-sprint6-six-product.py --check
+          lune run tests/CurioSprint6CompassServer.test.luau
+          lune run tests/CurioSprint6CompassClient.test.luau
+          lune run tests/CurioSprint6SixGate.test.luau
+          lune run tests/CurioSprint6SixRegression.test.luau
+          lune run tests/CurioSprint6SixUi.test.luau
+          rojo build six-product-review.project.json -o "$RUNNER_TEMP/six-product.rbxlx"
+          rojo build six-product-recovery-review.project.json -o "$RUNNER_TEMP/six-product-recovery.rbxlx"
+          python3 scripts/build-sprint6-six-product-guard.py "$RUNNER_TEMP/six-active-guard.rbxlx" --server active
+          python3 scripts/build-sprint6-six-product-guard.py "$RUNNER_TEMP/six-recovery-guard.rbxlx" --server recovery
+          python3 scripts/generate-sprint6-followup-server.py --check
+          python3 scripts/generate-sprint6-followup-product.py --check
+          lune run tests/CurioSprint6FollowupServer.test.luau
+          lune run tests/CurioSprint6FollowupRegression.test.luau
+          lune run tests/CurioSprint6FollowupUi.test.luau
+          lune run tests/CurioSprint6FollowupGate.test.luau
+          rojo build followup-product-review.project.json -o "$RUNNER_TEMP/followup-product.rbxlx"
+          rojo build followup-product-recovery-review.project.json -o "$RUNNER_TEMP/followup-product-recovery.rbxlx"
+          python3 scripts/build-sprint6-followup-product-guard.py "$RUNNER_TEMP/followup-active-guard.rbxlx" --server active --item compass
+          python3 scripts/build-sprint6-followup-product-guard.py "$RUNNER_TEMP/followup-recovery-guard.rbxlx" --server recovery --item teaCup
+          python3 scripts/generate-sprint6-sync-product.py --check
+          lune run tests/CurioSprint6SyncState.test.luau
+          lune run tests/CurioSprint6SyncBroker.test.luau
+          lune run tests/CurioSprint6SyncServer.test.luau
+          lune run tests/CurioSprint6SyncUi.test.luau
+          lune run tests/CurioSprint6SyncProjection.test.luau
+          lune run tests/CurioSprint6SyncGate.test.luau
+          rojo build sync-product-review.project.json -o "$RUNNER_TEMP/sync-product.rbxlx"
+          rojo build sync-product-recovery-review.project.json -o "$RUNNER_TEMP/sync-product-recovery.rbxlx"
+          python3 scripts/build-sprint6-sync-product-guard.py "$RUNNER_TEMP/sync-active-guard.rbxlx" --server active --item compass
+          python3 scripts/build-sprint6-sync-product-guard.py "$RUNNER_TEMP/sync-recovery-guard.rbxlx" --server recovery --item teaCup
+          python3 scripts/generate-sprint6-modal-product.py --check
+          lune run tests/CurioSprint6ModalUi.test.luau
+          lune run tests/CurioSprint6ModalInspection.test.luau
+          lune run tests/CurioSprint6ModalGate.test.luau
+          lune run tests/CurioSprint6SyncBroker.test.luau review/sprint6-modal-product/SyncBroker.luau
+          lune run tests/CurioSprint6SyncUi.test.luau review/sprint6-modal-product/Followup.client.luau
+          lune run tests/CurioSprint6SyncProjection.test.luau review/sprint6-modal-product/Cup.client.luau
+          rojo build modal-product-review.project.json -o "$RUNNER_TEMP/modal-product.rbxlx"
+          rojo build modal-product-recovery-review.project.json -o "$RUNNER_TEMP/modal-product-recovery.rbxlx"
+          python3 scripts/build-sprint6-modal-product-guard.py "$RUNNER_TEMP/modal-active-guard.rbxlx" --server active --item teaCup
+          python3 scripts/build-sprint6-modal-product-guard.py "$RUNNER_TEMP/modal-recovery-guard.rbxlx" --server recovery --item teaCup
+          python3 scripts/generate-sprint6-specific-product.py --check
+          lune run tests/CurioSprint6SpecificPresentation.test.luau
+          lune run tests/CurioSprint6SpecificRecovery.test.luau
+          lune run tests/CurioSprint6SpecificSizing.test.luau
+          lune run tests/CurioSprint6SpecificGate.test.luau
+          lune run tests/CurioSprint6ModalUi.test.luau review/sprint6-specific-product/Followup.client.luau
+          lune run tests/CurioSprint6SyncUi.test.luau review/sprint6-specific-product/Followup.client.luau specific
+          lune run tests/CurioSprint6SyncProjection.test.luau review/sprint6-specific-product/Cup.client.luau specific review/sprint6-specific-product/Lantern.client.luau
+          rojo build specific-product-review.project.json -o "$RUNNER_TEMP/specific-product.rbxlx"
+          rojo build specific-product-recovery-review.project.json -o "$RUNNER_TEMP/specific-product-recovery.rbxlx"
+          python3 scripts/build-sprint6-specific-product-guard.py "$RUNNER_TEMP/specific-active-guard.rbxlx" --server active --item teaCup
+          python3 scripts/build-sprint6-specific-product-guard.py "$RUNNER_TEMP/specific-recovery-guard.rbxlx" --server recovery --item paperLantern
+          python3 scripts/generate-sprint6-entry-product.py --check
+          lune run tests/CurioSprint6EntryLegacy.test.luau
+          lune run tests/CurioSprint6EntryPhase.test.luau
+          lune run tests/CurioSprint6ItemRequests.test.luau
+          lune run tests/CurioSprint6EntryScroll.test.luau
+          lune run tests/CurioSprint6EntryGate.test.luau
+          lune run tests/CurioSprint6SyncBroker.test.luau review/sprint6-entry-product/SyncBroker.luau entry
+          lune run tests/CurioSprint6ModalUi.test.luau review/sprint6-entry-product/Followup.client.luau entry
+          lune run tests/CurioSprint6ModalInspection.test.luau review/sprint6-entry-product/Cup.client.luau
+          lune run tests/CurioSprint6SyncUi.test.luau review/sprint6-entry-product/Followup.client.luau specific review/sprint6-entry-product/Phone.client.luau
+          lune run tests/CurioSprint6SyncUi.test.luau review/sprint6-entry-product/Followup.client.luau specific review/sprint6-entry-product/Compass.client.luau compass
+          lune run tests/CurioSprint6SyncProjection.test.luau review/sprint6-entry-product/Cup.client.luau specific review/sprint6-entry-product/Lantern.client.luau entry
+          rojo build entry-product-review.project.json -o "$RUNNER_TEMP/entry-product.rbxlx"
+          rojo build entry-product-recovery-review.project.json -o "$RUNNER_TEMP/entry-product-recovery.rbxlx"
+          python3 scripts/build-sprint6-entry-product-guard.py "$RUNNER_TEMP/entry-active-guard.rbxlx" --server active --item musicBox
+          python3 scripts/build-sprint6-entry-product-guard.py "$RUNNER_TEMP/entry-recovery-guard.rbxlx" --server recovery --item teaCup
+          python3 scripts/generate-sprint6-independent-product.py --check
+          python3 scripts/generate-sprint6-independent-guard.py --check
+          lune run tests/CurioSprint6IndependentServer.test.luau
+          lune run tests/CurioSprint6StoryBook.test.luau
+          lune run tests/CurioSprint6IndependentUi.test.luau
+          lune run tests/CurioSprint6ModalUi.test.luau review/sprint6-independent-server/Followup.client.luau entry
+          lune run tests/CurioSprint6IndependentGate.test.luau
+          python3 tests/CurioSprint6IndependentProject.test.py
+          lune run tests/CurioSprint6SyncUi.test.luau review/sprint6-independent-server/Followup.client.luau specific review/sprint6-independent-server/Phone.client.luau deskPhone independent
+          lune run tests/CurioSprint6SyncUi.test.luau review/sprint6-independent-server/Followup.client.luau specific review/sprint6-independent-server/Compass.client.luau compass independent
+          lune run tests/CurioSprint6SyncProjection.test.luau review/sprint6-independent-server/Cup.client.luau specific review/sprint6-independent-server/Lantern.client.luau independent
+          rojo build independent-product-review.project.json -o "$RUNNER_TEMP/independent-product.rbxlx"
+          rojo build independent-product-recovery-review.project.json -o "$RUNNER_TEMP/independent-product-recovery.rbxlx"
+          python3 scripts/build-sprint6-independent-guard.py "$RUNNER_TEMP/independent-first-guard.rbxlx" --server active --item musicBox --story first
+          python3 scripts/build-sprint6-independent-guard.py "$RUNNER_TEMP/independent-followup-guard.rbxlx" --server recovery --item compass --story followup
+          python3 scripts/build-sprint6-independent-guard.py "$RUNNER_TEMP/independent-reconfirm-guard.rbxlx" --server active --item compass --story first --seed-reconfirm
+          rojo build phone-product-review.project.json -o "$RUNNER_TEMP/phone-product.rbxlx"
+          rojo build phone-product-recovery-review.project.json -o "$RUNNER_TEMP/phone-product-recovery.rbxlx"
+          python3 scripts/build-sprint6-phone-product-guard.py "$RUNNER_TEMP/phone-product-active-guard.rbxlx" --server active
+          python3 scripts/build-sprint6-phone-product-guard.py "$RUNNER_TEMP/phone-product-recovery-guard.rbxlx" --server recovery
+          lune run tests/CurioSprint6CupClientAuthority.test.luau
+          lune run tests/CurioSprint6CupLinkedInput.test.luau
+          python3 scripts/build-sprint6-cup-server-guard.py "$RUNNER_TEMP/cup-server-active.rbxlx"
+          python3 scripts/test-sprint6-cup-server-guard.py "$RUNNER_TEMP/cup-server-active.rbxlx"
+          python3 scripts/build-sprint6-cup-server-guard.py "$RUNNER_TEMP/cup-server-recovery.rbxlx" --server recovery
+          python3 scripts/test-sprint6-cup-server-guard.py "$RUNNER_TEMP/cup-server-recovery.rbxlx" --server recovery
+          lune run tests/CurioSprint6Input.test.luau
+          lune run tests/CurioSprint6FixtureServer.test.luau
+          lune run tests/CurioSprint6ReviewEnvelope.test.luau
+          lune run tests/CurioSprint6LinkedInput.test.luau
+          lune run tests/CurioSprint6ThreeDayInput.test.luau
+          lune run tests/CurioSprint6HoldRecovery.test.luau
+          python3 scripts/build-sprint6-three-day.py "$RUNNER_TEMP/sprint6-three-day-active.rbxlx"
+          python3 scripts/build-sprint6-three-day.py "$RUNNER_TEMP/sprint6-three-day-recovery.rbxlx" --server recovery
+          python3 scripts/test-sprint6-three-day.py "$RUNNER_TEMP/sprint6-three-day-active.rbxlx"
+          python3 scripts/test-sprint6-three-day.py "$RUNNER_TEMP/sprint6-three-day-recovery.rbxlx"
+          python3 scripts/build-sprint6-linked.py "$RUNNER_TEMP/sprint6-linked-active.rbxlx"
+          python3 scripts/build-sprint6-linked.py "$RUNNER_TEMP/sprint6-linked-recovery.rbxlx" --server recovery
+          python3 scripts/test-sprint6-linked.py "$RUNNER_TEMP/sprint6-linked-active.rbxlx"
+          python3 scripts/test-sprint6-linked.py "$RUNNER_TEMP/sprint6-linked-recovery.rbxlx"
+          python3 scripts/build-sprint6-review.py "$RUNNER_TEMP/sprint6-review.rbxlx"
+          lune run tests/CurioSprint6Compass.test.luau
+          lune run tests/CurioSprint6CompassUi.test.luau
+          lune run tests/CurioNextFour.test.luau
+          lune run tests/CurioNextFourUi.test.luau
+          lune run tests/CurioExtraStories.test.luau
+          lune run tests/CurioExtraStoriesUi.test.luau
           lune run tests/CurioProgressEnvelope.test.luau
           lune run tests/CurioPersistentExhibition.test.luau
           lune run tests/CurioInstanceExhibition.test.luau

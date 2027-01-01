@@ -1,0 +1,1 @@
+{"name":"Sprint 6 cup isolated 3D planning candidate","tree":{"$className":"DataModel","StarterPlayer":{"StarterPlayerScripts":{"Candidate":{"$path":"Candidate.luau"},"CupLayout":{"$path":"../sprint6-cup/CupLayout.luau"},"PreviewDrag":{"$path":"../../src/shared/CurioPreviewDrag.luau"},"CandidateClient":{"$path":"Candidate.client.luau"}}}}}
