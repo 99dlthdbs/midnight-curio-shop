@@ -77,9 +77,10 @@ function Envelope.decode(raw,rules)
  if not ok then return nil end
  if request~=nil then
   local clue=trial and trial.status=="active" and (trial.day==2 and "mark" or trial.day==3 and "repair" or nil)
-  if not clue or request.clue~=clue or type(request.done)~="boolean" or type(request.token)~="string"
+  local mapped=trial and trial.status=="active" and ((trial.day==3 and trade.itemId=="compass" and "mark") or (trial.day==2 and trade.itemId=="deskPhone" and "repair"))
+  if not clue or (request.clue~=clue and request.clue~=mapped) or type(request.done)~="boolean" or type(request.token)~="string"
    or request.token~=token or (trade.phase~="inspect" and trade.phase~="negotiate" and trade.phase~="counter")
-   or (request.done and not trade.discovered[clue]) then return nil end
+   or (request.done and not trade.discovered[request.clue]) then return nil end
  end
  return trade,trial,ledger,token,tombs,issued,copy(request)
 end

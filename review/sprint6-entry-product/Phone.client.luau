@@ -85,7 +85,7 @@ followupEntry.SelectionGained:Connect(function()
     if top<y then y=top elseif bottom>y+panel.AbsoluteSize.Y then y=bottom-panel.AbsoluteSize.Y end
     panel.CanvasPosition=Vector2.new(panel.CanvasPosition.X,math.clamp(y,0,math.max(0,panel.AbsoluteCanvasSize.Y-panel.AbsoluteSize.Y)))
 end)
-local refreshPending
+local refreshPending, refreshRequest, requestInfo, requestLabel, requestButton
 local function invoke(action,value,initial,synchronized)
     if gone then return false end
     if busy then status.Text="앞선 요청을 처리하고 있어요." return false end
@@ -102,11 +102,13 @@ local function invoke(action,value,initial,synchronized)
     end
     if not ok or type(result)~="table" or type(result.state)~="table" then
         locked=true prices=nil pendingPrices={} followupEntry.Active=false followupEntry.Selectable=false
+        if refreshRequest then refreshRequest() end
         if initial then status.Text="결과를 확인하지 못했어요. 현재 상태를 다시 확인해 주세요."
         else reveal(status,"결과를 확인하지 못했어요. 현재 상태를 다시 확인해 주세요.") end
         return false
     end
     trade=result.state records=type(result.pending)=="table" and result.pending or {}
+    requestInfo=result.trial and result.trial.request or nil
     followupStatus.Text=Presentation.text(trade)
     locked=false prices,pendingPrices=PriceView.read(result)
     local ready=trade.phase=="inspect" and not locked and not busy
@@ -124,9 +126,21 @@ local function invoke(action,value,initial,synchronized)
         choiceLabel.Text="이번 선택 화면에서는 기록 장치를 켜지 않아요. 벨 그림 표시가 꺼지고 메시지가 표시되지 않아요. 손님은 다음에 다시 확인하기로 해요."
     end
     if refreshPending then refreshPending() end
+    if refreshRequest then refreshRequest() end
     if initial then status.Text=result.message or "현재 상태를 확인했어요."
     else reveal(status,result.message or "현재 상태를 확인했어요.") end
     return result.ok==true
+end
+requestLabel=label("손님 부탁: 확인 전",48)
+requestButton=button("부탁 재확인",function()
+    if requestInfo and requestInfo.done==false then invoke("reconfirmRequest",{clue=requestInfo.clue,token=requestInfo.token}) end
+end)
+requestButton.Visible=false requestButton.Active=false requestButton.Selectable=false
+refreshRequest=function()
+    local valid=type(requestInfo)=="table" and requestInfo.clue=="repair" and type(requestInfo.token)=="string"
+    requestLabel.Text=valid and ("손님 부탁: 분리 후 벨 표시"..(requestInfo.done and " · 확인됨" or " · 확인 전")) or (requestInfo and "기존 부탁: 관찰 대상 확인 안 됨" or "손님 부탁: 확인 안 됨")
+    local ready=valid and requestInfo.done==false and trade and trade.itemId=="deskPhone" and trade.phase=="inspect" and trade.discovered["repair"] and not locked
+    requestButton.Visible=ready and true or false requestButton.Active=requestButton.Visible requestButton.Selectable=requestButton.Visible
 end
 button("현재 상태 확인",function() invoke("get") end)
 button("감정 시작",function() invoke("start") end)
@@ -192,7 +206,7 @@ exhibition.OnClientEvent:Connect(function(items,sharing,unknown,mine)
 end)
 Sync.watch(script,function(kind,snapshot)
     if gone then return end
-    if kind=="unknown" then locked=true prices=nil pendingPrices={} followupEntry.Active=false followupEntry.Selectable=false status.Text="결과를 확인하지 못했어요. 현재 상태를 다시 확인해 주세요." return end
+    if kind=="unknown" then locked=true prices=nil pendingPrices={} followupEntry.Active=false followupEntry.Selectable=false if refreshRequest then refreshRequest() end status.Text="결과를 확인하지 못했어요. 현재 상태를 다시 확인해 주세요." return end
     if snapshot and type(snapshot.state)=="table" and not busy and (locked or not trade or snapshot.state.version>trade.version) then invoke("get",nil,true,snapshot) end
 end)
 invoke("get",nil,true)

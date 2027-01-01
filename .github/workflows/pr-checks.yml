@@ -281,6 +281,7 @@ jobs:
           python3 scripts/generate-sprint6-entry-product.py --check
           lune run tests/CurioSprint6EntryLegacy.test.luau
           lune run tests/CurioSprint6EntryPhase.test.luau
+          lune run tests/CurioSprint6ItemRequests.test.luau
           lune run tests/CurioSprint6EntryScroll.test.luau
           lune run tests/CurioSprint6EntryGate.test.luau
           lune run tests/CurioSprint6SyncBroker.test.luau review/sprint6-entry-product/SyncBroker.luau entry

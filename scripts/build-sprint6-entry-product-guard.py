@@ -22,7 +22,7 @@ for name in ('CurioSprint6ModalUi.test.luau','CurioSprint6ModalInspection.test.l
     subprocess.run(['lune','run','tests/'+name],cwd=ROOT,check=True)
 for name in ('CurioSprint6SpecificPresentation.test.luau','CurioSprint6SpecificRecovery.test.luau','CurioSprint6SpecificSizing.test.luau','CurioSprint6SpecificGate.test.luau'):
     subprocess.run(['lune','run','tests/'+name],cwd=ROOT,check=True)
-for name in ('CurioSprint6EntryLegacy.test.luau','CurioSprint6EntryPhase.test.luau','CurioSprint6EntryScroll.test.luau','CurioSprint6EntryGate.test.luau'):
+for name in ('CurioSprint6EntryLegacy.test.luau','CurioSprint6EntryPhase.test.luau','CurioSprint6ItemRequests.test.luau','CurioSprint6EntryScroll.test.luau','CurioSprint6EntryGate.test.luau'):
     subprocess.run(['lune','run','tests/'+name],cwd=ROOT,check=True)
 for name,path in (('CurioSprint6CupNoticeFocusBehavior.test.luau','review/sprint6-modal-product/Cup.client.luau'),('CurioSprint6SyncProjection.test.luau','review/sprint6-modal-product/Cup.client.luau'),('CurioSprint6SyncUi.test.luau','review/sprint6-modal-product/Followup.client.luau'),('CurioSprint6SyncBroker.test.luau','review/sprint6-modal-product/SyncBroker.luau')):
     subprocess.run(['lune','run','tests/'+name,path],cwd=ROOT,check=True)

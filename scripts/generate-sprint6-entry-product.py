@@ -96,6 +96,28 @@ end)
 followupEntry.Name="FollowupEntry" followupEntry.Visible=false followupEntry.Active=false followupEntry.Selectable=false''')
     s=once(s,'followupEntry.Name="FollowupEntry" followupEntry.Visible=false followupEntry.Active=false followupEntry.Selectable=false', 'followupEntry.Name="FollowupEntry" followupEntry.Visible=false followupEntry.Active=false followupEntry.Selectable=false'+entry_navigation)
     s=once(s,'if kind=="unknown" then locked=true confirmedCurrent=nil confirmedPending={} status.Text=', 'if kind=="unknown" then locked=true confirmedCurrent=nil confirmedPending={} if followupEntry then followupEntry.Active=false followupEntry.Selectable=false end status.Text=')
+    if name=='Lantern':
+        s=once(s,'local status, actionStatus, markDisclosure, shadeDisclosure, followupStatus, followupEntry', 'local status, actionStatus, markDisclosure, shadeDisclosure, followupStatus, followupEntry, requestInfo, requestLabel, requestButton')
+        s=once(s,'    trade = result.state\n', '    trade = result.state\n    requestInfo=result.trial and result.trial.request or nil\n')
+        s=once(s,'        locked = true\n        if followupEntry then', '        locked = true\n        if requestButton then requestButton.Visible=false requestButton.Active=false requestButton.Selectable=false end\n        if followupEntry then')
+        s=once(s,'if kind=="unknown" then locked=true confirmedCurrent=nil confirmedPending={}', 'if kind=="unknown" then locked=true if requestButton then requestButton.Visible=false requestButton.Active=false requestButton.Selectable=false end confirmedCurrent=nil confirmedPending={}')
+        s=once(s,'    if actionStatus then actionStatus.Text = status.Text end\n    if refresh then refresh() end', '''    if actionStatus then actionStatus.Text = status.Text end
+    if requestLabel and requestButton then
+        local clue=type(requestInfo)=="table" and requestInfo.clue
+        local valid=(clue=="mark" or clue=="repair") and type(requestInfo.token)=="string"
+        requestLabel.Text=valid and ((clue=="mark" and "손님 부탁: 이음새" or "손님 부탁: 불빛")..(requestInfo.done and " · 확인됨" or " · 확인 전")) or "손님 부탁: 확인 안 됨"
+        local ready=valid and requestInfo.done==false and trade.phase=="inspect" and trade.discovered[clue] and not locked
+        requestButton.Visible=ready and true or false requestButton.Active=requestButton.Visible requestButton.Selectable=requestButton.Visible
+    end
+    if refresh then refresh() end''')
+        s=once(s,'label("손님: 빛이 고르게 나오는지 살펴봐 줄래요?", 32)', '''label("손님: 종이 등을 함께 살펴봐 주세요.", 32)
+requestLabel=label("손님 부탁: 확인 전", 44)
+requestButton=button("부탁 재확인",function()
+    if requestInfo and requestInfo.done==false then invoke("reconfirmRequest",{clue=requestInfo.clue,token=requestInfo.token}) end
+end)
+requestButton.Visible=false requestButton.Active=false requestButton.Selectable=false''')
+        s=once(s,'answer=clue == "seam" and "dot-diamond-dot" or "3"','answer=clue == "seam" and "overlap" or "even"')
+        s=once(s,'answer=clue == "seam" and "dot-dot-diamond" or "1"','answer=clue == "seam" and "apart" or "uneven"')
     files[name+'.client.luau']=s
 for name in ('Phone','Compass'):
     s=read('review/sprint6-specific-product/'+name+'.client.luau')
@@ -112,6 +134,26 @@ followupEntry.Name="FollowupEntry" followupEntry.Visible=false followupEntry.Act
     followupEntry.Visible,followupEntry.Active,followupEntry.Selectable=ready,ready,ready''')
     s=once(s,'        locked=true prices=nil pendingPrices={}', '        locked=true prices=nil pendingPrices={} followupEntry.Active=false followupEntry.Selectable=false')
     s=once(s,'if kind=="unknown" then locked=true prices=nil pendingPrices={} status.Text=', 'if kind=="unknown" then locked=true prices=nil pendingPrices={} followupEntry.Active=false followupEntry.Selectable=false status.Text=')
+    s=once(s,'local refreshPending\nlocal function invoke', 'local refreshPending, refreshRequest, requestInfo, requestLabel, requestButton\nlocal function invoke')
+    s=once(s,'    trade=result.state records=type(result.pending)=="table" and result.pending or {}', '    trade=result.state records=type(result.pending)=="table" and result.pending or {}\n    requestInfo=result.trial and result.trial.request or nil')
+    s=once(s,'    if refreshPending then refreshPending() end', '    if refreshPending then refreshPending() end\n    if refreshRequest then refreshRequest() end')
+    item='compass' if name=='Compass' else 'deskPhone'
+    clue='mark' if name=='Compass' else 'repair'
+    description='두 방향 비교' if name=='Compass' else '분리 후 벨 표시'
+    s=once(s,'        locked=true prices=nil pendingPrices={} followupEntry.Active=false followupEntry.Selectable=false', '        locked=true prices=nil pendingPrices={} followupEntry.Active=false followupEntry.Selectable=false\n        if refreshRequest then refreshRequest() end')
+    s=once(s,'if kind=="unknown" then locked=true prices=nil pendingPrices={} followupEntry.Active=false followupEntry.Selectable=false status.Text=', 'if kind=="unknown" then locked=true prices=nil pendingPrices={} followupEntry.Active=false followupEntry.Selectable=false if refreshRequest then refreshRequest() end status.Text=')
+    s=once(s,'button("현재 상태 확인",function() invoke("get") end)', f'''requestLabel=label("손님 부탁: 확인 전",48)
+requestButton=button("부탁 재확인",function()
+    if requestInfo and requestInfo.done==false then invoke("reconfirmRequest",{{clue=requestInfo.clue,token=requestInfo.token}}) end
+end)
+requestButton.Visible=false requestButton.Active=false requestButton.Selectable=false
+refreshRequest=function()
+    local valid=type(requestInfo)=="table" and requestInfo.clue=="{clue}" and type(requestInfo.token)=="string"
+    requestLabel.Text=valid and ("손님 부탁: {description}"..(requestInfo.done and " · 확인됨" or " · 확인 전")) or (requestInfo and "기존 부탁: 관찰 대상 확인 안 됨" or "손님 부탁: 확인 안 됨")
+    local ready=valid and requestInfo.done==false and trade and trade.itemId=="{item}" and trade.phase=="inspect" and trade.discovered["{clue}"] and not locked
+    requestButton.Visible=ready and true or false requestButton.Active=requestButton.Visible requestButton.Selectable=requestButton.Visible
+end
+button("현재 상태 확인",function() invoke("get") end)''')
     files[name+'.client.luau']=s
 legacy=read('review/sprint6-specific-product/Legacy.client.luau')
 legacy=once(legacy,'helpPanelText.ZIndex = 13\nlocal function resizeHelpPanel()', '''helpPanelText.ZIndex = 13

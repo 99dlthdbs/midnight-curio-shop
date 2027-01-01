@@ -91,6 +91,12 @@ local function copy(value)
 	return result
 end
 
+local function requestedClue(trial,item)
+    if not trial or trial.status~="active" then return nil end
+    if trial.day==2 then return item=="deskPhone" and "repair" or "mark" end
+    if trial.day==3 then return item=="compass" and "mark" or "repair" end
+    return nil
+end
 local function publicTrial(session)
     local trial = copy(session.trial)
     if trial then trial.request=nil end
@@ -320,8 +326,9 @@ local function runConfirmedAction(player, action, value, expectedVersion)
 	end
     if action == "reconfirmRequest" then
         local req=session.request
-        local clue=session.trial.status=="active" and (session.trial.day==2 and "mark" or session.trial.day==3 and "repair" or nil)
-        if type(value)~="table" or type(req)~="table" or not clue or value.clue~=clue or req.clue~=clue
+        local clue=requestedClue(session.trial,session.state.itemId)
+        local legacy=session.trial.status=="active" and (session.trial.day==2 and "mark" or session.trial.day==3 and "repair" or nil)
+        if type(value)~="table" or type(req)~="table" or not clue or value.clue~=req.clue or (req.clue~=clue and req.clue~=legacy)
             or type(value.token)~="string" or value.token=="" or value.token~=req.token or req.token~=session.storyToken
             or req.done~=false or session.state.phase~="inspect" or session.state.discovered[clue]~=true then
             return {ok=false,state=copy(session.state),trial=publicTrial(session),message="이 요청은 확인할 수 없어요."}
@@ -501,16 +508,18 @@ local function runConfirmedAction(player, action, value, expectedVersion)
     end
     local nextRequest=copy(session.request)
     if action=="start" then
-        local clue=trial.status=="active" and (trial.day==2 and "mark" or trial.day==3 and "repair" or nil)
+        local clue=requestedClue(trial,nextState.itemId)
         nextRequest=clue and nextStoryToken and {clue=clue,done=false,token=nextStoryToken} or nil
     elseif nextStoryToken==nil then
         nextRequest=nil
     elseif nextRequest and action=="reconfirmRequest" then
         nextRequest.done=true
-    elseif nextRequest and action=="answer" and type(value)=="table" and value.clue==nextRequest.clue
-        and not session.state.discovered[value.clue] and nextState.discovered[value.clue] then
+    elseif nextRequest and (action=="answer" or action=="followup")
+        and not session.state.discovered[nextRequest.clue] and nextState.discovered[nextRequest.clue] then
         nextRequest.done=true
-        message="손님: 찾아 줘서 고마워요."
+        local replies={paperLantern={mark="손님: 이음새가 겹친 걸 알려 줘서 고마워요.",repair="손님: 불빛이 고른 걸 확인해 줘서 고마워요."},compass={mark="손님: 두 방향이 다른 걸 확인해 줘서 고마워요."},deskPhone={repair="손님: 분리 뒤 벨 표시를 확인해 줘서 고마워요."}}
+        local itemReplies=replies[nextState.itemId]
+        message=itemReplies and itemReplies[nextRequest.clue] or "손님: 찾아 줘서 고마워요."
     end
 	if not RunService:IsStudio() then
 		-- Compare the exact encoded or legacy snapshot loaded for this session.

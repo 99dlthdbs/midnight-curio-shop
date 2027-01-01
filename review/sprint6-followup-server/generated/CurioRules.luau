@@ -116,7 +116,7 @@ local function applyFollowup(s,v)
    if seam then f.a=true s.discovered.mark=true else f.b=true s.discovered.repair=true end f.open=nil
    return true,seam and "이음새가 겹쳐 있어요. 이음새 부탁을 확인했어요." or (f.a and "빛이 고르게 나와요." or "빛이 고르게 나와요. 이음새 확인이 남았어요.")
   end
-  if step=="seamOnly" or step=="both" then if not f.a or (step=="both" and not f.b) then return fail("필요한 부위를 먼저 확인하세요.") end f.choice=step return true,step=="both" and "검토 카드: 이음새 겹침, 불빛 고름." or "검토 카드: 이음새 겹침." end
+  if step=="seamOnly" or step=="both" then if not f.a or (step=="both" and not f.b) then return fail("필요한 부위를 먼저 확인하세요.") end f.choice=step s.disclosed.mark=true s.disclosed.repair=step=="both" return true,step=="both" and "검토 카드: 이음새 겹침, 불빛 고름을 공개해요." or "검토 카드: 이음새 겹침만 공개해요." end
  elseif item=="teaCup" then
   if step=="pour" then f.water=true f.viewA=true return true,"물을 부은 직후와 잠시 뒤 모두 수위는 절반이고 받침은 말라 있어요." end
   if step=="wrong" or step=="right" then if not f.water then return fail("먼저 물을 부어 주세요.") end if step=="wrong" then return fail("수위와 받침을 다시 비교하세요.") end f.a=true s.cupWater=true s.discovered.repair=true return true,"이번 관찰에서 새지 않았어요. 음용 안전은 알 수 없어요." end
@@ -297,6 +297,15 @@ function Rules.apply(state, action, value)
         if value.answer == wrong then state.appraisalMistakes = (state.appraisalMistakes or 0) + 1; return true, "다시 살펴보세요." end
         state.discovered[value.clue] = true
         return true, value.clue == "mark" and "잔에 금이 보여요." or "물이 새지 않아요. 음용 안전은 알 수 없어요."
+	elseif action == "answer" and state.phase == "inspect" and Rules.itemId(state) == "paperLantern" then
+        if type(value)~="table" or (value.clue~="mark" and value.clue~="repair") then return fail("이 단서는 알 수 없어요.") end
+        if state.discovered[value.clue] then return fail("이미 찾은 단서예요.") end
+        local right=value.clue=="mark" and (value.answer=="overlap" or value.answer=="dot-diamond-dot") or value.clue=="repair" and (value.answer=="even" or value.answer=="3")
+        local wrong=value.clue=="mark" and (value.answer=="apart" or value.answer=="dot-dot-diamond" or value.answer=="diamond-dot-diamond") or value.clue=="repair" and (value.answer=="uneven" or value.answer=="1" or value.answer=="2")
+        if not right and not wrong then return fail("보기에서 골라주세요.") end
+        if wrong then state.appraisalMistakes=(state.appraisalMistakes or 0)+1 return true,"다시 살펴보고 골라 보세요." end
+        state.discovered[value.clue]=true
+        return true,value.clue=="mark" and "발견! 이음새가 겹쳐 있어요." or "발견! 빛이 고르게 나와요."
 	elseif action == "answer" and state.phase == "inspect" then
 		if type(value) ~= "table" or (value.clue ~= "mark" and value.clue ~= "repair") then return fail("이 단서는 알 수 없어요.") end
 		local options = value.clue == "mark" and (Rules.itemId(state) == "pocketWatch" and { "star", "diamond", "circle" } or { "dot-diamond-dot", "diamond-dot-diamond", "dot-dot-diamond" }) or { "1", "2", "3" }

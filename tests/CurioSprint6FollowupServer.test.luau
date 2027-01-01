@@ -30,6 +30,92 @@ versions.unused={base=0,mark=0,repair=0,general=1,collector=1}
 assert(not active.call(p,'start',nil,ready.state.version).ok,'invalid catalog must reject issuance')
 assert(serde.encode('json',records[malformedKey])==beforeMalformed,'failed issuance must not write')
 versions.unused=nil active.leave(p)
+-- Item-specific daily requests use observations the item can actually answer.
+for index,case in {
+ {item='compass',day=3,clue='mark',wrong='same',right='different'},
+ {item='deskPhone',day=2,clue='repair',wrong='silent',right='rings'},
+ {item='paperLantern',day=2,clue='mark',wrong='apart',right='overlap'},
+ {item='paperLantern',day=3,clue='repair',wrong='uneven',right='even'},
+} do
+ for direction,first in {active,recovery} do
+  local second=first==active and recovery or active
+  local id=982000+index*10+direction local key='player_'..id
+  local state=Rules.newState(true) state.itemId=case.item state.future={keep='request'}
+  local trial={status='active',day=case.day,customers=0,sales=0,future='trial'}
+  local book=assert(PriceSession.open(nil,versions,Rules,PriceFactory,true))
+  local initial=assert(Codec.encode(state,trial,book.rules,nil,Codec.freshLedger()))
+  records[key]=assert(book.wrap(initial))
+  local p=first.join(id) local r=first.call(p,'get') assert(r.ok)
+  r=first.call(p,'start',nil,r.state.version) assert(r.ok and r.trial.request.clue==case.clue and not r.trial.request.done)
+  local token=r.trial.request.token
+  if case.item=='compass' then
+   assert(not first.call(p,'answer',{clue='mark',answer='different'},r.state.version).ok)
+   r=first.call(p,'compassOpen',nil,r.state.version) assert(r.ok)
+   r=first.call(p,'compassInspect','lid',r.state.version) assert(r.ok)
+   r=first.call(p,'compassInspect','needle',r.state.version) assert(r.ok)
+  elseif case.item=='deskPhone' then
+   assert(not first.call(p,'answer',{clue='repair',answer='rings'},r.state.version).ok)
+   r=first.call(p,'phoneDisconnect',nil,r.state.version) assert(r.ok)
+  end
+  r=first.call(p,'answer',{clue=case.clue,answer=case.wrong},r.state.version)
+  assert(r.ok and not r.trial.request.done and not r.state.discovered[case.clue])
+  local stale=r.state.version
+  r=first.call(p,'answer',{clue=case.clue,answer=case.right},r.state.version)
+  assert(r.ok and r.trial.request.done and r.state.discovered[case.clue] and r.message:find('손님',1,true))
+  assert(not first.call(p,'answer',{clue=case.clue,answer=case.right},stale).ok)
+  r=first.call(p,'disclose',case.clue,r.state.version) assert(r.ok and r.state.disclosed[case.clue])
+  first.leave(p) p=second.join(id) r=second.call(p,'get')
+  assert(r.ok and r.trial.request.done and r.trial.request.token==token and r.state.future.keep=='request')
+  assert(not second.call(p,'reconfirmRequest',{clue=case.clue,token='other'},r.state.version).ok)
+  second.leave(p)
+  -- An already discovered but unresolved request remains pending until explicit reconfirmation.
+  local retained=assert(PriceSession.open(records[key],versions,Rules,PriceFactory,true))
+  local saved,progress,ledger,storyToken,tombs,issued,request=Codec.decode(retained.source,retained.rules)
+  assert(request and request.done) request.done=false
+  local edited=assert(Codec.encode(saved,progress,retained.rules,retained.source,ledger,storyToken,false,tombs,issued,request))
+  records[key]=assert(retained.wrap(edited))
+  p=first.join(id) r=first.call(p,'get') assert(r.ok and not r.trial.request.done and r.state.discovered[case.clue])
+  local version=r.state.version
+  assert(not first.call(p,'reconfirmRequest',{clue=case.clue,token='other'},version).ok)
+  assert(not first.call(p,'reconfirmRequest',{clue=case.clue,token=token},version+1).ok)
+  r=first.call(p,'reconfirmRequest',{clue=case.clue,token=token},version) assert(r.ok and r.trial.request.done)
+  assert(not first.call(p,'reconfirmRequest',{clue=case.clue,token=token},r.state.version).ok)
+  first.leave(p) p=second.join(id) r=second.call(p,'get') assert(r.ok and r.trial.request.done and r.state.future.keep=='request')
+  second.leave(p)
+ end
+end
+-- A pre-change unresolved compass repair request remains exactly that request.
+do
+ local key='player_982099' local state=Rules.newState(true) state.itemId='compass'
+ local book=assert(PriceSession.open(nil,versions,Rules,PriceFactory,true))
+ records[key]=assert(book.wrap(assert(Codec.encode(state,{status='active',day=3,customers=0,sales=0},book.rules,nil,Codec.freshLedger()))))
+ local p=active.join(982099) local r=active.call(p,'get') r=active.call(p,'start',nil,r.state.version) assert(r.ok)
+ active.leave(p)
+ book=assert(PriceSession.open(records[key],versions,Rules,PriceFactory,true))
+ local s,t,l,token,tombs,issued,request=Codec.decode(book.source,book.rules)
+ request.clue='repair' request.done=false request.unknown='preserve'
+ records[key]=assert(book.wrap(assert(Codec.encode(s,t,book.rules,book.source,l,token,false,tombs,issued,request))))
+ p=recovery.join(982099) r=recovery.call(p,'get')
+ assert(r.ok and r.trial.request.clue=='repair' and not r.trial.request.done)
+ assert(not recovery.call(p,'reconfirmRequest',{clue='mark',token=token},r.state.version).ok)
+ recovery.leave(p)
+ book=assert(PriceSession.open(records[key],versions,Rules,PriceFactory,true))
+ local _,_,_,_,_,_,old=Codec.decode(book.source,book.rules) assert(old.clue=='repair' and old.unknown=='preserve')
+end
+-- A followup discovery completes the matching daily request, even across response loss.
+do
+ local key='player_982100' local state=Rules.newState(true) state.itemId='paperLantern'
+ local book=assert(PriceSession.open(nil,versions,Rules,PriceFactory,true))
+ records[key]=assert(book.wrap(assert(Codec.encode(state,{status='active',day=3,customers=0,sales=0},book.rules,nil,Codec.freshLedger()))))
+ local p=active.join(982100) local r=active.call(p,'get') r=active.call(p,'start',nil,r.state.version) assert(r.ok and r.trial.request.clue=='repair')
+ local token=r.storyToken
+ r=active.call(p,'followup',{token=token,step='start'},r.state.version) assert(r.ok)
+ r=active.call(p,'followup',{token=token,step='shade'},r.state.version) assert(r.ok and not r.trial.request.done)
+ mode='lost' assert(not active.call(p,'followup',{token=token,step='shadeRight'},r.state.version).ok) mode='normal'
+ active.leave(p) p=recovery.join(982100) r=recovery.call(p,'get')
+ assert(r.ok and r.trial.request.done and r.state.discovered.repair and r.state.curioFollowup.b)
+ recovery.leave(p)
+end
 for _,format in {'curio-compass-price-v18','curio-phone-price-v17','curio-cup-price-v16','curio-sprint6-price-v15'} do
  local old={format=format,source=clone(source),entries={},unknown={keep='yes'}}
  local opened=assert(PriceSession.open(old,versions,Rules,PriceFactory,true)) assert(opened.wrap(opened.source).unknown.keep=='yes')
@@ -103,6 +189,7 @@ for index,item in {'musicBox','pocketWatch','paperLantern','teaCup','deskPhone',
   second.leave(p) p=first.join(id) r=first.call(p,'get') assert(r.ok and r.state.curioFollowup.choice==cases[item].second and r.state.future.keep=='opaque')
   if item=='musicBox' then assert(not r.state.disclosed.repair) end
   if item=='pocketWatch' then assert(r.state.disclosed.mark and r.state.disclosed.repair) end
+  if item=='paperLantern' then assert(r.state.disclosed.mark and r.state.disclosed.repair) end
   if item=='teaCup' then assert(not r.state.curioFollowup.water) end
   if item=='deskPhone' then assert(not r.state.curioFollowup.water and not r.state.curioFollowup.a) end
   if item=='compass' then assert(not r.state.curioFollowup.rotated) end

@@ -65,7 +65,7 @@ local function applyFollowup(s,v)
    if seam then f.a=true s.discovered.mark=true else f.b=true s.discovered.repair=true end f.open=nil
    return true,seam and "이음새가 겹쳐 있어요. 이음새 부탁을 확인했어요." or (f.a and "빛이 고르게 나와요." or "빛이 고르게 나와요. 이음새 확인이 남았어요.")
   end
-  if step=="seamOnly" or step=="both" then if not f.a or (step=="both" and not f.b) then return fail("필요한 부위를 먼저 확인하세요.") end f.choice=step return true,step=="both" and "검토 카드: 이음새 겹침, 불빛 고름." or "검토 카드: 이음새 겹침." end
+  if step=="seamOnly" or step=="both" then if not f.a or (step=="both" and not f.b) then return fail("필요한 부위를 먼저 확인하세요.") end f.choice=step s.disclosed.mark=true s.disclosed.repair=step=="both" return true,step=="both" and "검토 카드: 이음새 겹침, 불빛 고름을 공개해요." or "검토 카드: 이음새 겹침만 공개해요." end
  elseif item=="teaCup" then
   if step=="pour" then f.water=true f.viewA=true return true,"물을 부은 직후와 잠시 뒤 모두 수위는 절반이고 받침은 말라 있어요." end
   if step=="wrong" or step=="right" then if not f.water then return fail("먼저 물을 부어 주세요.") end if step=="wrong" then return fail("수위와 받침을 다시 비교하세요.") end f.a=true s.cupWater=true s.discovered.repair=true return true,"이번 관찰에서 새지 않았어요. 음용 안전은 알 수 없어요." end

@@ -15,7 +15,7 @@ local trade, pending, locked, handedOff = nil, false, false, false
 local gui
 local handoff = script.Parent:WaitForChild("Sprint6Handoff")
 local refresh
-local status, actionStatus, markDisclosure, shadeDisclosure, followupStatus, followupEntry
+local status, actionStatus, markDisclosure, shadeDisclosure, followupStatus, followupEntry, requestInfo, requestLabel, requestButton
 local function invoke(action, value, synchronized)
     if handedOff or pending or (locked and action ~= "get") then return end
     if action ~= "get" and not trade then return end
@@ -31,12 +31,14 @@ local function invoke(action, value, synchronized)
     pending = false
     if not ok or type(result) ~= "table" or not result.state then
         locked = true
+        if requestButton then requestButton.Visible=false requestButton.Active=false requestButton.Selectable=false end
         if followupEntry then followupEntry.Active=false followupEntry.Selectable=false end
         status.Text = "결과를 확인하지 못했어요. 다시 확인을 눌러 주세요."
         if actionStatus then actionStatus.Text = status.Text end
         return
     end
     trade = result.state
+    requestInfo=result.trial and result.trial.request or nil
     if followupStatus then followupStatus.Text=Presentation.text(trade) end
     confirmedCurrent, confirmedPending = PriceView.read(result)
     pendingRecords = type(result.pending)=="table" and result.pending or {}
@@ -59,6 +61,13 @@ local function invoke(action, value, synchronized)
         status.Text ..= result.trial.request.done and " · 부탁 확인됨" or " · 부탁 확인 전"
     end
     if actionStatus then actionStatus.Text = status.Text end
+    if requestLabel and requestButton then
+        local clue=type(requestInfo)=="table" and requestInfo.clue
+        local valid=(clue=="mark" or clue=="repair") and type(requestInfo.token)=="string"
+        requestLabel.Text=valid and ((clue=="mark" and "손님 부탁: 이음새" or "손님 부탁: 불빛")..(requestInfo.done and " · 확인됨" or " · 확인 전")) or "손님 부탁: 확인 안 됨"
+        local ready=valid and requestInfo.done==false and trade.phase=="inspect" and trade.discovered[clue] and not locked
+        requestButton.Visible=ready and true or false requestButton.Active=requestButton.Visible requestButton.Selectable=requestButton.Visible
+    end
     if refresh then refresh() end
 end
 gui = Instance.new("ScreenGui")
@@ -108,7 +117,12 @@ local function button(text, callback)
     x.Activated:Connect(callback)
     return x
 end
-label("손님: 빛이 고르게 나오는지 살펴봐 줄래요?", 32)
+label("손님: 종이 등을 함께 살펴봐 주세요.", 32)
+requestLabel=label("손님 부탁: 확인 전", 44)
+requestButton=button("부탁 재확인",function()
+    if requestInfo and requestInfo.done==false then invoke("reconfirmRequest",{clue=requestInfo.clue,token=requestInfo.token}) end
+end)
+requestButton.Visible=false requestButton.Active=false requestButton.Selectable=false
 status = label("종이 등에서 살펴볼 곳을 골라 주세요.", 56)
 followupStatus = label("후속 부탁: 기록 확인 전", 58)
 followupStatus.TextScaled=false followupStatus.TextSize=16 followupStatus.AutomaticSize=Enum.AutomaticSize.Y
@@ -204,13 +218,13 @@ button("불빛 살펴보기", function() Candidate.open(state, "shade"); refresh
 one = button("", function()
     local clue = state.open
     if not clue then return end
-    invoke("answer", {clue=clue == "seam" and "mark" or "repair", answer=clue == "seam" and "dot-diamond-dot" or "3"})
+    invoke("answer", {clue=clue == "seam" and "mark" or "repair", answer=clue == "seam" and "overlap" or "even"})
     if not locked and state.found[clue] then Candidate.cancel(state); refresh() end
 end)
 two = button("", function()
     local clue = state.open
     if not clue then return end
-    invoke("answer", {clue=clue == "seam" and "mark" or "repair", answer=clue == "seam" and "dot-dot-diamond" or "1"})
+    invoke("answer", {clue=clue == "seam" and "mark" or "repair", answer=clue == "seam" and "apart" or "uneven"})
 end)
 button("질문 닫기", function() Candidate.cancel(state); status.Text = "질문을 닫았어요."; refresh() end)
 button("손님 맞기", function() invoke("start") end)
@@ -235,7 +249,7 @@ button("다음 3일", function() invoke("restart") end)
 button("다시 확인", function() invoke("get") end)
 Sync.watch(script,function(kind,snapshot)
     if handedOff then return end
-    if kind=="unknown" then locked=true confirmedCurrent=nil confirmedPending={} if followupEntry then followupEntry.Active=false followupEntry.Selectable=false end status.Text="결과를 확인하지 못했어요. 현재 상태를 다시 확인해 주세요." if refresh then refresh() end return end
+    if kind=="unknown" then locked=true if requestButton then requestButton.Visible=false requestButton.Active=false requestButton.Selectable=false end confirmedCurrent=nil confirmedPending={} if followupEntry then followupEntry.Active=false followupEntry.Selectable=false end status.Text="결과를 확인하지 못했어요. 현재 상태를 다시 확인해 주세요." if refresh then refresh() end return end
     if snapshot and type(snapshot.state)=="table" and not pending and (locked or not trade or snapshot.state.version>trade.version) then invoke("get",nil,snapshot) end
 end)
 refresh()

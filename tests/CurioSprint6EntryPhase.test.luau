@@ -4,12 +4,12 @@ for _,item in {'deskPhone','compass'} do
  local name=item=='deskPhone' and 'Phone' or 'Compass'
  local s=fs.readFile('review/sprint6-entry-product/'..name..'.client.luau')
  local a=assert(s:find('local function invoke(action,value,initial,synchronized)',1,true))
- local b=assert(s:find('button("현재 상태 확인"',a,true))
+ local b=assert(s:find('requestLabel=label(',a,true))
  local wa=assert(s:find('Sync.watch(script,function(kind,snapshot)',b,true))
  local wb=assert(s:find('\ninvoke("get",nil,true)',wa,true))
  local prefix=[[local trade, records, prices, pendingPrices = nil, {}, nil, {}
 local busy, locked, gone, chosen = false, false, false, nil
-local refreshPending=nil
+local refreshPending, refreshRequest, requestInfo=nil,nil,nil
 ]]
  local callback local entry={Visible=false,Active=false,Selectable=false} local status={Text=''}
  local env={followupEntry=entry,status=status,priceLabel={Text=''},followupStatus={Text=''},observation={Text=''},choiceLabel={Text=''},
