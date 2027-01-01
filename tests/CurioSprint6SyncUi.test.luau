@@ -16,9 +16,9 @@ for _,size in {{320,280},{565,280},{677,280},{677,338},{1280,720},{1365,768}} do
   function d:Destroy() self.destroyed=true end
   local x=setmetatable({}, {__index=d,__newindex=function(_,k,v) d[k]=v end}) table.insert(all,x) return x
  end
- local f=nil local disconnected=false
+ local f=nil local disconnected=false local issuedStory=item..':followup'
  local function snapshot()
-  return {ok=true,state={itemId=item,version=version,phase='inspect',curioPriceRef='token',curioFollowup=f,phoneDisconnected=disconnected},storyToken='token',pending={},prices={revision=version,current={expected=350,general=350,collector=500},pending={}}}
+  return {ok=true,state={itemId=item,version=version,phase='inspect',curioPriceRef='token',curioFollowup=f,phoneDisconnected=disconnected},storyToken='token',story=args[5]=='independent' and {id=issuedStory,item=item,token='token',finished=false} or nil,pending={},prices={revision=version,current={expected=350,general=350,collector=500},pending={}}}
  end
  local sync={}
  function sync.client(owner)
@@ -72,5 +72,10 @@ for _,size in {{320,280},{565,280},{677,280},{677,338},{1280,720},{1365,768}} do
  local before=#events find(baseAction).Activated.fn() find(followAction).Activated.fn() assert(#events==before)
  find('현재 상태 다시 확인').Activated.fn()
  find(baseAction).Activated.fn() assert(#events==before+2)
+ if args[5]=='independent' then
+  version+=1 issuedStory=item..':first'
+  for _,fn in pairs(watchers) do fn('changed',snapshot()) end
+  assert(not entry.Visible and not entry.Active and not entry.Selectable,'base story must not expose followup entry')
+ end
 end
 print('Phone and followup clients synchronize both ways without moving scroll in UI doubles')

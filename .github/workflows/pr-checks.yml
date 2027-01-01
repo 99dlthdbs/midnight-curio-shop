@@ -294,6 +294,21 @@ jobs:
           rojo build entry-product-recovery-review.project.json -o "$RUNNER_TEMP/entry-product-recovery.rbxlx"
           python3 scripts/build-sprint6-entry-product-guard.py "$RUNNER_TEMP/entry-active-guard.rbxlx" --server active --item musicBox
           python3 scripts/build-sprint6-entry-product-guard.py "$RUNNER_TEMP/entry-recovery-guard.rbxlx" --server recovery --item teaCup
+          python3 scripts/generate-sprint6-independent-product.py --check
+          python3 scripts/generate-sprint6-independent-guard.py --check
+          lune run tests/CurioSprint6IndependentServer.test.luau
+          lune run tests/CurioSprint6StoryBook.test.luau
+          lune run tests/CurioSprint6IndependentUi.test.luau
+          lune run tests/CurioSprint6IndependentGate.test.luau
+          python3 tests/CurioSprint6IndependentProject.test.py
+          lune run tests/CurioSprint6SyncUi.test.luau review/sprint6-independent-server/Followup.client.luau specific review/sprint6-independent-server/Phone.client.luau deskPhone independent
+          lune run tests/CurioSprint6SyncUi.test.luau review/sprint6-independent-server/Followup.client.luau specific review/sprint6-independent-server/Compass.client.luau compass independent
+          lune run tests/CurioSprint6SyncProjection.test.luau review/sprint6-independent-server/Cup.client.luau specific review/sprint6-independent-server/Lantern.client.luau independent
+          rojo build independent-product-review.project.json -o "$RUNNER_TEMP/independent-product.rbxlx"
+          rojo build independent-product-recovery-review.project.json -o "$RUNNER_TEMP/independent-product-recovery.rbxlx"
+          python3 scripts/build-sprint6-independent-guard.py "$RUNNER_TEMP/independent-first-guard.rbxlx" --server active --item musicBox --story first
+          python3 scripts/build-sprint6-independent-guard.py "$RUNNER_TEMP/independent-followup-guard.rbxlx" --server recovery --item compass --story followup
+          python3 scripts/build-sprint6-independent-guard.py "$RUNNER_TEMP/independent-reconfirm-guard.rbxlx" --server active --item compass --story first --seed-reconfirm
           rojo build phone-product-review.project.json -o "$RUNNER_TEMP/phone-product.rbxlx"
           rojo build phone-product-recovery-review.project.json -o "$RUNNER_TEMP/phone-product-recovery.rbxlx"
           python3 scripts/build-sprint6-phone-product-guard.py "$RUNNER_TEMP/phone-product-active-guard.rbxlx" --server active

@@ -13,4 +13,8 @@ end
 function Policy.nextItem(_state, _trial)
     return nil
 end
+-- No story issuance policy or schedule has been approved.
+function Policy.nextStory(_item, _history)
+    return nil
+end
 return Policy
