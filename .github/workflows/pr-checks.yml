@@ -299,6 +299,7 @@ jobs:
           lune run tests/CurioSprint6IndependentServer.test.luau
           lune run tests/CurioSprint6StoryBook.test.luau
           lune run tests/CurioSprint6IndependentUi.test.luau
+          lune run tests/CurioSprint6ModalUi.test.luau review/sprint6-independent-server/Followup.client.luau entry
           lune run tests/CurioSprint6IndependentGate.test.luau
           python3 tests/CurioSprint6IndependentProject.test.py
           lune run tests/CurioSprint6SyncUi.test.luau review/sprint6-independent-server/Followup.client.luau specific review/sprint6-independent-server/Phone.client.luau deskPhone independent

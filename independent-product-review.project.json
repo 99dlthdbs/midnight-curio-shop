@@ -1863,7 +1863,7 @@
             "$path": "review/sprint6-followup-server/generated/CurioPersistentEnvelope.luau"
           },
           "CurioRules": {
-            "$path": "review/sprint6-followup-server/generated/CurioRules.luau"
+            "$path": "review/sprint6-independent-server/CurioRules.luau"
           },
           "CurioInstanceEnvelope": {
             "$path": "review/sprint6-followup-server/generated/CurioInstanceEnvelope.luau"
@@ -1968,14 +1968,14 @@
             "$path": "review/sprint6-entry-product/SyncBroker.luau"
           },
           "SyncPresentation": {
-            "$path": "review/sprint6-specific-product/SyncPresentation.luau"
+            "$path": "review/sprint6-independent-server/SyncPresentation.luau"
           }
         },
         "PriceSession": {
           "$path": "review/sprint6-followup-server/generated/PriceSession.luau"
         },
         "PriceRulesFactory": {
-          "$path": "review/sprint6-followup-server/generated/PriceRulesFactory.luau"
+          "$path": "review/sprint6-independent-server/PriceRulesFactory.luau"
         },
         "PriceRegistry": {
           "$path": "src/server/sprint6/versioned/PriceRegistry.luau"

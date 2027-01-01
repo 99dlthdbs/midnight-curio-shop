@@ -39,7 +39,7 @@ local function invoke(action, value, synchronized)
     if followupEntry then
         local story=type(result.story)=="table" and result.story or nil
         local alternate=type(trade.itemId)=="string" and story and story.id==trade.itemId..":followup" and story.token==trade.curioPriceRef
-        if customerLabel then customerLabel.Text=alternate and "손님: 잔을 전달하기 전에 누수와 검토 상태를 확인해 주세요." or "손님: 친구와 함께 쓰던 잔이에요. 물이 새는지 살펴봐 주세요." end
+        if customerLabel then customerLabel.Text=alternate and "손님: 잔의 누수와 검토 화면 상태를 확인해 주세요." or "손님: 친구와 함께 쓰던 잔이에요. 물이 새는지 살펴봐 주세요." end
         if followupStatus then followupStatus.Text=alternate and ("발급 사연: 후속 부탁 · "..Presentation.text(trade)) or (story and "발급 사연: 첫 감정" or "사연 발급 기록 확인 안 됨") end
         local ready=alternate and trade.phase=="inspect" and not locked and not pending
         followupEntry.Visible,followupEntry.Active,followupEntry.Selectable=ready,ready,ready

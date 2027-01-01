@@ -7,6 +7,8 @@ local prefix=harness:sub(1,at-1)
 prefix=prefix:gsub("local serverPath,item=assert%(process.args%[1%]%),assert%(process.args%[2%]%)", "local serverPath,item,story=assert(process.args[1]),assert(process.args[2]),assert(process.args[3])")
 local code=prefix..[[
 once(' local generated="review/sprint6-followup-server/generated/"..path:match("([^/]+)$")', ' if path:find("CurioIssuedEnvelope.luau",1,true) then return (fs.readFile("review/sprint6-independent-server/CurioIssuedEnvelope.luau"):gsub(\':WaitForChild%("Sprint6Modules"%)\', "")) end\n local generated="review/sprint6-followup-server/generated/"..path:match("([^/]+)$")')
+once(' local generated="review/sprint6-followup-server/generated/"..path:match("([^/]+)$")', ' if path:find("CurioRules.luau",1,true) then return fs.readFile("review/sprint6-independent-server/CurioRules.luau") end\n local generated="review/sprint6-followup-server/generated/"..path:match("([^/]+)$")')
+once("review/sprint6-followup-server/generated/PriceRulesFactory.luau", "review/sprint6-independent-server/PriceRulesFactory.luau")
 once('local function server(path, codec)', "local StoryBook=require('../review/sprint6-independent/StoryBook')\nlocal function server(path, codec)")
 once('require=function(name) return name=="PriceSession"', 'require=function(name) return name=="StoryBook" and StoryBook or name=="PriceSession"')
 return setup
@@ -18,7 +20,7 @@ local r=app.call(p,'get') assert(r.ok and r.state.itemId==item)
 local function act(action,value) r=app.call(p,action,value,r.state.version) assert(r.ok,action..':'..tostring(r.message)) end
 if seed=='reconfirm' then
  local req=assert(r.trial.request) assert(not req.done and r.state.discovered[req.clue] and r.story==nil)
- act('reconfirmRequest',{clue=req.clue,token=req.token}) assert(r.trial.request.done)
+ act('reconfirmRequest',{clue=req.clue,token=req.token}) assert(r.trial.request.done and not r.message:find('손님:',1,true))
  app.leave(p) p=app.join(972001) r=app.call(p,'get') assert(r.ok and r.trial.request.done and not r.story)
  act('decline') act('next') act('start') assert(r.story.id==item..':'..story)
  app.leave(p) app.leave(other)

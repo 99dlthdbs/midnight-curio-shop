@@ -41,6 +41,7 @@ subprocess.run(['lune','run','tests/CurioSprint6CupNoticeFocusBehavior.test.luau
 subprocess.run(['lune','run','tests/CurioSprint6IndependentServer.test.luau'],cwd=ROOT,check=True)
 subprocess.run(['lune','run','tests/CurioSprint6StoryBook.test.luau'],cwd=ROOT,check=True)
 subprocess.run(['lune','run','tests/CurioSprint6IndependentUi.test.luau'],cwd=ROOT,check=True)
+subprocess.run(['lune','run','tests/CurioSprint6ModalUi.test.luau','review/sprint6-independent-server/Followup.client.luau','entry'],cwd=ROOT,check=True)
 subprocess.run(['lune','run','tests/CurioSprint6IndependentGate.test.luau'],cwd=ROOT,check=True)
 subprocess.run(['python3','tests/CurioSprint6IndependentProject.test.py'],cwd=ROOT,check=True)
 subprocess.run(['lune','run','tests/CurioSprint6SyncUi.test.luau','review/sprint6-independent-server/Followup.client.luau','specific','review/sprint6-independent-server/Phone.client.luau','deskPhone','independent'],cwd=ROOT,check=True)
@@ -115,8 +116,8 @@ with tempfile.TemporaryDirectory(prefix='independent-product-',dir=out.parent) a
     if serialized.get('Sprint6Followup') != guard.HEADER+product_source('Followup'): raise ValueError('serialized followup mismatch')
     for name in ('SyncState','SyncBroker','SyncPresentation'):
         if serialized.get('Sprint6'+name)!=product_source(name): raise ValueError('serialized sync module mismatch: '+name)
-    for name in ('PriceSession','PriceRulesFactory'):
-        if serialized.get(name)!=(ROOT/('review/sprint6-followup-server/generated/'+name+'.luau')).read_text(): raise ValueError('serialized price module mismatch: '+name)
+    if serialized.get('PriceSession')!=(ROOT/'review/sprint6-followup-server/generated/PriceSession.luau').read_text(): raise ValueError('serialized price session mismatch')
+    if serialized.get('PriceRulesFactory')!=(ROOT/'review/sprint6-independent-server/PriceRulesFactory.luau').read_text(): raise ValueError('serialized price rules mismatch')
     if serialized.get('StoryBook')!=(ROOT/'review/sprint6-independent/StoryBook.luau').read_text(): raise ValueError('serialized story ledger mismatch')
     folders=[item for item in ET.parse(built).iter('Item') if item.find("Properties/string[@name='Name']") is not None and item.find("Properties/string[@name='Name']").text=='Sprint6Modules']
     if len(folders)!=1: raise ValueError('candidate module folder missing or duplicated')
@@ -128,6 +129,7 @@ with tempfile.TemporaryDirectory(prefix='independent-product-',dir=out.parent) a
     expectedModules={path.stem:path.read_text() for path in (ROOT/'review/sprint6-followup-server/generated').glob('Curio*.luau')}
     expectedModules['ReviewEnvelope']=(ROOT/'review/sprint6-followup-server/generated/ReviewEnvelope.luau').read_text()
     expectedModules['CurioIssuedEnvelope']=(ROOT/'review/sprint6-independent-server/CurioIssuedEnvelope.luau').read_text()
+    expectedModules['CurioRules']=(ROOT/'review/sprint6-independent-server/CurioRules.luau').read_text()
     if actual!=expectedModules: raise ValueError('serialized candidate modules differ')
     serializedServer=tmp/'serialized-server.luau';serializedServer.write_text(serialized['CurioServer'])
     subprocess.run(['lune','run','tests/CurioSprint6IndependentGuard.test.luau',str(serializedServer),args.item,args.story,'reconfirm' if args.seed_reconfirm else 'normal'],cwd=ROOT,check=True)

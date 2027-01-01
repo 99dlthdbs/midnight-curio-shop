@@ -113,7 +113,7 @@ local function invoke(action,value,initial,synchronized)
     locked=false prices,pendingPrices=PriceView.read(result)
     local story=type(result.story)=="table" and result.story or nil
     local alternate=type(trade.itemId)=="string" and story and story.id==trade.itemId..":followup" and story.token==trade.curioPriceRef
-    customerLabel.Text=alternate and "손님: 이동 전 분리 후 표시와 검토 상태를 확인해 주세요." or "손님: 벨 그림 표시가 전원 없이도 켜지는지 궁금해요. 남겨진 말을 찾고 싶어요."
+    customerLabel.Text=alternate and "손님: 분리 후 표시와 검토 화면 상태를 확인해 주세요." or "손님: 벨 그림 표시가 전원 없이도 켜지는지 궁금해요. 남겨진 말을 찾고 싶어요."
     followupStatus.Text=alternate and ("발급 사연: 후속 부탁 · "..Presentation.text(trade)) or (story and "발급 사연: 첫 감정" or "사연 발급 기록 확인 안 됨")
     local ready=alternate and trade.phase=="inspect" and not locked and not busy
     followupEntry.Visible,followupEntry.Active,followupEntry.Selectable=ready,ready,ready
@@ -125,9 +125,11 @@ local function invoke(action,value,initial,synchronized)
     observation.Text=trade.phoneDisconnected and "전원을 끊은 뒤 벨 그림 표시가 다시 켜졌어요. 소리와 발신자는 확인하지 못했어요." or "전원이 연결된 상태: 벨 그림 표시가 켜졌다 꺼져요."
     observation.Text="기본 관찰 · "..observation.Text
     if trade.phoneChoice=="record" then
-        choiceLabel.Text="이번 선택 화면에 기록된 예시 메시지: ‘도착하면 창가에 두어 주세요.’ 손님이 내용을 적는 모습이 보여요."
+        choiceLabel.Text="검토 화면에 예시 메시지 ‘도착하면 창가에 두어 주세요.’를 표시했어요. 실제 음성이나 기록은 확인하지 못했어요."
     elseif trade.phoneChoice=="wait" then
-        choiceLabel.Text="이번 선택 화면에서는 기록 장치를 켜지 않아요. 벨 그림 표시가 꺼지고 메시지가 표시되지 않아요. 손님은 다음에 다시 확인하기로 해요."
+        choiceLabel.Text="검토 화면에서 예시 메시지를 표시하지 않기로 선택했어요."
+    else
+        choiceLabel.Text="선택 전"
     end
     if refreshPending then refreshPending() end
     if refreshRequest then refreshRequest() end
@@ -151,8 +153,8 @@ button("감정 시작",function() invoke("start") end)
 button("전원선을 뽑아 보기",function() invoke("phoneDisconnect") end)
 button("벨 그림 표시가 다시 켜졌어요",function() invoke("answer",{clue="repair",answer="rings"}) end)
 button("벨 그림 표시가 켜지지 않았어요",function() invoke("answer",{clue="repair",answer="silent"}) end)
-button("기록 장치를 켜요",function() if invoke("phoneChoice","record") then reveal(choiceLabel,choiceLabel.Text) end end)
-button("켜지 않고 기다려요",function() if invoke("phoneChoice","wait") then reveal(choiceLabel,choiceLabel.Text) end end)
+button("예시 메시지 표시",function() if invoke("phoneChoice","record") then reveal(choiceLabel,choiceLabel.Text) end end)
+button("예시 메시지 표시 안 함",function() if invoke("phoneChoice","wait") then reveal(choiceLabel,choiceLabel.Text) end end)
 button("관찰 공개 / 취소",function() invoke("disclose","repair") end)
 button("흥정 시작",function() invoke("negotiate") end)
 button("확인된 합성 희망 가격 제안",function() if prices then invoke("offer",prices.expected) end end)

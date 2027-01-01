@@ -1247,7 +1247,7 @@ showHelp = function()
     end
 	if state.phase=="inspect" then
         if figma.storyId==((state.itemId or "")..":followup") then
-            local storyText=state.itemId=="pocketWatch" and "닮은 시계의 표시와 필요하면 수선을 확인해 주세요." or "수리 기록을 위해 수선 자국을 확인해 주세요."
+            local storyText=state.itemId=="pocketWatch" and "이 시계의 별 표시와 필요하면 수선을 확인해 주세요." or "수선 자국의 줄 수를 확인하고 공개 여부를 골라 주세요."
             helpText ..= "\n\n손님: "..storyText.."\n발급 사연: 후속 부탁. 아래에서 열어요."
         elseif figma.storyId==((state.itemId or "")..":first") then helpText ..= "\n\n발급 사연: 첫 감정."
         else helpText ..= "\n\n사연 발급 기록 확인 안 됨." end
@@ -3125,7 +3125,7 @@ invoke = function(action, value, synchronized)
 			end
 		end
 	end
-	if action == "start" and result.ok and previousPhase == "waiting" and state and state.phase == "inspect" then
+	if action == "start" and result.ok and previousPhase == "waiting" and state and state.phase == "inspect" and figma.storyId~=((state.itemId or "")..":followup") then
 		local story = (state.itemId == nil or state.itemId == "musicBox") and "이 오르골 소리를 들으며 잠들곤 했어요."
 			or (state.itemId == "pocketWatch" and "소중한 약속이 떠올라요." or nil)
 		if story then
@@ -3330,7 +3330,7 @@ render = function()
 			local summary = discoverySummary(state)
 			if summary ~= "" then tip.Text = summary .. "\n" .. tip.Text end
 			if trial and type(trial.request)=="table" and trial.request.done==true then
-				tip.Text ..= "\n손님: 찾아 줘서 고마워요."
+				tip.Text ..= "\n요청한 관찰을 확인했어요. 공개 여부는 별도로 선택해요."
 			elseif trial and trial.status=="active" and (trial.day==2 or trial.day==3) and trial.request==nil then
 				tip.Text ..= "\n손님 요청 기록 확인 안 됨"
 			end

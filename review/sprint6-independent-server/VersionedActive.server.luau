@@ -367,7 +367,7 @@ local function runConfirmedAction(player, action, value, expectedVersion)
     end
     if action == "reconfirmRequest" then
         nextState,trial,ledger=copy(session.state),copy(session.trial),copy(session.exhibitionLedger)
-        message="손님: 다시 봐 줘서 고마워요."
+        message="요청한 관찰을 다시 확인했어요. 공개 여부는 그대로예요."
     elseif action == "deleteConfirm" then
         nextState,trial,ledger=copy(session.state),copy(session.trial),copy(session.exhibitionLedger)
         local proposal=session.deleteProposal local found
@@ -536,7 +536,7 @@ local function runConfirmedAction(player, action, value, expectedVersion)
             return {ok=false,state=copy(session.state),trial=publicTrial(session),message="이 거래의 사연을 발급할 수 없어요."}
         end
         if selectedStory==nextState.itemId..":followup" then
-            message=({musicBox="손님: 수리 기록을 위해 수선 자국을 확인해 주세요.",pocketWatch="손님: 닮은 시계의 표시와 필요하면 수선을 확인해 주세요.",paperLantern="손님: 수리 목록에 이음새와 필요하면 불빛을 표시해 주세요.",teaCup="손님: 잔을 전달하기 전 누수와 검토 상태를 확인해 주세요.",deskPhone="손님: 이동 전 분리 후 표시와 검토 상태를 확인해 주세요.",compass="손님: 두 방향을 비교하고 돌린 문자 도식의 바늘을 확인해 주세요."})[nextState.itemId]
+            message=({musicBox="손님: 수선 자국의 줄 수를 확인하고 공개 여부를 골라 주세요.",pocketWatch="손님: 이 시계의 별 표시와 필요하면 수선을 확인해 주세요.",paperLantern="손님: 이음새와 필요하면 불빛을 살펴보고 공개 여부를 골라 주세요.",teaCup="손님: 잔의 누수와 검토 화면 상태를 확인해 주세요.",deskPhone="손님: 분리 후 표시와 검토 화면 상태를 확인해 주세요.",compass="손님: 두 방향을 비교하고 돌린 문자 도식의 바늘을 확인해 주세요."})[nextState.itemId]
         end
     end
     local nextRequest=copy(session.request)
@@ -552,9 +552,10 @@ local function runConfirmedAction(player, action, value, expectedVersion)
     elseif nextRequest and (action=="answer" or action=="followup")
         and not session.state.discovered[nextRequest.clue] and nextState.discovered[nextRequest.clue] then
         nextRequest.done=true
-        local replies={paperLantern={mark="손님: 이음새가 겹친 걸 알려 줘서 고마워요.",repair="손님: 불빛이 고른 걸 확인해 줘서 고마워요."},compass={mark="손님: 두 방향이 다른 걸 확인해 줘서 고마워요."},deskPhone={repair="손님: 분리 뒤 벨 표시를 확인해 줘서 고마워요."}}
-        local itemReplies=replies[nextState.itemId]
-        message=itemReplies and itemReplies[nextRequest.clue] or "손님: 찾아 줘서 고마워요."
+        message=(type(message)=="string" and message~="" and (message.."\n") or "").."요청한 관찰을 확인했어요. 공개 여부는 별도로 선택해 주세요."
+    end
+    if action=="disclose" and (value=="mark" or value=="repair") then
+        message=nextState.disclosed[value] and "선택한 관찰을 공개했어요. 손님: 알려 줘서 고마워요." or "선택한 관찰의 공개를 취소했어요."
     end
     if action=="start" then
         if not stories.issue(nextState.itemId,selectedStory,nextStoryToken,nextState,nextRequest) then

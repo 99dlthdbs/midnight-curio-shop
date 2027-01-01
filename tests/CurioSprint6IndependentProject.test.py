@@ -10,6 +10,8 @@ for kind in ('review','recovery-review'):
     node=tree['ServerStorage']['Sprint6Candidate']
     assert node['StoryBook']['$path']=='review/sprint6-independent/StoryBook.luau'
     assert node['Modules']['CurioIssuedEnvelope']['$path']=='review/sprint6-independent-server/CurioIssuedEnvelope.luau'
+    assert node['Modules']['CurioRules']['$path']=='review/sprint6-independent-server/CurioRules.luau'
+    assert node['PriceRulesFactory']['$path']=='review/sprint6-independent-server/PriceRulesFactory.luau'
     for mode in ('Active','Recovery'):
         assert node['Production'+mode]['$properties']['Disabled'] is True
         assert node['Production'+mode]['$path']=='review/sprint6-independent-server/Versioned'+mode+'.server.luau'

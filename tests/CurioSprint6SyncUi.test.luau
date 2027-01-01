@@ -3,7 +3,7 @@ local fs,luau=require('@lune/fs'),require('@lune/luau')
 local Layout=require('../review/sprint6-phone/PhoneLayout')
 local Selection=require('../review/sprint6-cup-inventory/PendingSelection')
 local args=require('@lune/process').args
-local Presentation=args[2]=='specific' and require('../review/sprint6-specific-product/SyncPresentation') or require('../review/sprint6-sync-product/SyncPresentation')
+local Presentation=args[5]=='independent' and require('../review/sprint6-independent-server/SyncPresentation') or args[2]=='specific' and require('../review/sprint6-specific-product/SyncPresentation') or require('../review/sprint6-sync-product/SyncPresentation')
 local item=args[4] or 'deskPhone'
 for _,size in {{320,280},{565,280},{677,280},{677,338},{1280,720},{1365,768}} do
  local all,watchers={},{} local version=1 local events={}
@@ -16,9 +16,9 @@ for _,size in {{320,280},{565,280},{677,280},{677,338},{1280,720},{1365,768}} do
   function d:Destroy() self.destroyed=true end
   local x=setmetatable({}, {__index=d,__newindex=function(_,k,v) d[k]=v end}) table.insert(all,x) return x
  end
- local f=nil local disconnected=false local issuedStory=item..':followup'
+ local f=nil local disconnected=false local issuedStory=item..':followup' local phoneChoice=nil
  local function snapshot()
-  return {ok=true,state={itemId=item,version=version,phase='inspect',curioPriceRef='token',curioFollowup=f,phoneDisconnected=disconnected},storyToken='token',story=args[5]=='independent' and {id=issuedStory,item=item,token='token',finished=false} or nil,pending={},prices={revision=version,current={expected=350,general=350,collector=500},pending={}}}
+  return {ok=true,state={itemId=item,version=version,phase='inspect',curioPriceRef='token',curioFollowup=f,phoneDisconnected=disconnected,phoneChoice=phoneChoice},storyToken='token',story=args[5]=='independent' and {id=issuedStory,item=item,token='token',finished=false} or nil,pending={},prices={revision=version,current={expected=350,general=350,collector=500},pending={}}}
  end
  local sync={}
  function sync.client(owner)
@@ -76,6 +76,13 @@ for _,size in {{320,280},{565,280},{677,280},{677,338},{1280,720},{1365,768}} do
   version+=1 issuedStory=item..':first'
   for _,fn in pairs(watchers) do fn('changed',snapshot()) end
   assert(not entry.Visible and not entry.Active and not entry.Selectable,'base story must not expose followup entry')
+  if item=='deskPhone' then
+   phoneChoice='record' version+=1 for _,fn in pairs(watchers) do fn('changed',snapshot()) end
+   local choiceLabel for _,x in all do if x.ClassName=='TextLabel' and type(x.Text)=='string' and x.Text:find('예시 메시지',1,true) then choiceLabel=x break end end
+   assert(choiceLabel and choiceLabel.Text:find('실제 음성이나 기록은 확인하지 못했어요',1,true))
+   phoneChoice=nil version+=1 for _,fn in pairs(watchers) do fn('changed',snapshot()) end
+   assert(choiceLabel.Text=='선택 전','new transaction must clear the old phone choice')
+  end
  end
 end
 print('Phone and followup clients synchronize both ways without moving scroll in UI doubles')

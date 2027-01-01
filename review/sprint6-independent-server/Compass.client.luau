@@ -123,7 +123,7 @@ local function invoke(action,value,initial,synchronized)
     end
     priceLabel.Text=prices and ("합성 희망 "..prices.expected.." · 일반 "..prices.general.." · 수집가 "..prices.collector) or "합성 가격 확인 안 됨"
     observation.Text=(trade.compassLid and "덮개: ↑ 위쪽" or "덮개 미확인").." · "..(trade.compassNeedle and "바늘: ← 왼쪽" or "바늘 미확인")
-    choiceLabel.Text=trade.compassChoice=="tell" and "두 방향을 말했어요." or trade.compassChoice=="together" and "동생과 함께 다시 보자고 말했어요." or "선택 전"
+    choiceLabel.Text=trade.compassChoice=="tell" and "두 방향 말하기를 선택했어요." or trade.compassChoice=="together" and "함께 다시 보기를 선택했어요." or "선택 전"
     if refreshPending then refreshPending() end
     if refreshRequest then refreshRequest() end
     if initial then status.Text=result.message or "현재 상태를 확인했어요."
@@ -148,8 +148,8 @@ button("덮개 방향 확인",function() invoke("compassInspect","lid") end)
 button("바늘 방향 확인",function() invoke("compassInspect","needle") end)
 button("두 방향이 달라요",function() invoke("answer",{clue="mark",answer="different"}) end)
 button("두 방향이 같아요",function() invoke("answer",{clue="mark",answer="same"}) end)
-button("두 방향을 말해요",function() if invoke("compassChoice","tell") then reveal(choiceLabel,choiceLabel.Text) end end)
-button("함께 다시 보자고 해요",function() if invoke("compassChoice","together") then reveal(choiceLabel,choiceLabel.Text) end end)
+button("두 방향 말하기 선택",function() if invoke("compassChoice","tell") then reveal(choiceLabel,choiceLabel.Text) end end)
+button("함께 보기 선택",function() if invoke("compassChoice","together") then reveal(choiceLabel,choiceLabel.Text) end end)
 button("비교 결과 공개 / 취소",function() invoke("disclose","mark") end)
 button("흥정 시작",function() invoke("negotiate") end)
 button("확인된 합성 희망 가격 제안",function() if prices then invoke("offer",prices.expected) end end)

@@ -1,7 +1,7 @@
 -- Exercise the actual cup and lantern server-result handlers and watchers.
 local fs,luau=require('@lune/fs'),require('@lune/luau')
 local args=require('@lune/process').args
-local Presentation=args[2]=='specific' and require('../review/sprint6-specific-product/SyncPresentation') or require('../review/sprint6-sync-product/SyncPresentation')
+local Presentation=args[4]=='independent' and require('../review/sprint6-independent-server/SyncPresentation') or args[2]=='specific' and require('../review/sprint6-specific-product/SyncPresentation') or require('../review/sprint6-sync-product/SyncPresentation')
 for _,kind in {'Cup','Lantern'} do
  local source=fs.readFile(kind=='Cup' and args[1] or (kind=='Lantern' and args[3]) or 'review/sprint6-sync-product/'..kind..'.client.luau')
  local anchor=kind=='Cup' and 'local trade, pendingRecords, pending, locked, handedOff' or 'local confirmedCurrent, confirmedPending'
@@ -25,7 +25,7 @@ for _,kind in {'Cup','Lantern'} do
  cb('changed',snapshot)
  local trade,stillLocked=api.read() assert(not stillLocked and trade.version==3 and state.found.seam and state.found.shade and calls==0)
  if entryMode then assert(entry.Visible and entry.Active and entry.Selectable) end
- local expected=item=='teaCup' and '비움' or (args[2]=='specific' and '검토 카드에 이음새·불빛' or '두 단서')
+ local expected=item=='teaCup' and '비움' or (args[4]=='independent' and '이음새·불빛 공개' or args[2]=='specific' and '검토 카드에 이음새·불빛' or '두 단서')
  assert(followup.Text:find(expected,1,true))
  if entryMode then
   snapshot={ok=true,state=table.clone(snapshot.state),pending={},story=snapshot.story} snapshot.state.version=4 snapshot.state.phase='closed' cb('changed',snapshot)
